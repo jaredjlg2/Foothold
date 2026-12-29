@@ -43,4 +43,14 @@ Keep gameplay checks on the server as well as in the interface. Add a test in `t
 3. Commit and push your branch to your fork with `git push -u origin my-first-change`.
 4. Open a pull request against [jaredjlg2/Foothold](https://github.com/jaredjlg2/Foothold) on `main`. Explain what changed and how to try it.
 
-Cloudflare deployment is a separate step. This repository has no automatic production deployment.
+## Playtest with Jason
+
+Use [the playtest game](https://foothold-jason-test.jaredjlg2.workers.dev/) for both players. It has its own lobby and rooms. Everyone should refresh after a new build. A deployment can interrupt games on that site.
+
+1. Push the change to [Jason's fork](https://github.com/jasonjbg22/Foothold). Open a pull request to this repository's `main`. A draft is fine for testing.
+2. After Game checks passes on Jason's pull request, Foothold releases selects that revision for the test site. The test URL is shared, so only one version is active at a time. Verify the [published test commit](https://foothold-jason-test.jaredjlg2.workers.dev/revision.json) before playing.
+3. To preview Jason's fork **main** without a pull request, Jared or Jason can open [Foothold releases](https://github.com/jaredjlg2/Foothold/actions/workflows/release.yml), choose **Run workflow**, and leave the branch on **main**. Manual runs can only publish to the test site.
+4. Once you like the result, request Jared's review. Jared must approve the latest revision. Changes after approval need another review. Wait until live matches are finished before merging.
+5. After the approved merge passes Game checks on `main`, Foothold releases checks Jared's review again and publishes to [the live game](https://foothold-val-de-saire.jaredjlg2.workers.dev/). Direct pushes do not qualify. Check [Actions](https://github.com/jaredjlg2/Foothold/actions) for the result.
+
+The parent repository controls the build and deployment settings. The test packager takes top-level game JavaScript, HTML, CSS, and game assets from the fork. Changes to dependencies, the build script or Worker configuration need separate review in the parent repository. The GitHub environment named `cloudflare` needs a `CLOUDFLARE_ACCOUNT_ID` variable and a `CLOUDFLARE_API_TOKEN` environment secret. Never put a deployment token into the fork or a pull request.
