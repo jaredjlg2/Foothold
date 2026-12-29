@@ -1,0 +1,129 @@
+// Short combat decisions sit on top of an existing strategic order. Do not
+// replace it, command a player-controlled unit or inspect unseen enemies.
+import {dist,heading,clamp,ground,eye,sight,cover,posture,travel,spec,grenadePath,grenade} from './sim.js';
+import {rayBox} from './navigation.js';
+
+const commanded=(s,u)=>s.online?!!u.bot:u.side===1;
+const skill=(s,u)=>!s.versus&&u.side===s.assistSide?(s.level<0?0:Math.max(1,s.level)):s.level;
+const reacting=(s,u)=>u.kind!=='tank'&&!u.task&&!u.order?.move&&!u.order?.byMap;
+export function react(s,u,previous){
+ const v=u.aim;
+ if(v===previous||!v||v.kind==='area')return;
+ const offset=Math.acos(clamp(Math.cos(heading(u,v)-u.angle),-1,1));
+ const base=s.level<0&&u.side===s.assistSide ? .24 : [.52,.36,.34,.19,.135][skill(s,u)+2]??.24;
+ u.readyAt=s.t+base+offset*.125+s.random()*.09+(u.kind==='sniper'?.65:0);
+ u.burst=0
+}
+
+function open(s,u,p){
+ if(Math.abs(p.x)>s.X||Math.abs(p.z)>s.Z)return false;
+ if(s.men.some(a=>a!==u&&a.hp>0&&(dist(a,p)<1.22||a.shelter&&dist(a.shelter,p)<1.25)))return false;
+ return !s.blocks.some(o=>rayBox(u.x,u.z,p.x-u.x,p.z-u.z,o,u.r+.025)<1)
+}
+// Only consider cover that actually lies between this soldier and the threat.
+// Cache the small subset of usable props and test direct, short paths only.
+export function shelter(s,u,v){
+ if(s.coverProps!==s.props){s.coverProps=s.props;s.lowCover=s.props.filter(o=>['bags','wall','rail'].includes(o.kind)&&o.h>0&&o.h<1.5)}
+ let best=Infinity,spot;
+ for(let b of s.lowCover){
+  if(dist(b,u)>14)continue;
+  const wide=b.w>=b.d,w=wide?b.w:b.d,side=Math.sign(wide?b.z-v.z:b.x-v.x);
+  if(!side||Math.abs(wide?b.z-v.z:b.x-v.x)<1.6)continue;
+  const center=wide?u.x-b.x:u.z-b.z;
+  for(let step of [0,-1.7,1.7]){
+   let a=clamp(center+step,-w/2+.42,w/2-.42);
+   let p={x:b.x+(wide?a:side*(b.w/2+.76)),z:b.z+(wide?side*(b.d/2+.76):a)};
+   let d=dist(u,p);
+   if(d>=best||d>8.5||d<.32||rayBox(p.x,p.z,v.x-p.x,v.z-p.z,b)>=1)continue;
+   if(!open(s,u,p)||!sight(s,{...p,height:1.61},v))continue;
+   best=d;spot=p
+  }
+ }
+ return spot
+}
+function dodge(s,u){
+ if(!s.shells.length||u.task||u.order?.move||u.order?.byMap||u.kind==='tank')return false;
+ for(let g of s.shells){
+  if(g.u.side===u.side||g.left<.06||g.left>1.02+.08*skill(s,u)||dist(g,u)>5.7)continue;
+  if(!u.escape||u.escape.g!==g){
+   if(!sight(s,u,{x:g.x,z:g.z,height:1}))continue;
+   let a=heading(g,u);
+   for(let turn of [0,.84,-.84,1.42,-1.42]){
+    let p={x:u.x+Math.sin(a+turn)*5,z:u.z-Math.cos(a+turn)*5};
+    if(open(s,u,p)){u.escape={g,p};break}
+   }
+  }
+  if(u.escape?.g===g)return true
+ }
+ return false
+}
+function dash(s,u,p,dt){
+ let a=heading(u,p),step=Math.min(dist(u,p),spec[u.kind].speed*dt*(u.suppressed>0?.65:1.18));
+ u.angle=a;u.pitch=-.13;u.repath=0;
+ return travel(s,u,Math.sin(a)*step,-Math.cos(a)*step)>step*.25
+}
+function tryFrag(s,u,v,d){
+ if(u.kit==='atKit'||!commanded(s,u)||s.level<0||s.t<s.rules.grenadesAt||s.t<(s.sides[u.side].nextFrag||0)||u.grenade>0||
+  u.kind==='rocket'||u.suppressed>0||u.reload>0||d<9||d>23||v.moving||v.kind==='tank'||v.building||
+  !cover(s,v)&&v.posture==='stand'&&!s.men.some(a=>a!==v&&a.side===v.side&&dist(v,a)<3.5))return false;
+ if(s.random()>.19+.12*s.level)return false;
+ let yaw=heading(u,v)+(s.random()-.5)*.19,pitch=(d-18)/(d<18?28:19);
+ let path=grenadePath(s,u,yaw,pitch);
+ if(path.blocked||dist(path,v)>3||s.men.some(a=>a.side===u.side&&dist(path,a)<6.2))return false;
+ if(!grenade(s,u,yaw,pitch))return false;
+ s.sides[u.side].nextFrag=s.t+(s.level===1?44:30);
+ u.cd=Math.max(u.cd,.9);s.events.push({type:'gear',from:u});
+ return true
+}
+
+export function maneuver(s,u,v,dt){
+ if(!reacting(s,u)){
+  u.shelter=null;u.escape=null;return false
+ }
+ if(dodge(s,u)){posture(u,'stand');u.shelter=null;return dash(s,u,u.escape.p,dt)}
+ u.escape=null;
+ if(u.shelter){
+  if(dist(u,u.shelter)>.23&&u.dashUntil>s.t&&dash(s,u,u.shelter,dt))return true;
+  u.shelter=null;u.scan=0
+ }
+ if(!v||v.hp<=0||v.building||v.kind==='area'){
+  if(u.ducking){posture(u,'stand');u.ducking=false}
+  return false
+ }
+ let d=dist(u,v);
+ if(d<6)return false;
+ const inCover=cover(s,u);
+ if(s.t>=(u.nextTactic||0)&&s.t>=(u.readyAt||0)){
+  u.nextTactic=s.t+1.35+s.random()*.65;
+  if(sight(s,u,v)){
+   if(tryFrag(s,u,v,d))return true;
+   if(!inCover&&u.kind!=='assault'&&(u.quiet<2||u.reload||u.pressure>s.t||u.suppressed>0||u.fireAge<1.1)){
+    u.shelter=shelter(s,u,v);
+    if(u.shelter){u.dashUntil=s.t+2.3;posture(u,'stand');return true}
+   }
+   if(u.kind==='assault'&&commanded(s,u)&&skill(s,u)>=0&&d>8&&d<23&&
+      !inCover&&!u.reload&&u.suppressed<=0&&u.fireAge<.6){
+    const a=heading(u,v)+(u.id%2?1:-1)*1.07;
+    let p={x:u.x+3.7*Math.sin(a),z:u.z-3.7*Math.cos(a)};
+    if(open(s,u,p)){u.shelter=p;u.dashUntil=s.t+.87;return true}
+   }
+  }
+ }
+ const down=inCover&&(u.reload>.25||u.pressure>s.t&&u.cd>.23||u.suppressed>.25&&u.cd>.23);
+ if(down||u.ducking){posture(u,down?'kneel':'stand');u.ducking=down}
+ return down
+}
+
+// A nearby real trajectory, including a miss at the lip of cover, can make
+// infantry duck. Never apply this short reaction to the human's aim.
+export function incoming(s,from,to){
+ const x=to.x-from.x,z=to.z-from.z,y=s.ground(from.x,from.z)+(from.deck||0)+eye(from),len=x*x+z*z;
+ if(len<1)return;
+ for(let v of s.men){
+  if(v.side===from.side||v.kind==='tank'||v.pilot||v===s.controlled||v.hp<=0)continue;
+  let t=clamp(((v.x-from.x)*x+(v.z-from.z)*z)/len,0,1);
+  if((v.x-from.x-t*x)**2+(v.z-from.z-t*z)**2>1.6**2)continue;
+  if(Math.abs(y+(to.y-y)*t-s.ground(v.x,v.z)-(v.deck||0)-eye(v)*.81)>1.12)continue;
+  v.pressure=s.t+.64
+ }
+}

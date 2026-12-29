@@ -1,0 +1,95 @@
+{
+  "sources": {
+    "ranger": {
+      "author": "Tactical_Gamer (https://sketchfab.com/Tactical_Beard)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/ww2-us-army-ranger-dcbe89cd5de243af8e4677b769a831c6",
+      "title": "WW2 US Army Ranger"
+    },
+    "grenadier": {
+      "author": "nisuaia (https://sketchfab.com/nisuaia)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/german-ww2-soldier-c0302a245520419e8ea78ee30c54b4c8",
+      "title": "German WW2 Soldier"
+    },
+    "sherman": {
+      "author": "Joanthan To (https://sketchfab.com/Toshueyi)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/m4a375w-sherman-medium-tank-toshueyi-4fc8d15fb5ae4f9490ae053b8c09e10b",
+      "title": "M4A375W Sherman Medium Tank - Toshueyi"
+    },
+    "panzer": {
+      "author": "Joanthan To (https://sketchfab.com/Toshueyi)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/panzer-iv-ausf-h-medium-tank-toshueyi-6bf5b3574e74428d8514889c048142a9",
+      "title": "Panzer IV Ausf H Medium Tank - Toshueyi"
+    },
+    "garand": {
+      "author": "Raymond (https://sketchfab.com/rookieray)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/realistic-m1-garand-8d639aed01a94c8bb6e8cb58070a71f3",
+      "title": "Realistic M1 Garand"
+    },
+    "thompson": {
+      "author": "FJH (https://sketchfab.com/FJH)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/thompson-m1a1-v2-c206d286719e49fb8a0c1e90bb45e435",
+      "title": "Thompson M1A1 V2"
+    },
+    "bazooka": {
+      "author": "Félix Poirier (https://sketchfab.com/felixpoirier)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/m1-bazooka-c998e8a04fe44449aefc9de2ec54e51b",
+      "title": "M1 Bazooka"
+    },
+    "cottage": {
+      "author": "Satik64 (https://sketchfab.com/Satik64)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/european-house-1-a81c9bcf068f47ccb737bead5fac3e0d",
+      "title": "European House #1"
+    },
+    "manor": {
+      "author": "Satik64 (https://sketchfab.com/Satik64)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/european-house-2-c44f6b63ce494780856947d6c337aa0d",
+      "title": "European House #2"
+    },
+    "villa": {
+      "author": "Satik64 (https://sketchfab.com/Satik64)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/european-house-3-ebdc29841f4d4b1fbc3d63c841a0a48a",
+      "title": "European House #3"
+    },
+    "ruin": {
+      "author": "Yo.Ri (https://sketchfab.com/grox777)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/ruined-building-14c79f1a4d8548acb6592072549569ff",
+      "title": "Ruined Building"
+    },
+    "oak": {
+      "author": "Maple (https://sketchfab.com/aaloktrolllol)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/oak-tree-game-ready-2f4ae6b907fd4741abda5d1b71c83b10",
+      "title": "Oak Tree | Game Ready"
+    },
+    "linden": {
+      "author": "massive-graphisme (https://sketchfab.com/massive-graphisme)",
+      "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)",
+      "source": "https://sketchfab.com/3d-models/oak-tree-3dc59560f2d24345bdbe65c44636453b",
+      "title": "Oak tree"
+    }
+  },
+  "textures": {
+    "sward": "grass_ground",
+    "track": "stony_dirt_path",
+    "needles": "forest_ground_04",
+    "render": "rough_plaster_brick_02",
+    "slate": "roof_slates_02",
+    "tiles": "clay_roof_tiles_02",
+    "bricks": "brick_wall_04",
+    "pave": "cobblestone_01",
+    "siding": "wood_planks_grey",
+    "trunk": "bark_brown_01",
+    "steel": "metal_plate"
+  }
+}

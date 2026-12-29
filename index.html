@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head><link rel="icon" href="data:,"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Foothold • Val de Saire</title><style>/* SHEET */</style></head>
+<body>
+<canvas id="world"></canvas><div id="grade"></div><canvas id="overlay"></canvas><div id="film"></div>
+<div id="game" hidden>
+ <div id="countdown" hidden></div><div id="clickAim" hidden>Click to take control</div>
+ <div id="top">
+  <div id="resources" class="panel"><div title="Supplies · earned at HQ, depots and captured sectors"><i class="supply"></i><span id="stock">245</span><small id="srate"></small></div><div title="Fuel · earned at HQ, depots, fuel sites and sectors"><i class="fuel"></i><span id="fuel">42</span><small id="frate"></small></div><div id="pop"></div></div>
+  <div id="control" class="panel"><div id="flags"></div><time id="time"></time><span id="scoreHint"><kbd>L</kbd> Score</span></div>
+  <div id="options" class="panel"><button id="audio" aria-label="Sound effects" title="Toggle sound">SOUND ON</button><button id="pause" title="Pause (Esc)" aria-label="Pause">Ⅱ</button></div>
+ </div>
+ <div id="objective" title="720 victory points each. Holding two uncontested sectors drains 1 VP per second from each rival. All three drain 3."></div>
+ <div id="down" role="status" hidden><small>KILLED BY</small><strong id="killer"></strong><span id="fatal"></span></div>
+ <div id="comms">
+  <div id="connection"><div id="onlineHUD" hidden></div><div id="playerStats" aria-label="Other players' ping and frame rates"></div></div>
+  <div id="feed"></div>
+ </div>
+ <div id="advance" hidden></div>
+ <div id="mid"></div>
+ <div id="tactical">
+  <div id="dock">
+   <section id="chart" class="panel"><canvas id="minimap" width="240" height="270" title="Click to pan · Right-click to give an order"></canvas></section>
+   <section id="unit" class="panel">
+    <div class="minor"><span id="unitSide">ABLE COMPANY</span> <span id="all">SELECT ALL</span></div>
+    <h2 id="sel"></h2>
+    <div id="cards"></div>
+    <button class="gold" id="possess">TAKE CONTROL <kbd>TAB</kbd></button>
+   </section>
+   <section id="commands" class="panel">
+    <nav><button data-tab="0">REINFORCE</button><button data-tab="1">BUILD</button><button data-tab="2">SUPPORT</button><button data-tab="3">KITS</button></nav>
+    <div id="actions"></div>
+    <div id="queue"></div>
+   </section>
+  </div>
+  <div id="tip" hidden></div><button id="turnNest" hidden title="Shift + R rotates counterclockwise">↻ Rotate 90° &nbsp; <kbd>R</kbd></button><div id="keyline"><div class="march"><button data-march="move" title="Ignore enemies until arrival"><kbd>G</kbd> Move</button><button data-march="attack" title="Engage enemies and secure targeted flags before continuing"><kbd>F</kbd> Attack-move</button></div><span>Right-click to order　 <b>Shift</b> Queue　 <b>X</b> Halt　 <b>H</b> HQ</span></div>
+ </div>
+ <div id="first" hidden>
+  <aside id="fieldmap" aria-label="First-person minimap">
+   <div class="mapname"><b id="mapCaption">VAL DE SAIRE</b> <span>↑ &nbsp; NORTH</span></div>
+   <canvas id="radar" aria-label="Battlefield, squad, contacts and objectives"></canvas>
+   <div class="mapinfo"><span class="range"></span><kbd>N</kbd><span class="mode"></span></div>
+   <div class="maplegend"><span>▲ You</span><span>● Squad</span><span>● Allies</span><span>◆ Enemy</span></div>
+   <section id="fieldPanel">
+    <div class="fieldheader"><div><div id="mapSpeed"></div><h2>FIELD ORDERS</h2></div><button data-action="close" title="Back to first person">Back <kbd>N</kbd></button></div>
+    <div class="mapsteps">Select troops, then <b>right-click</b> a destination. <b>Shift + right-click</b> queues another stop.</div>
+    <div class="march"><button data-march="move" title="Ignore enemies until arrival"><kbd>G</kbd> Move</button><button data-march="attack" title="Engage enemies and secure targeted flags before continuing"><kbd>F</kbd> Attack-move</button></div>
+    <div class="mapgroups">
+     <button data-action="4" id="mapLane0"><kbd>4</kbd><span>West</span></button>
+     <button data-action="5" id="mapLane1"><kbd>5</kbd><span>Center</span></button>
+     <button data-action="6" id="mapLane2"><kbd>6</kbd><span>East</span></button>
+    </div>
+    <div class="boardselection"><b id="mapCount"></b><button data-action="all">All</button><button data-action="none">Clear</button></div>
+    <div id="mapRoster"></div>
+    <div id="mapReport" role="status"></div>
+    <div class="mapactions">
+     <button data-action="here">To me <kbd>H</kbd></button><button data-action="stop">Halt <kbd>X</kbd></button><button data-action="home">HQ <kbd>R</kbd></button>
+    </div>
+    <div class="mapdest">
+     <div class="maplabel">ADVANCE TO SECTOR</div>
+     <div class="mapsectors">
+      <button data-action="1"><b>A</b><span>Saint-Roch</span><em></em></button>
+      <button data-action="2"><b>B</b><span>Freight yard</span><em></em></button>
+      <button data-action="3"><b>C</b><span>Sawmill</span><em></em></button>
+     </div>
+    </div>
+    <div class="mapnote">Move passes enemies. Attack-move engages and secures targeted flags before continuing.</div>
+   </section>
+  </aside>
+  <div id="squad"></div><div id="squadWheel" role="status" hidden></div><div id="vitals"></div><div id="weapon"></div><div id="fpkeys"></div><div id="lock">CLICK TO AIM</div></div>
+ <section id="liveScores" hidden aria-label="Live scoreboard">
+  <div class="scoreSheet">
+   <div class="scoreTitle"><h2>Battle score</h2><span>LIVE</span><time id="scoreTime"></time><small><kbd>L</kbd> Close</small></div>
+   <div id="scoreRows"></div>
+  </div>
+ </section>
+</div>
+<div id="menu">
+ <div class="topline"><div class="star">★</div><span>WESTERN FRONT &nbsp; / &nbsp; 1944</span></div>
+ <div id="brief">
+  <div class="eyeline"><i></i> <span id="tagline">SINGLE PLAYER &nbsp; / &nbsp; SKIRMISH</span></div>
+  <h1>FOOTHOLD</h1>
+  <div id="mapChoice" aria-label="Battlefield" role="group"><button data-map="saire" aria-pressed="true" disabled>Val de Saire</button><button data-map="ridge" aria-pressed="false" disabled>Operation Iron Ridge</button><button data-map="pass" aria-pressed="false" disabled>Blackpine Pass</button><button data-map="canal" aria-pressed="false" disabled>Canal Works</button></div>
+  <p id="mapBrief">Lead three detachments across Normandy. Hold two sectors to drain enemy victory points. Take all three to triple the drain, or destroy the enemy HQ.</p>
+  <div class="ruleRow"><label id="difficultyLabel">ENEMY COMMANDER</label><label class="armorChoice"><input type="checkbox" id="soloTanks" checked>Allow tanks</label></div>
+  <div id="difficulty" role="group" aria-labelledby="difficultyLabel"><button data-level="-2" class="on">Training</button><button data-level="-1">Easy</button><button data-level="0">Recruit</button><button data-level="1">Regular</button><button data-level="2">Veteran</button></div>
+  <div id="difficultyHelp" aria-live="polite"></div>
+  <div id="go"><button class="gold" id="deploy" disabled>PREPARING BATTLEFIELD</button><button class="outline" id="frontline" disabled title="Start under fire with your rifle squad at the freight yard">FRONTLINE <span>›</span></button><button id="village" class="outline" hidden>VILLAGE <span>›</span></button><button id="online" class="outline" hidden>MULTIPLAYER</button></div>
+  <div id="startHelp"><span>Command at HQ</span><span id="centerHelp">Lead a squad at B</span><span id="villageHelp" hidden>Storm houses at A</span><span id="onlineHint" hidden>Versus &amp; co-op · 2–8</span></div>
+  <button id="manual">FIELD MANUAL &nbsp; ↗</button>
+ </div>
+ <div id="footline"><span><kbd>TAB</kbd> Command / first person　 <kbd>V</kbd> Sniper &amp; recon</span><span>FIELD TEST &nbsp; 1.5.3</span></div>
+</div>
+<section id="lobby" hidden aria-label="Multiplayer">
+ <div class="tent">
+  <div class="eyeline"><i></i> WESTERN FRONT &nbsp; / &nbsp; MULTIPLAYER</div>
+  <div id="roomHeading"><h2 id="roomTitle">FIND A MATCH</h2><div id="matchup" hidden></div></div>
+  <p id="roomNote" aria-live="polite"></p>
+  <form id="enlist">
+   <label for="callsign">CALLSIGN</label>
+   <div class="joinrow"><input id="callsign" maxlength="16" placeholder="Your name" autocomplete="off" required><button id="connect" class="gold">CREATE ROOM</button></div>
+   <label class="listChoice" id="newListing"><input id="listRoom" type="checkbox"> List publicly so anyone can find and join this room</label>
+   <button type="button" id="otherInvite">Have an invite? Paste a link</button>
+   <input id="inviteInput" aria-label="Invite link" placeholder="Paste the invite link" hidden autocomplete="off">
+   <section id="browse" aria-label="Open rooms">
+    <div class="browseTop"><b>OPEN ROOMS</b><button id="refreshRooms" type="button">REFRESH</button></div>
+    <div id="rooms" aria-live="polite"></div>
+   </section>
+  </form>
+  <div id="assembly" hidden>
+   <label id="liveListing" class="listChoice"><input type="checkbox" id="listLive"> List publicly so anyone can find and join this room</label>
+   <div id="presets"><b>TEAM SETUP</b><button id="trios" aria-pressed="false" title="Reserve three seats per side and split players evenly">3v3</button><button id="ffa" aria-pressed="false" title="Six Roads · One commander per base">Free-for-all</button><button id="fillTeams" hidden>Fill with AI</button><button id="splitTeams">Split players</button><button id="allies">Co-op vs AI</button></div>
+   <div id="seats"></div>
+   <div class="joinrow"><input id="inviteLink" readonly aria-label="Invite link"><button class="outline" id="copyLink">COPY INVITE</button></div>
+   <label id="mapLabel">BATTLEFIELD<select id="battlefield"><option value="saire">Val de Saire</option><option value="ridge">Operation Iron Ridge</option><option value="pass">Blackpine Pass · Large</option><option value="canal">Canal Works · Large</option><option value="six">Six Roads · 2–6 player free-for-all</option></select></label>
+   <div class="joinrow" id="optionsRow">
+    <label>AI DIFFICULTY<select id="enemyLevel"><option value="-2">Training</option><option value="-1">Easy</option><option value="0">Recruit</option><option value="1">Regular</option><option value="2">Veteran</option></select></label>
+    <label class="armorChoice"><input id="allowTanks" type="checkbox" checked>Allow tanks</label>
+    <label>START<select id="spawnMode"><option value="front">Frontline at B</option><option value="village" hidden disabled>Village at A</option><option value="base">Command at HQ</option></select></label>
+   </div>
+   <div id="teamRules"></div>
+   <button id="launch" class="gold">START MATCH →</button>
+  </div>
+  <div class="roomfoot"><button id="quitLobby">‹ &nbsp; MAIN MENU</button><span id="roomFootnote">ONE BASE PER TEAM &nbsp; • &nbsp; LIVE BATTLE</span></div>
+ </div>
+</section>
+<div id="modal" hidden>
+ <div class="sheet">
+  <div class="eyeline"><i></i> ABLE COMPANY &nbsp; / &nbsp; <span id="reportMap">VAL DE SAIRE</span></div>
+  <h2 id="heading">FIELD MANUAL</h2><div id="summary"></div>
+  <section id="finalScores" aria-label="After-action report" hidden></section>
+  <div id="controls">
+   <label for="sensitivity">Look sensitivity <output id="lookValue" for="sensitivity">100%</output></label>
+   <input id="sensitivity" type="range" min="50" max="250" value="100" step="5">
+   <label><input type="checkbox" id="tapAim"> Toggle aim on other weapons</label>
+   <label><input type="checkbox" id="performanceMode"> Performance mode</label>
+   <span><kbd>X</kbd> Auto-run · X, W or S to stop</span>
+  </div>
+  <div id="help">
+   <div><h4>COMMAND <kbd>TAB</kbd></h4>
+    <p>Drag to select. Choose G to move past enemies or F to fight along the way. Right-click a destination. Shift + right-click queues up to 12 stops. Attack-move secures targeted flags before continuing. X cancels the route.</p>
+    <dl><dt>W A S D · Wheel</dt><dd>Pan · Zoom</dd><dt>Space · H</dt><dd>Select all · Go to HQ</dd><dt>4 · 5 · 6</dt><dd>Select west · center · east</dd><dt>R · X · E</dt><dd>Retreat · Halt · Smoke at cursor</dd><dt>1 · 2 · 3</dt><dd>Reinforce · Build · Support</dd><dt>Double-click</dt><dd>Enter a friendly unit</dd></dl>
+   </div>
+   <div><h4>FIRST PERSON <kbd>TAB</kbd></h4>
+    <p>Click to capture the mouse. Click for each rifle shot or hold to fire the Thompson. Shift steadies your aim. Tap G to throw or hold G to see the arc. Release to throw or right-click to cancel.</p>
+    <dl><dt>W A S D · Shift</dt><dd>Move · Sprint</dd><dt>C · Z · Space</dt><dd>Kneel · Prone / crawl · Jump / vault</dd><dt>B · Middle click</dt><dd>Quick knife</dd><dt>Mouse L / R · R</dt><dd>Fire / Aim · Reload</dd><dt>G · Q</dt><dd>Grenade / tank MG · Next unit</dd><dt>E</dt><dd>Smoke at crosshair after research</dd><dt>N · Wheel</dt><dd>Field orders · Zoom minimap</dd><dt>F · T</dt><dd>Squad orders · Rally</dd></dl>
+   </div>
+  </div>
+  <div id="logistics">
+   <p><b>Close combat</b> &nbsp; Fire short Thompson bursts to control the climb. Kneel with <b>C</b> or go prone with <b>Z</b> for a steadier shot. If you still have rounds, firing just as you start to reload keeps your current magazine. A grenade warning points toward its landing spot. Get clear before the ring runs down.</p>
+   <p><b>Minimap</b> &nbsp; Your white arrow faces up. The compass rotates with you. Mint dots mark squadmates, blue dots mark allies and red contacts fade when lost. Scroll to zoom. Press <b>N</b> to open Field Orders and release the mouse. Click or drag over allies, then right-click a flag or terrain. Press N to return. Online matches stay live. In solo, Training and Easy pause the fight and the other levels slow it to 20%.</p>
+   <p><b>Training and Easy</b> &nbsp; On Frontline, a small patrol fights at B. The flanks wait for your orders. Press N, select West and right-click A. Select East and right-click C. Then press N to rejoin your squad.</p>
+   <p><b>Squad orders</b> &nbsp; Tap <b>F</b> to have up to six nearby infantry follow. Aim at a position, hold <b>F</b>, move the mouse toward an order and release. Right-click to cancel. Flank splits your squad into a moving team and covering fire. Press a number to skip the wheel.</p>
+   <div class="quick"><span>1 Follow</span><span>2 Cover</span><span>3 Suppress</span><span>4 / 5 Flank left / right</span><span>6 Move</span><span>7 Hold</span><span>8 Focus fire</span></div>
+   <p><b>Leadership</b> &nbsp; Troops within 24 m shoot faster, aim better and recover sooner from suppression. Destroy a tank to inspire them. Kills and captures earn XP. At 3 XP your reach grows to 34 m. At 6 XP press <b>T</b> to rally. At 10 XP your squad moves faster. Losing your soldier disrupts leadership for 12 seconds.</p>
+   <p><b>Operation Iron Ridge</b> &nbsp; At A enter the double-door houses and follow the stairs to the upper windows. At B use the trench ramps or face the lip and press Space to vault. Stand behind a bunker MG facing downhill to mount it. Hold fire for a burst. Step away to release. C has open tank lanes between the hedges. Rockets and tank rounds can breach masonry and cover.</p>
+   <p><b>Battle score</b> &nbsp; Hold <b>L</b> for a quick look or tap it to pin the scoreboard. The green column counts first-person kills. Troop kills are credited to the commander. Every commander at a point gets one capture. Trained troops and buildings count when ready.</p>
+   <p><b>Multiplayer</b> &nbsp; Press <b>I</b> to hide or show other players’ ping and FPS. Allies are blue and enemies are red on the map. Each team shares one base. Gold numbers mark other players on your team. Your orders take priority over AI teammates. A player can only occupy a free unit on their own side.</p>
+   <p><b>Objectives</b> &nbsp; Bring troops within 10 m of a flag. Each side starts with 720 VP. Hold two uncontested sectors to drain 1 VP per second from all opponents. Hold all three to drain 3. At zero VP or on losing its HQ, a side is eliminated. Holding one of these sectors stops enemy HQ repairs. S and F provide extra supplies and fuel. Build at HQ or near any held flag.</p>
+   <p><b>Sniper &amp; recon</b> &nbsp; Press V to take a free sniper. Right-click once to raise the scope and again to lower it. It returns after each shot and reload. Stop moving and hold Shift to steady for up to 3.6 seconds. Press V through the scope to share a position for 7 seconds. A visible muzzle flash gives you away for 3 seconds. Lead runners, duck between shots and relocate. Recruit a second sniper at the barracks.</p>
+   <p><b>Troop kits</b> &nbsp; Shift-click soldier cards and open Kits. A purchase equips all eligible selected soldiers. One kit per life. Grenadiers get heavier frags. AT grenades slow armor. HEAT rockets hit tanks harder. Dressings speed healing.</p>
+   <p><b>Combined arms</b> &nbsp; Use rifles in cover, assault troops in close quarters and bazookas against tank flanks. Press R to rotate an MG nest 90° before placing it. The highlighted arc shows where it pins infantry. Research smoke at the barracks, then press E to break sight for 11 seconds. Three kills earn a veteran star and faster reloads.</p>
+   <p><b>Armor</b> &nbsp; Reverse with S to keep your strongest armor forward. Repair at HQ. At the tank works, choose AP shells for tank duels or side skirts to protect your flanks. The choice lasts all match.</p>
+   <details><summary>Model credits and licenses</summary><!-- CREDITS --></details>
+  </div>
+  <div id="onlineMenu" hidden><span id="partners"></span><button id="copyLive">COPY INVITE</button></div>
+  <div id="buttons"><button class="gold" id="resume">BACK</button><button class="outline" id="restart">RESTART</button><button class="outline" id="exit">MAIN MENU</button></div>
+ </div>
+</div>
+<div id="error" hidden></div>
+<script>/* SCRIPT */</script></body></html>

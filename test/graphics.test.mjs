@@ -1,0 +1,88 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {detailMap} from '../finish.js';
+import {detailLevels} from '../figures.js';
+import {groundCover} from '../foliage.js';
+import {sack,bake,box,tri,mats} from '../mesh.js';
+
+test('close materials use one repeatable mipmapped texture',()=>{
+ const m=detailMap();
+ assert.equal(detailMap(),m);
+ assert.equal(m.image.data.byteLength,512*512*4);
+ assert.equal(m.wrapS,T.RepeatWrapping);
+ assert.equal(m.wrapT,T.RepeatWrapping);
+ assert.ok(m.generateMipmaps);
+ assert.ok(new Set(m.image.data.slice(0,2048)).size>100)
+});
+
+test('distant animated meshes share valid reduced geometry, restore on zoom and keep a stable threshold',()=>{
+ const model=new T.Group(),g=new T.SphereGeometry(.22,100,36);
+ g.morphAttributes.position=[g.attributes.position.clone()];
+ const a=new T.Mesh(g),b=new T.Mesh(g);
+ model.add(a,b);
+ const update=detailLevels(model,false);
+ update(24,1,false);assert.equal(a.geometry,g);
+ update(30,1,false);
+ const lod=a.geometry;
+ assert.equal(lod,b.geometry);
+ assert.ok(lod.index.count>0&&lod.index.count<g.index.count);
+ assert.ok(lod.index.array.every(index=>index<g.attributes.position.count));
+ assert.equal(lod.morphAttributes,g.morphAttributes);
+ update(26,1,false);assert.equal(a.geometry,lod);
+ update(30,1.8,false);assert.equal(a.geometry,g);
+ update(26,1,false);assert.equal(a.geometry,g);
+ update(26,1,true);assert.equal(a.geometry,lod)
+});
+
+test('ground detail stays fixed on return, avoids roads and scales down in performance mode',()=>{
+ const p=new T.Group(),mask=new Uint8ClampedArray(512*512*4);
+ const update=groundCover(p,{ground:()=>1.2,ridge:false},mask);
+ update(0,0,1.6,false);
+ assert.equal(p.children.length,3);
+ const grass=p.children[0],n=grass.count,data=grass.instanceMatrix.array.slice(0,n*16);
+ assert.ok(n>0&&n<=grass.instanceMatrix.count);
+ assert.ok(data.every(Number.isFinite));
+ update(0,0,1.6,true);assert.ok(grass.count<n);
+ update(15,26,1.6,false);update(0,0,1.6,false);
+ assert.equal(grass.count,n);
+ assert.deepEqual(grass.instanceMatrix.array.slice(0,n*16),data);
+ update(0,0,40,false);assert.ok(p.children.every(m=>!m.visible));
+ mask.fill(255);update(8,8,1.6,false);
+ assert.ok(grass.visible);assert.equal(grass.count,0)
+});
+
+test('static batches retain triangle order, transformed vertices, seams, normals and tints',()=>{
+ mats.body=new T.MeshStandardMaterial({map:new T.Texture()});
+ const p=new T.Group();p.position.x=100;
+ const t=0xcc6644;
+ const c=box(p,3,2,-1,2,3,4,t,'body',0,Math.PI/2);
+ tri(p,[0,0,0,1,0,0,0,1,0],0xff0000,'body');
+ c.updateMatrix();
+ const expected=c.geometry.toNonIndexed().applyMatrix4(c.matrix);
+ const g=bake(p,false).children[0].geometry;
+ assert.equal(g.index.count,39);
+ assert.equal(g.attributes.position.count,27);
+ assert.equal(g.attributes.normal.normalized,true);
+ assert.equal(g.attributes.color.normalized,true);
+ assert.ok(Math.abs(g.attributes.color.getX(0)-new T.Color(t).r)<.00001);
+ for(let i=0;i<36;i++){
+  const vertex=g.index.getX(i);
+  for(const key of ['position','normal']){
+   const a=new T.Vector3().fromBufferAttribute(expected.attributes[key],i);
+   const b=new T.Vector3().fromBufferAttribute(g.attributes[key],vertex);
+   assert.ok(a.distanceTo(b)<.0001)
+  }
+  const scale=i<12?4:2;
+  assert.ok(Math.abs(g.attributes.uv.getX(vertex)-expected.attributes.uv.getX(i)*scale*.48)<.0001)
+ }
+ assert.deepEqual(Array.from(g.index.array.slice(36)),[24,25,26]);
+ assert.equal(g.attributes.color.getX(25),1)
+});
+
+test('sandbags share a finite surface and normals',()=>{
+ const p=new T.Group(),bag=()=>sack(p,0,0,0,1.2,.3,.64,0xc3a884);
+ const g=bag().geometry;
+ assert.equal(bag().geometry,g);
+ for(const key of ['position','normal'])assert.ok(g.attributes[key].array.every(Number.isFinite))
+});

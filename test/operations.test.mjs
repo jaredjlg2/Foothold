@@ -1,0 +1,118 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import * as M from '../sim.js';
+import {route,refresh} from '../navigation.js';
+import {fieldScale,worldPoint,sendTeam} from '../maporders.js';
+import {Match} from '../match.js';
+import {receive} from '../netstate.js';
+
+const duel=()=>new Match(1,false,[{id:1,side:0},{id:2,side:1}],[],'pass');
+function quiet(){
+ const s=M.create();s.men=[];s.props=[];s.ground=()=>0;s.aiBuy=s.aiOrders=Infinity;refresh(s);return s
+}
+function advance(s,seconds){for(let i=0;i<seconds*32;i++)M.tick(s,1/32)}
+test('Only uncontested majorities drain points. Swings never restore points',()=>{
+ const s=M.create(1,79,0,true,'canal');
+ const points=()=>s.sides.map(a=>a.tickets);
+ for(const p of s.points)p.owner=0;
+ s.major[2].owner=1;
+ M.victory(s,33);assert.deepEqual(points(),[720,687]);
+ s.major[1].contested=true;M.victory(s,77);assert.deepEqual(points(),[720,687]);
+ s.major[1].contested=false;s.major[1].owner=1;
+ M.victory(s,6);assert.deepEqual(points(),[714,687]);
+ s.major[0].owner=1;M.victory(s,237);assert.deepEqual(points(),[3,687]);assert.equal(s.over,null);
+ M.victory(s,1);assert.deepEqual(points(),[0,687]);assert.equal(s.over.winner,1)
+});
+test('Allow tanks applies to all armies and production on every map',()=>{
+for(const map of ['saire','ridge','canal','pass','six']){
+ for(const tanks of [true,false]){
+ const m=new Match(1,true,[{id:1,side:0},{id:2,side:1}],[],map,false,tanks);
+ const s=m.s;
+ assert.equal(s.men.filter(u=>u.kind==='tank').length,tanks?2:0);
+ if(!tanks){
+ for(const k of ['tank','ap','skirts','motor'])assert.equal(M.reason(s,0,k),'Tanks disabled');
+ s.t=200;s.sides[1].sup=s.sides[1].fuel=5000;
+ for(let j=0;j<13;j++)M.purchase(s,1,2);
+ assert.ok(!s.bases.some(b=>b.kind==='motor'||b.queue.some(a=>a.kind==='tank')));
+ assert.ok(s.bases.some(b=>b.side===1&&b.queue.length));
+ }
+ m.step(1/32);m.frames()
+ }
+ }
+});
+test('A Six Roads majority drains all five rivals, eliminates only those out of points',()=>{
+ const s=M.create(1,79,0,true,'six');
+ s.major[0].owner=s.major[2].owner=3;s.sides[4].tickets=1;
+ M.victory(s,1);assert.equal(s.over,null);assert.ok(s.sides[4].out);
+ assert.deepEqual(s.sides.map(a=>a.tickets),[719,719,719,720,0,719]);
+ s.major[1].owner=3;M.victory(s,240);assert.equal(s.over.winner,3)
+});
+for(const map of ['pass','canal','six'])test(map+' has clear starts, reachable sectors and correctly scaled map orders',()=>{
+ const s=M.create(1,79,0,true,map);
+ assert.ok(s.X>=240&&s.Z>=280);assert.equal(s.points.length,map==='six'?15:13);
+ const scale=fieldScale(s);
+ assert.ok(M.dist(worldPoint({x:s.X*scale,y:-s.Z*scale},s),{x:s.X,z:-s.Z})<1e-6);
+ for(const u of s.men){
+  assert.ok(!s.blocks.some(o=>M.inside(u.x,u.z,o,u.r)));
+  if(u.kind==='tank'||u.kind==='sniper')for(const p of s.points)
+   assert.ok(M.dist(route(s,u,p).at(-1),p)<5,map+' '+u.side+' '+u.kind+' '+p.name);
+ }
+});
+test('Move passes an enemy without shooting, attack-move stops to fight at the next leg',()=>{
+ const s=quiet(),u=M.spawn(s,0,'rifle',0,20),v=M.spawn(s,1,'rifle',7,15);
+ v.cd=v.meleeWait=100;
+ sendTeam(s,[u],{x:0,z:0},{fast:true,target:v});
+ sendTeam(s,[u],{x:0,z:-20},{append:true});
+ assert.equal(u.order.target,null);
+ advance(s,3);assert.ok(u.z<15&&u.order.move);assert.equal(u.ammo,M.spec.rifle.clip);
+ advance(s,5);assert.ok(!u.order.move&&u.z>-2);assert.ok(u.ammo<M.spec.rifle.clip)
+});
+test('Multiplayer accepts orders outside the original map, limits the queue, hides enemy paths and clears on halt',()=>{
+ const m=duel(),u=m.s.men[0];
+ const put=i=>m.action(1,{op:'order',ids:[u.id],x:180+i,z:205,fast:i%2===0,append:true});
+ for(let i=0;i<12;i++)assert.equal(put(i),undefined);
+ assert.match(put(12),/full/);
+ for(let side=0;side<=1;side++){
+  const c=M.create(1,79,0,true,'pass');receive(c,m.frame(side),side+1);
+  const a=c.men.find(a=>a.id===u.id);
+  if(side){assert.ok(!a.order);continue}
+  assert.equal(a.order.next.length,11);assert.ok(a.order.move&&!a.order.next[0].move);
+  assert.equal(a.order.next.at(-1).x,191)
+ }
+ m.action(1,{op:'order',ids:[u.id],halt:true});assert.equal(u.order,null)
+});
+test('Kits charge once for eligible troops and cannot replace gear, equip enemies or overspend',()=>{
+ const m=duel(),s=m.s,a=s.sides[0],[u,b]=M.army(s,0),enemy=M.army(s,1)[0],tank=M.army(s,0).find(a=>a.kind==='tank');
+ const buy=(kind,...list)=>m.action(1,{op:'equip',kind,ids:list.map(a=>a.id)});
+ buy('atKit',u,u,enemy,tank);buy('medic',u);buy('piercer',b);
+ assert.ok(!enemy.kit&&!tank.kit&&!b.kit);assert.equal(u.kit,'atKit');
+ assert.equal(a.sup,235);assert.equal(a.fuel,43);
+ const c=M.create(1,79,0,true,'pass');receive(c,m.frame(0),1);
+ assert.equal(c.men[0].kit,'atKit');
+ a.sup=31;buy('medic',b);assert.equal(a.sup,31);assert.ok(!b.kit)
+});
+test('Anti-tank grenade damages armor and slows the tank for four seconds',()=>{
+ const s=quiet(),u=M.spawn(s,0,'rifle',0,18),v=M.spawn(s,1,'tank',0,0);
+ v.cd=v.coax=999;M.equip(s,0,[u],'atKit');s.controlled=u;
+ assert.ok(M.grenade(s,u,0,0));assert.equal(u.grenade,16);
+ advance(s,1.55);assert.ok(v.hp<v.max-160);assert.ok(v.disabledUntil-s.t>3.85);
+ advance(s,4);assert.ok(v.disabledUntil<s.t)
+});
+test('Grenadiers throw autonomously, HEAT improves armor damage and dressings accelerate recovery',()=>{
+ const s=quiet(),u=M.spawn(s,0,'assault',0,18),v=M.spawn(s,1,'rifle',0,0);
+ v.cd=100;M.equip(s,0,[u],'fragKit');advance(s,1);assert.ok(u.grenade>6&&u.grenade<=8);
+ assert.equal(s.shells[0]?.kit,'fragKit');
+ const r=M.spawn(s,0,'rocket',15,20),t=M.spawn(s,1,'tank',15,5);
+ const base=M.armorMultiplier(s,t,r);M.equip(s,0,[r],'piercer');
+ assert.ok(Math.abs(M.armorMultiplier(s,t,r)/base-1.25)<1e-6);
+ const c=quiet(),med=M.spawn(c,0,'sniper',0,15);med.hp=40;
+ M.equip(c,0,[med],'medic');advance(c,5);assert.equal(med.hp,48)
+});
+test('A tank can queue supply captures without leaving before a flag flips',()=>{
+ const s=quiet(),tank=M.spawn(s,0,'tank',0,22);
+ const [a,b]=s.points.filter(p=>p.aux);Object.assign(a,{x:0,z:0});Object.assign(b,{x:22,z:0});
+ s.points=[a,b];s.major=[];
+ sendTeam(s,[tank],a);sendTeam(s,[tank],b,{append:true});
+ advance(s,6);assert.equal(a.owner,-1);assert.ok(M.dist(tank,a)<3);
+ advance(s,13);assert.equal(a.owner,0);assert.equal(b.owner,0);assert.ok(M.dist(tank,b)<1)
+});

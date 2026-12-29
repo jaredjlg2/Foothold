@@ -1,0 +1,17 @@
+node_modules/
+work/
+test/*.jpg
+*.zip
+.wrangler/
+.dev.vars*
+.env*
+Foothold.html
+Foothold-*-Comparison.html
+test/*-metrics.json
+test/*.log
+test/*.png
+test/*.webm
+test-results/
+playwright-report/
+.DS_Store
+Thumbs.db
