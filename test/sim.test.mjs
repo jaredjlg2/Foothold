@@ -107,7 +107,7 @@ test('A tank routes over a bridge when ordered across the river',()=>{
  assert.ok(bridge);assert.ok(M.dist(u,{x:76,z:23})<3)
 });
 test('An MG nest pins exposed enemies in front, never behind',()=>{
- let s=quiet(M.create());s.men=[];assert.ok(M.build(s,0,'bunker',16,157));advance(s,9);
+ let s=quiet(M.create());s.men=[];M.spawn(s,0,'rifle',10,157);assert.ok(M.build(s,0,'bunker',16,157));advance(s,9);s.men=[];
  let v=M.spawn(s,1,'rifle',16,177);advance(s,.6);assert.ok(v.suppressed<=0);
  v.z=135;advance(s,.56);assert.ok(v.suppressed>0);assert.ok(v.hp>0)
 });
@@ -127,10 +127,11 @@ test('MG firing arcs match north, east, south and west for both teams',()=>{
  for(let k=0;k<2;k++)for(let facing=0;facing<4;facing++){
   const s=quiet(M.create());s.men=[];s.props=[];s.ground=()=>0;M.refresh(s);
   const x=19,z=(k?-1:1)*153;
+  M.spawn(s,k,'rifle',x-6,z);
   assert.ok(M.build(s,k,'bunker',x,z,undefined,facing));
   const b=M.bases(s,k,'bunker')[0];
   assert.deepEqual([b.w,b.d],facing%2?[4,4.8]:[4.8,4]);
-  advance(s,8.5);
+  advance(s,8.5);s.men=[];
   const dx=[0,1,0,-1][facing]*11,dz=[-1,0,1,0][facing]*11;
   const v=M.spawn(s,1-k,'rifle',x-dx,z-dz);v.cd=100;
   advance(s,.65);assert.ok(v.suppressed<=0);assert.equal(v.hp,v.max);
@@ -139,10 +140,29 @@ test('MG firing arcs match north, east, south and west for both teams',()=>{
 });
 test('The rotated footprint controls placement and malformed facings cost nothing',()=>{
  const s=quiet(M.create());s.men=[];s.props=[];M.refresh(s);
+ M.spawn(s,0,'rifle',15,M.HQ);M.spawn(s,1,'assault',11,-157);
  assert.equal(M.canPlace(s,0,'bunker',8.5,M.HQ,0),'Ground obstructed');
  assert.equal(M.canPlace(s,0,'bunker',8.5,M.HQ,1),'');
  for(const facing of [-1,4,null,1.3,'2',{},NaN])assert.equal(M.build(s,0,'bunker',8.5,M.HQ,undefined,facing),false);
  assert.equal(s.sides[0].sup,290);
  assert.ok(M.build(s,1,'bunker',17,-157));
  assert.equal(s.bases.at(-1).facing,2)
+});
+
+test('MG construction needs living friendly infantry through completion and charges only once',()=>{
+ const s=quiet(M.create());s.men=[];s.props=[];M.refresh(s);
+ const x=16,z=157,side=s.sides[0],before=[side.sup,side.fuel];
+ const soldier=M.spawn(s,0,'rifle',x+10.01,z);
+ M.spawn(s,1,'assault',x-7,z);M.spawn(s,0,'tank',x+6,z);
+ assert.match(M.canPlace(s,0,'bunker',x,z),/soldier within 10 m/);
+ assert.equal(M.build(s,0,'bunker',x,z),false);
+ assert.deepEqual([side.sup,side.fuel],before);
+ s.men=[soldier];soldier.x=x+10;
+ assert.ok(M.build(s,0,'bunker',x,z));
+ const nest=s.bases.at(-1);advance(s,2);
+ const progress=nest.progress;assert.ok(progress>0&&progress<1);
+ soldier.x+=.1;advance(s,9);assert.equal(nest.progress,progress);
+ soldier.x=x+5;soldier.hp=0;advance(s,.5);assert.equal(nest.progress,progress);
+ M.spawn(s,0,'sniper',x-6,z);advance(s,6.5);
+ assert.equal(nest.progress,1);assert.equal(side.built,1)
 });

@@ -25,7 +25,7 @@ export const spec={
  supply:{name:'Supply depot',hp:445,w:6,d:5,h:3.1,price:90,fuel:0,building:true,time:8,tip:'+2 supplies and +0.3 fuel per second. Two per side.'},
  barracks:{name:'Barracks',hp:580,w:9,d:5.8,h:4,price:110,fuel:0,building:true,time:9,tip:'Trains assault troops, snipers and anti-tank infantry.'},
  motor:{name:'Tank works',hp:750,w:9,d:8,h:5.2,price:140,fuel:24,building:true,time:14,tip:'Builds replacement medium tanks.'},
- bunker:{name:'MG nest',hp:400,w:4.8,d:4,h:2.35,price:80,fuel:5,building:true,time:8,range:47,tip:'Press R to rotate 90° before placement. Pins exposed infantry in the highlighted arc.'},
+ bunker:{name:'MG nest',hp:400,w:4.8,d:4,h:2.35,price:80,fuel:5,building:true,time:8,range:47,tip:'Keep a friendly soldier within 10 m during construction. R rotates the firing arc.'},
  smoke:{name:'Smoke kit',tech:'smoke',price:85,fuel:6,time:10,from:'barracks',tip:'Infantry lay smoke to break sight and escape suppression. Press E in either view.'},
  skirts:{name:'Side skirts',tech:'skirts',price:118,fuel:34,time:18,from:'motor',tip:'Armor choice. Cut side hits by 35%. Rear stays vulnerable. Excludes AP shells.'},
  ap:{name:'AP shells',tech:'ap',price:120,fuel:28,time:18,from:'motor',tip:'Armor choice. +35% vs tanks, smaller blast against troops. Excludes side skirts.'},
@@ -141,6 +141,9 @@ export function reason(s,k,type){
  if(side.fuel<a.fuel)return 'Need '+Math.ceil(a.fuel-side.fuel)+' fuel';
  return ''
 }
+export const NEST_RADIUS=10;
+export const hasBuilder=(s,side,site)=>s.men.some(u=>
+ u.side===side&&u.hp>0&&u.kind!=='tank'&&dist(u,site)<=NEST_RADIUS);
 export function canPlace(s,k,type,x,z,facing=s.sides[k].facing??k*2){
  if(s.sides[k].out)return 'HQ destroyed · Spectating';
  if(type==='bunker'&&(!Number.isInteger(facing)||facing<0||facing>3))return 'Invalid MG facing';
@@ -153,6 +156,7 @@ export function canPlace(s,k,type,x,z,facing=s.sides[k].facing??k*2){
  if(![hq(s,k),...s.points.filter(p=>p.owner===k)].some(p=>dist({x,z},p)<=(p.kind?BUILD:21)))return 'Build near HQ or a captured flag';
  if(s.blocks.some(o=>Math.abs(x-o.x)<(a.w+o.w)/2+1.35&&Math.abs(z-o.z)<(a.d+o.d)/2+1.35)||s.points.some(o=>dist({x,z},o)<7.6))return 'Ground obstructed';
  if(s.men.some(u=>Math.abs(x-u.x)<a.w/2+u.r+.35&&Math.abs(z-u.z)<a.d/2+u.r+.35))return 'Unit in the way';
+ if(type==='bunker'&&!hasBuilder(s,k,{x,z}))return 'Move a friendly soldier within '+NEST_RADIUS+' m of the MG nest';
  return reason(s,k,type)
 }
 export function build(s,k,type,x,z,commander,facing=s.sides[k].facing??k*2){
@@ -1151,6 +1155,7 @@ function economy(s,dt){
   if(b.hp<=0)continue;
   b.hit-=dt;
   if(b.progress<1){
+   if(b.kind==='bunker'&&!hasBuilder(s,b.side,b))continue;
    let q=Math.min(1-b.progress,dt/spec[b.kind].time);b.progress+=q;b.hp=Math.min(b.max,b.hp+.78*q*b.max);
    if(b.progress>=1){s.scores.finish(b);message(s,b.side,spec[b.kind].name+' operational')}
    continue

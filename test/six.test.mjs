@@ -50,6 +50,9 @@ test('Each player can take only their own units. Commands, budgets and intel sta
   assert.equal(runner.order.target,other);assert.equal(other.order,null);
   s.intel[k].push({id:k,until:8});
   const goal=spoke(k,sixRadius-1,15);
+  assert.match(m.action(id,{op:'build',kind:'bunker',...goal,facing:k%4}),/soldier/);
+  assert.equal(s.sides[k].sup,290);
+  Object.assign(runner,spoke(k,sixRadius-7,15));
   assert.match(m.action(id,{op:'build',kind:'bunker',...goal,facing:k%4}),/construction/);
   assert.equal(s.sides[k].sup,210)
  }
