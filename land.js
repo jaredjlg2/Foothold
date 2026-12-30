@@ -69,6 +69,7 @@ export function terrain(parent,s){
    shadow(o.x,o.z,o.w*.86+1.98,o.d*.86+1.98,o.kind==='tree'?.5:.67);
    if(o.kind==='tree')shadow(o.x+1.8,o.z+2,6.1,6.3,.37)
   }
+  for(const o of s.ruins)shadow(o.x,o.z,o.w*.74,o.d*.74,.79,'#392e28');
   for(let j=0;j<490;j++){
    let x=(r()*2-1)*s.X,z=(r()*2-1)*s.Z,w=.47+r()*2.6;
    shadow(x,z,w*1.34,w,.74);shadow(x-.15,z-.28,w*.69,w*.61,.49)

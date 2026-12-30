@@ -1,3 +1,4 @@
+import {ruinWalls} from './ruins.js';
 import {blood} from './engine.js';
 import {emplaced,ridgeFlags,ridgeProps,ridgeGround,houseAt,levelAt,DECK,bay,trenchBays} from './ridge.js';
 import {canStep,stairsOut,feet,solid,obstacle,clearRay,breakCover,breach} from './ridge-physics.js';
@@ -62,6 +63,8 @@ export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occ
  const rules=difficulty[level];
  const ridge=map==='ridge',ffa=map==='six',region=isTheater(map)?theater(map):null;
  const s={tanks,X:ffa?sixBounds.X:region?.X??X,Z:ffa?sixBounds.Z:region?.Z??Z,HQ:region?.HQ??HQ,lane:region?.lane??102,large:ffa||!!region,roads:ffa?sixRoads:region?.roads,map:region?map:ffa?'six':ridge?'ridge':'saire',ffa,limit:ffa?12:LIMIT,ridge,ground:region?.ground??(ffa?sixGround:ridge?ridgeGround:ground),breaches:[],scores:new Scorebook(true),rules,assistSide,versus,lead:newLeader(),t:0,next:1,level,random:rng(seed),sides:[],men:[],bases:[],props:region?.props??(ffa?sixProps():ridge?ridgeProps():battlefield()),blocks:[],grids:{},events:[],controlled:null,over:null,arty:[],rounds:[],intel:Array.from({length:ffa?6:2},()=>[]),shells:[],think:1,aiBuy:2.5,aiOrders:rules.advance,captures:0};
+ s.ruins=s.props.filter(o=>o.kind==='debris');
+ s.props=s.props.flatMap(ruinWalls);
  s.fragile=s.props.filter(o=>o.breakId);
  s.tankGates=ridge?trenchBays.filter(c=>c.ramp&&!c.step).map(c=>({x:c.x,z:c.z,w:4,d:4})):[];
  s.points=(region?region.flags:ffa?sectors:ridge?ridgeFlags:flags).map(p=>({...p,owner:-1,value:0}));s.major=s.points.filter(p=>!p.aux);s.smokes=[];

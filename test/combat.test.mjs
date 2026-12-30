@@ -2,6 +2,42 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as m from '../sim.js';
 import {readyHands,aimAngles,forwardStart,fire,drive} from '../combat.js';
+import {useBlood} from '../engine.js';
+import {route} from '../navigation.js';
+import {ruinWalls} from '../ruins.js';
+
+test('ruins have open centers on every battlefield',()=>{
+ for(const map of ['saire','pass','canal','ridge','six']){
+  const s=m.create(1,79,0,false,map);
+  assert.ok(s.ruins.length>0);
+  assert.ok(!s.blocks.some(o=>o.kind==='debris'));
+  for(const lot of s.ruins)for(const wall of ruinWalls(lot)){
+   assert.ok(wall.w>0&&wall.d>0&&wall.h>0);
+   assert.ok(!m.inside(lot.x,lot.z,wall,.5));
+   assert.ok(s.blocks.some(o=>o.ruin&&o.x===wall.x&&o.z===wall.z))
+  }
+ }
+});
+for(const accelerated of [false,true])test('ruin gaps, high walls and firing cover, Blood='+accelerated,t=>{
+ t.after(()=>useBlood(false));useBlood(accelerated);
+ const s=m.create();s.men=[];s.ground=()=>0;
+ s.props=ruinWalls({kind:'debris',x:0,z:0,w:12,d:10,h:3.6});m.refresh(s);
+ const u=m.spawn(s,0,'rifle',0,8),v=m.spawn(s,1,'rifle',0,-8);
+ const dest={x:0,z:-7};
+ assert.deepEqual(route(s,u,dest),[dest]);
+ assert.ok(m.sight(s,u,v));
+ assert.equal(m.trace(s,u,0,0).target?.id,v.id);
+ for(let i=0;i<150;i++)m.travel(s,u,0,-.1);
+ assert.ok(Math.abs(u.z+7)<.001);
+ for(const wall of [s.props[1],s.props[4]]){
+  u.x=v.x=wall.x;u.z=0;
+  assert.equal(!!m.sight(s,u,v),wall.h<1.61);
+  assert.ok(m.trace(s,u,0,0).target===(wall.h<1.61?v:wall));
+  for(let i=0;i<60;i++)m.travel(s,u,0,-.1);
+  assert.ok(u.z>wall.z+wall.d/2&&u.z<wall.z+1)
+ }
+});
+
 function range(type='rifle'){
  const s=m.create();s.aiBuy=s.aiOrders=Infinity;s.men=[];s.props=[];m.refresh(s);
  const u=m.spawn(s,0,type,0,12),f={};s.controlled=u;u.cd=0;readyHands(f);
