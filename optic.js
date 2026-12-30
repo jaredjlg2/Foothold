@@ -23,7 +23,7 @@ export function glass(c,s,f,u,w,h){
  const r=entry+(.875*Math.min(x,y)-entry)*open,scale=r/326;
  if(!f.scopeRead||(f.boltAge>.45&&f.scopeRead.until<f.clock)){
   const hit=trace(s,u,...aimAngles(f,u),REACH);
-  f.scopeRead={until:f.clock+.095,d:obscured(s,u,hit)?'—':hit.d>=REACH?'155+':Math.round(hit.d)}
+  f.scopeRead={until:f.clock+.095,d:obscured(s,u,hit)?'—':hit.d>=REACH?REACH+'+':Math.round(hit.d)}
  }
  c.save();c.translate(x,y);
  // Darkened exit pupil, lens coating, blued steel and knurling surround a
@@ -71,10 +71,14 @@ export function glass(c,s,f,u,w,h){
  c.textAlign='center';c.textBaseline='middle';
  const text=(t,y,col,size,bold)=>{c.fillStyle=col;c.font=(bold?'600 ':'')+size+'px Bahnschrift, Arial';c.fillText(t,side,y)};
  if(x-r>164){
-  text('4×   /   '+ZERO+' M ZERO',-49,'#b5b1a2',sz,true);
+  text('WHEEL   /   −  +',-81,brass,sz,true);
+  text(f.zoom+'×   /   '+ZERO+' M ZERO',-49,'#b5b1a2',sz,true);
   text(f.scopeRead.d+' m',-19,'#ece4ce',sz*1.8,true);
   text(u.recover>0?'RECOVERING':f.steady?'BREATH HELD':u.moving?'STOP TO STEADY':'SHIFT   STEADY',22,f.steady?'#c1d7b8':brass,sz,true);
   text(u.radioAt>s.t?'RADIO   '+Math.ceil(u.radioAt-s.t)+' s':'V   SPOT',45,'#bab8ae',sz,true)
+ }else{
+  c.fillStyle=brass;c.font='bold '+sz+'px Arial';
+  c.fillText(f.zoom+'×  ·  '+f.scopeRead.d+' m',0,-r-32*scale)
  }
  c.restore()
 }

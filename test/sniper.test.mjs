@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {useBlood} from '../engine.js';
 import * as sim from '../sim.js';
-import {readyHands,drive,fire,aimAngles,forwardStart} from '../combat.js';
+import {scopeFov,changeZoom,look,readyHands,drive,fire,aimAngles,forwardStart} from '../combat.js';
 import {Match} from '../match.js';
 import {receive} from '../netstate.js';
 
@@ -124,8 +125,48 @@ test('North recon is sent to North only, including a teammate and never the enem
  }
 });
 test('out-of-range rounds expire, and a spent magazine has to reload',()=>{
- const {s,v,u,advance}=lane('rifle',164);u.ammo=1;
+ const {s,v,u,advance}=lane('rifle',sim.REACH+5);s.Z=420;u.x=v.x=20;u.ammo=1;
  sim.shoot(s,u,0,0,true);assert.equal(u.ammo,0);advance(120);
  assert.equal(s.rounds.length,0);assert.equal(v.hp,100);assert.ok(!sim.shoot(s,u,0,0,true));
  advance(105);assert.equal(u.ammo,5)
+});
+
+test('4x, 8x and 12x magnify the image and scale input without boosting accuracy',()=>{
+ const {u,f}=lane();f.ads=1;
+ const spread=sim.spreadFor(u,true);
+ for(const power of [4,8,12]){
+  assert.equal(f.zoom,power);
+  const mag=Math.tan(37*Math.PI/180)/Math.tan(scopeFov(f.zoom)*Math.PI/360);
+  assert.ok(Math.abs(mag-power)<.001);
+  u.angle=0;look(f,u,100,0);assert.ok(Math.abs(u.angle*power-.149248)<.00001);
+  assert.equal(sim.spreadFor(u,true),spread);changeZoom(f,1)
+ }
+ assert.equal(f.zoom,12);changeZoom(f,-1);assert.equal(f.zoom,8);
+ readyHands(f);assert.equal(f.zoom,4);assert.equal(changeZoom(f,-1),false)
+});
+for(const blood of [false,true])test('300 m shots require lead and drop compensation, with reduced damage and counter-spotting · Blood='+blood,t=>{
+ useBlood(blood);t.after(()=>useBlood(false));
+ for(const mode of ['body','head','move','wall']){
+  const {s,u,v,advance}=lane('rifle',300);
+  s.Z=420;u.x=v.x=20;v.kind='sniper';v.scan=99;
+  assert.equal(sim.spot(s,u,0,0,true),'');
+  const drop=4.905*(300-sim.ZERO)/sim.VELOCITY**2;
+  assert.ok(sim.shoot(s,u,0,mode==='head'?Math.atan(drop):0,true));
+  assert.ok(s.intel[1].some(p=>p.shot));
+  advance(20);assert.equal(v.hp,100);
+  if(mode==='move')v.x+=2;
+  if(mode==='wall'){s.props=[{kind:'wall',x:20,z:-200,w:6,d:.8,h:3}];sim.refresh(s)}
+  advance(10);
+  if(mode==='head')assert.equal(v.hp,0);
+  else if(mode==='body')assert.ok(v.hp>40&&v.hp<50);
+  else assert.equal(v.hp,100)
+ }
+});
+
+test('AI snipers engage at 110 m on regular difficulty and keep training range',()=>{
+ for(const [level,d,expected] of [[1,109,true],[1,111,false],[-2,90,false],[-1,85,true]]){
+  const {s,u,v,advance}=lane('rifle',d);
+  s.level=level;s.controlled=v;advance(2);
+  assert.equal(u.aim===v,expected)
+ }
 });

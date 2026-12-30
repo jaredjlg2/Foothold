@@ -6,7 +6,7 @@ import {PI,V,group,canvas,flag,windTime,bake,makeMats,dispose,col,rock,box,cyl} 
 import {Fragments} from './particles.js';
 import {Arms} from './arms.js';
 import {OPTIC} from './marksman.js';
-import {aimAngles,damp} from './combat.js';
+import {aimAngles,damp,scopeFov} from './combat.js';
 import {maps,armor,soldier,weapon} from './library.js';
 import {structures,building} from './world.js';
 import {terrain,forest,undergrowth} from './land.js';
@@ -17,7 +17,7 @@ import {ridgeArt,mountedGun} from './ridge-art.js';
 import {sky} from './art.js';
 import {RenderBudget} from './controls.js';
 import {homePoint} from './six.js';
-import {siteSpec,mgAngle,grenadePoint,eye,clamp,spec,canPlace,rng} from './sim.js';
+import {REACH,siteSpec,mgAngle,grenadePoint,eye,clamp,spec,canPlace,rng} from './sim.js';
 export class View {
  constructor(el,s){
   this.el=el;
@@ -328,13 +328,14 @@ export class View {
    cam.fov=(u.kind==='tank'?66:74)-f.ads*(u.kind==='tank'?40:24)+f.sprint*5+f.shock*4-1.4*f.focus;
    if(u.kind==='sniper'&&!emplaced(s,u)){
     const scope=clamp((f.ads-.43)/.51,0,1);
-    cam.fov=74-12*f.ads-40.67*scope*scope*(3-2*scope)+5*f.sprint+4*f.shock
+    cam.fov=74-12*f.ads-(62-scopeFov(f.zoom))*scope*scope*(3-2*scope)+5*f.sprint+4*f.shock
    }
   }else{
    let y=s.ridge||s.ffa?this.ground(rts.x,rts.z):0;
    cam.position.set(rts.x,rts.zoom+y,rts.z+rts.zoom*.568);cam.lookAt(rts.x,y,rts.z);cam.fov=52
   }
-  cam.far=fp||title?176:s.ffa?2200:s.large?1500:900;
+  const scoped=fp&&u.kind==='sniper'&&!emplaced(s,u)&&f.ads>.43;
+  cam.far=scoped?REACH+36:fp||title?176:s.ffa?2200:s.large?1500:900;
   cam.updateProjectionMatrix();cam.updateMatrixWorld();this.sky.position.copy(cam.position);this.sky.scale.setScalar(.71);
   let a=fp?u:title?(s.ridge?{x:-106,z:30}:{x:0,z:s.ffa?homePoint(0).z:s.HQ-22}):rts;
   this.special?.(s,a,fp||title,t);
@@ -357,11 +358,13 @@ export class View {
   }
   this.sky.visible=fp||title;this.scene.background.set(fp||title?0xd8c5aa:0x222a25);
   this.scene.fog.color.set(fp||title?(s.ridge?0xb8c2c7:s.map==='saire'?0xd8c9ae:0xc3ccd1):0x797d72);
-  this.scene.fog.density=(fp||title)? (s.map==='saire'?.0115:.0144)*(1-(u?.kind==='sniper'&&fp&&!emplaced(s,u)?.52*f.ads:0)):.0043*Math.min(1,52/rts.zoom);
+  const haze=s.map==='saire'?.0115:.0144;
+  const clear=scoped?clamp((f.ads-.43)/.51,0,1):0;
+  this.scene.fog.density=fp||title?haze+(.00265-haze)*clear:.0043*Math.min(1,52/rts.zoom);
   let alt=fp||title?2:rts.zoom;
   const lighter=this.fast||this.budget.level>=2;
   if(this.brush)this.brush.visible=!lighter&&alt<60;
-  this.forest(a.x,a.z,alt,lighter);this.grass(a.x,a.z,alt,lighter);
+  this.forest(a.x,a.z,alt,lighter,scoped?REACH+12:157);this.grass(a.x,a.z,alt,lighter);
   for(let [obj,v] of this.objects)if(obj.hp<=0){v.gear?.dispose();this.scene.remove(v.p,v.shadow);this.objects.delete(obj)}
   for(let o of [...s.bases,...s.men]){
    if(o.hp<=0)continue;
@@ -369,7 +372,7 @@ export class View {
    p.position.set(o.x,h,o.z);p.visible=o!==u;v.shadow.position.set(o.x,h+.057,o.z);
    if(!o.building){
     let far=(o.x-a.x)**2+(o.z-a.z)**2;
-    if((alt<9&&far>165*165)||(alt>145&&o.kind!=='tank')){p.visible=false;v.shadow.visible=alt>145;continue}
+    if((alt<9&&far>(scoped?REACH+12:165)**2)||(alt>145&&o.kind!=='tank')){p.visible=false;v.shadow.visible=alt>145;continue}
     const distance=Math.sqrt(far+(!fp&&!title?alt*alt:0));
     v.detail(distance,(fp?74/cam.fov:1)*this.quality.detail,lighter);
     v.shadow.visible=o!==u||!fp

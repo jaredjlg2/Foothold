@@ -9,16 +9,26 @@ const modes={
  rocket:{raise:10,up:.051,side:.017,bloom:1.41},
  tank:{raise:10,up:.021,side:.008,bloom:1.52}
 };
+export const zoomLevels=[4,8,12];
+export function changeZoom(f,step){
+ const current=zoomLevels.indexOf(f.zoom);
+ const next=zoomLevels[clamp(current+Math.sign(step),0,zoomLevels.length-1)];
+ if(next===f.zoom)return false;
+ f.zoom=next;return true
+}
+// Magnification is a ratio of projected sizes, not a division of angles.
+export const scopeFov=zoom=>360/Math.PI*Math.atan(Math.tan(37*Math.PI/180)/zoom);
 export function readyHands(f){
  Object.assign(f,{rise:0,drift:0,pull:0,push:0,strafe:0,sprint:0,pace:0,step:0,travelX:0,travelZ:0,
   held:false,autoRun:false,eject:false,fresh:false,run:false,aim:false,ads:0,trigger:0,hurt:0,kick:0,flash:0,shake:0,incomingHits:[],swayX:0,swayY:0,
-  boltAge:10,scopeRead:null,steady:false,breath:0,breathYaw:0,bob:0,surge:0,sideStep:0,heave:0,tilt:0,roll:0,stride:0,brake:0,focus:0,grenadeRaise:0,ringing:0,shock:0,pressure:0,stepCount:0,draw:1,throwTime:0,nextFly:0,tossedFrag:false})
+  boltAge:10,zoom:4,scopeRead:null,steady:false,breath:0,breathYaw:0,bob:0,surge:0,sideStep:0,heave:0,tilt:0,roll:0,stride:0,brake:0,focus:0,grenadeRaise:0,ringing:0,shock:0,pressure:0,stepCount:0,draw:1,throwTime:0,nextFly:0,tossedFrag:false})
 }
 export function releaseUnit(u){
  u.shelter=u.escape=null;u.ducking=false;u.scan=u.repath=0;u.aim=null;u.crouch=false;u.posture='stand'
 }
 export function look(f,u,dx,dy){
  let k=.00212*(f.sensitivity??1)*(1-f.ads*(u.kind==='sniper'?.824:u.kind==='tank'?.68:.49))*(u.kind==='tank'?.8:1);
+ if(u.kind==='sniper')k*=1-f.ads*(1-4/(f.zoom||4));
  u.angle+=dx*k;u.pitch=clamp(u.pitch-dy*k,u.kind==='tank'?-.36:-1.32,u.kind==='tank'?.47:1.3);
  f.swayX=clamp(f.swayX-dx*k*.19,-.047,.047);f.swayY=clamp(f.swayY+dy*k*.16,-.042,.042)
 }

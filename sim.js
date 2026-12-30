@@ -16,7 +16,7 @@ export const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)), dist=(a,b)=>Math.hypot(a.
 export const heading=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
 export function rng(seed=42){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 export const spec={
- sniper:{name:'Sniper',gun:'M43 · 4× scope',price:98,fuel:8,hp:78,speed:4.05,r:.39,range:86,damage:82,delay:1.58,clip:5,reload:3.65,time:12,from:'barracks',tip:'Long-range recon. V takes control. Scope in and press V to mark. Two per team. Use grenades against nearby tanks.'},
+ sniper:{name:'Sniper',gun:'M43 · 4–12×',price:98,fuel:8,hp:78,speed:4.05,r:.39,range:110,damage:82,delay:1.58,clip:5,reload:3.65,time:12,from:'barracks',tip:'320 m reach in first person. Scroll while scoped to zoom. V marks a target. Two per team. Use grenades against nearby tanks.'},
  rifle:{name:'Rifleman',gun:'M1 Garand',price:46,fuel:0,hp:100,speed:4.7,r:.39,range:51,damage:47,delay:.23,clip:8,reload:1.95,time:5,from:'hq',tip:'Long-range infantry. Fight from cover and screen your anti-tank team.'},
  assault:{name:'Assault',gun:'M1A1 Thompson',price:65,fuel:0,hp:118,speed:5.1,r:.4,range:26,damage:24,delay:.094,clip:30,reload:2.2,time:6,from:'barracks',tip:'Close-range specialist. Cross open ground under smoke, then rush rifles.'},
  rocket:{name:'Anti-tank',gun:'M1 Bazooka',price:82,fuel:9,hp:100,speed:4.15,r:.42,range:57,damage:205,delay:.6,clip:1,reload:3.45,time:9,from:'barracks',tip:'Ambush vehicles from cover. Aim for the rear. Reloads slowly.'},
@@ -500,7 +500,7 @@ export function spot(s,u,yaw,pitch,aimed){
  if(!u||u.kind!=='sniper'||u.hp<=0||s.over)return 'Select a sniper';
  if(!aimed||u.reload||u.vault||u.swing||emplaced(s,u))return 'Aim through the scope to spot';
  if(u.radioAt>s.t)return 'Radio ready in '+Math.ceil(u.radioAt-s.t)+'s';
- const result=trace(s,u,yaw,pitch,145),v=result.target;
+ const result=trace(s,u,yaw,pitch,REACH),v=result.target;
  if(!v||v.side==null||v.side===u.side||v.building||obscured(s,u,v))return 'Sight a visible enemy soldier or tank';
  reportContact(s,u.side,u,v);u.radioAt=s.t+5;
  message(s,u.side,'Spotted '+spec[v.kind].name.toLowerCase()+'  /  '+Math.round(result.d)+' m  ·  position marked for 7s');
@@ -509,11 +509,11 @@ export function spot(s,u,yaw,pitch,aimed){
 function signature(s,u){
  // Only nearby observers who can see the shooter report the muzzle flash.
  const seen=new Set([u.side]);
- for(const v of s.men)if(!seen.has(v.side)&&v.hp>0&&dist(v,u)<115&&sight(s,v,u)){
+ for(const v of s.men)if(!seen.has(v.side)&&v.hp>0&&dist(v,u)<(v.kind==='sniper'?REACH:160)&&sight(s,v,u)){
   seen.add(v.side);reportContact(s,v.side,u,u,true)
  }
 }
-export const ZERO=75,VELOCITY=680,REACH=155;
+export const ZERO=75,VELOCITY=680,REACH=320;
 function launchRound(s,u,yaw,pitch){
  const dx=Math.sin(yaw),dz=-Math.cos(yaw),rise=Math.tan(pitch);
  const b={sniperRound:true,u,x:u.x,y:feet(s,u)+eye(u),z:u.z,dx,dz,rise,d:0,speed:VELOCITY*Math.cos(pitch),pilot:u.pilot||0};
@@ -535,7 +535,9 @@ function flight(s,dt){
   s.events.push({type:'impact',from:u,to:hit,own:true});
   const v=hit.target;
   if(!v||v.side==null||v.side===u.side||v.kind==='tank'||v.building)continue;
-  const power=(hit.head?192:spec.sniper.damage)*clamp(1-(b.d-110)*.005,.75,1);
+  // Preserve the original damage curve through 160 m, then taper at extreme range.
+  const falloff=b.d<=160?Math.min(1,1-(b.d-110)*.005):.75-.1*(b.d-160)/(REACH-160);
+  const power=(hit.head?192:spec.sniper.damage)*falloff;
   hurt(s,v,power,u.side,u,hit.head,false,b)
  }
 }
@@ -605,9 +607,11 @@ const preferred=(o,v)=>!v.building&&(v.kind==='tank')===(o.mission==='armor');
 const counterRange=u=>u.kind==='rifle'?65:u.kind==='assault'?41:0;
 const grenadeRange=u=>u.kit==='atKit'?20:14;
 const needsGrenade=(u,v)=>v.kind==='tank'&&!u.building&&u.kind!=='rocket'&&u.kind!=='tank';
+// Keep the opening lanes in the teaching scenarios safe from longer AI shots.
+export const engagementRange=(s,u)=>u.kind==='sniper'&&s.level<0?86:spec[u.kind].range;
 function acquire(s,u){
  const support=u.task?.role==='support',mark=support?u.task.mark:null;
- const range=spec[u.kind].range;let best=Infinity,v=null;
+ const range=engagementRange(s,u);let best=Infinity,v=null;
  for(let o of [...s.men,...s.bases]){
   if(o.hp<=0||o.side===u.side||o.building&&(u.post||u.order?.mission==='defend'))continue;
   let d=dist(u,o);
@@ -660,7 +664,7 @@ function aimedShot(s,u,v,d){
 function autoFire(s,u,v,d){
  let a=spec[u.kind],b=u.kind==='bunker',heavy=u.kind==='tank'||u.kind==='rocket';
  const precise=u.kind==='sniper';
- if(u.cd>0||u.reload>0||u.readyAt>s.t||precise&&(v.building||d>a.range))return;
+ if(u.cd>0||u.reload>0||u.readyAt>s.t||precise&&(v.building||d>engagementRange(s,u)))return;
  // Recheck geometry at the firing instant, including a newly lowered target.
  if((!v.building&&d>a.range&&!(d<=counterRange(u)&&returningFire(s,u,v)))||!sight(s,u,v)){u.scan=0;return}
  const armor=needsGrenade(u,v);
@@ -922,7 +926,7 @@ function fieldPlan(s,k,force,level){
  const available=force.filter(u=>!u.pilot&&!u.task&&!u.humanOrder&&u!==s.controlled&&
   (u.kind!=='tank'||s.versus||k===s.assistSide||s.t>=difficulty[level].armorAt));
  if(!available.length||!s.major.length)return;
- const contacts=army(s,1-k).filter(v=>team.some(a=>dist(a,v)<Math.max(55,spec[a.kind].range)&&sight(s,a,v))||
+ const contacts=army(s,1-k).filter(v=>team.some(a=>dist(a,v)<Math.max(55,engagementRange(s,a))&&sight(s,a,v))||
   dist(home,v)<36&&sight(s,home,v));
  function post(u,p,guard=false){
   if(u.order?.objective===p&&u.order.holding===guard)return;

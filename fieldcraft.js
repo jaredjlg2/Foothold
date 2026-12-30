@@ -1,6 +1,6 @@
 // Short combat decisions sit on top of an existing strategic order. Do not
 // replace it, command a player-controlled unit or inspect unseen enemies.
-import {dist,heading,clamp,ground,eye,sight,cover,posture,travel,spec,inside,hq,grenadePath,grenade} from './sim.js';
+import {engagementRange,dist,heading,clamp,ground,eye,sight,cover,posture,travel,spec,inside,hq,grenadePath,grenade} from './sim.js';
 import {rayBox,route,near} from './navigation.js';
 
 const commanded=(s,u)=>s.online?!!u.bot:u.side===1;
@@ -12,7 +12,7 @@ function isolated(s,u,v){
  if(!v||!(v.pilot||v===s.controlled)||v.kind==='tank'||u.task||
     !['rifle','assault'].includes(u.kind))return false;
  return !s.men.some(a=>a!==u&&a.side===u.side&&a.hp>0&&dist(a,u)<14&&
-  !a.order?.move&&dist(a,v)<=spec[a.kind].range&&sight(s,a,v))
+  !a.order?.move&&dist(a,v)<=engagementRange(s,a)&&sight(s,a,v))
 }
 export function react(s,u,previous){
  const v=u.aim;
@@ -35,7 +35,7 @@ function alertGroup(s,near,from){
   dist(a,from)<=86&&sight(s,a,from));
  if(group.length<2)return;
  // Keep one gun planted while the others break away from the line of fire.
- const guns=group.filter(a=>dist(a,from)<=spec[a.kind].range&&a.kind!=='rocket');
+ const guns=group.filter(a=>dist(a,from)<=engagementRange(s,a)&&a.kind!=='rocket');
  const anchor=guns.find(a=>cover(s,a))||(guns.length>1?guns[0]:null);
  for(const a of group){
   if(!returningFire(s,a,from))a.breakAt=s.t+.11;
