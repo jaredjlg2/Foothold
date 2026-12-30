@@ -1,2 +1,12 @@
-# Only Jared can sign off on changes, including this file and release workflows.
+# Keep Jared as code owner of infrastructure and credentials-related configuration.
+# Game-only paths may be merged after the required Game checks.
 * @jaredjlg2
+/*.js
+/index.html
+/style.css
+/README.md
+/CONTRIBUTING.md
+/assets/
+/test/
+/blood/
+/commander/
