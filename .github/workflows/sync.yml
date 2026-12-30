@@ -1,0 +1,45 @@
+name: Sync Jason main
+on:
+  schedule:
+    - cron: '3-58/5 * * * *'
+  workflow_dispatch:
+    inputs:
+      verify:
+        description: 'One-time test using the publishing guide only'
+        type: boolean
+        default: false
+
+permissions: {}
+concurrency:
+  group: foothold-jason-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'jaredjlg2/Foothold' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: write
+    steps:
+      - name: Skip unchanged fork before downloading the game
+        id: probe
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ahead=$(gh api 'repos/jaredjlg2/Foothold/compare/main...jasonjbg22:main?per_page=1' --jq .ahead_by)
+          [[ "$ahead" =~ ^[0-9]+$ ]]
+          echo "ahead=$ahead" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        if: steps.probe.outputs.ahead != '0'
+        with:
+          persist-credentials: false
+      - name: Stage gameplay only and merge the checked revision
+        if: steps.probe.outputs.ahead != '0'
+        run: node .github/sync.mjs
+        env:
+          VERIFY: ${{ inputs.verify || false }}
+          GH_TOKEN: ${{ github.token }}

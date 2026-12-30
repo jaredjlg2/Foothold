@@ -32,19 +32,24 @@ function addedTests(patch){
  const a=testPaths(old[0]),b=testPaths(next[0]);
  return !!a&&!!b&&b.length>=a.length&&a.every((p,i)=>p===b[i])
 }
-async function gameOnly(pr,get){
+export function gamePath(path){
+ return typeof path==='string'&&(
+  /^[\w.-]+\.js$/.test(path)||path==='index.html'||path==='style.css'||
+  path==='README.md'||path==='CONTRIBUTING.md'||
+  /^(?:assets|test|blood|commander)\/[\w./-]+$/.test(path)
+ )&&!path.split('/').some(part=>!part||part==='.'||part==='..')
+}
+async function gameOnly(pr,get,automatic=false){
  // Deploy settings, dependency changes and trusted build scripts still require Jared.
  // The one-page bound fails closed for unusually large PRs.
  const files=await get(repo+'/pulls/'+pr.number+'/files?per_page=100');
  if(!Array.isArray(files)||files.length===0||files.length>=100||
     files.length!==pr.changed_files)return false;
+ if(automatic)return files.every(f=>gamePath(f.filename)&&(!f.previous_filename||gamePath(f.previous_filename)))&&
+  files.some(f=>!['README.md','CONTRIBUTING.md'].includes(f.filename));
  function allowed(path,file){
   if(path==='package.json')return file.status==='modified'&&addedTests(file.patch);
-  return typeof path==='string'&&(
-   /^[\w.-]+\.js$/.test(path)||path==='index.html'||path==='style.css'||
-   path==='README.md'||path==='CONTRIBUTING.md'||
-   /^(?:assets|test|blood|commander)\/[\w./-]+$/.test(path)
-  )&&!path.split('/').includes('..')
+  return gamePath(path)
  }
  return files.every(f=>allowed(f.filename,f)&&(!f.previous_filename||allowed(f.previous_filename,f)))
 }
@@ -69,18 +74,35 @@ export async function select(event,data,get){
    return {target:'test',sha};
   return
  }
- if(run.event!=='push'||run.head_branch!=='main'||run.head_repository?.id!==parent)return;
+ const bot=41898282;
+ const automatic=run.event==='workflow_dispatch'&&run.actor?.id===bot;
+ if((!automatic&&run.event!=='push')||run.head_branch!=='main'||run.head_repository?.id!==parent)return;
+ if(run.event==='push'&&run.head_commit?.message?.includes('[no deploy]'))return;
  if((await get(repo+'/commits/main')).sha!==sha)return;
  const pulls=await get(repo+'/commits/'+sha+'/pulls');
  // A push straight to the original main by either trusted maintainer is
  // a release decision too. Require GitHub’s own authenticated workflow actor,
  // not commit author strings, and never bypass a merged PR's review route.
- if([owner,jason].includes(run.actor?.id)&&Array.isArray(pulls)&&!pulls.some(p=>p.merged_at&&p.merge_commit_sha===sha))
+ if(!automatic&&[owner,jason].includes(run.actor?.id)&&Array.isArray(pulls)&&!pulls.some(p=>p.merged_at&&p.merge_commit_sha===sha))
   return {target:'production',sha};
  for(const pr of pulls){
   if(!pr.merged_at||pr.merge_commit_sha!==sha||!Number.isSafeInteger(pr.number))continue;
   const reviews=await get(repo+'/pulls/'+pr.number+'/reviews?per_page=100');
   if(reviews.length>=100)continue;
+  if(automatic){
+   const full=await get(repo+'/pulls/'+pr.number);
+   const match=/^sync-jason\/([0-9a-f]{40})-([0-9a-f]{40})$/.exec(full.head?.ref);
+   if(!match||!full.merged_at||full.merge_commit_sha!==sha||full.user?.id!==bot||
+      full.merged_by?.id!==bot||full.head.repo?.id!==parent||!valid(full.head.sha)||
+      full.base?.repo?.id!==parent||full.base.ref!=='main'||reviews.some(r=>r.state==='CHANGES_REQUESTED'))continue;
+   const staged=await get(repo+'/git/commits/'+full.head.sha);
+   const merged=await get(repo+'/git/commits/'+sha);
+   if(staged.parents.map(p=>p.sha).join(' ')!==match[1]+' '+match[2]||
+      merged.parents.map(p=>p.sha).join(' ')!==match[1]+' '+full.head.sha||
+      !valid(merged.tree?.sha)||merged.tree.sha!==staged.tree?.sha)continue;
+   if(await gameOnly(full,get,true))return {target:'production',sha};
+   continue
+  }
   if(reviewed(pr,reviews,sha))return {target:'production',sha};
   const full=await get(repo+'/pulls/'+pr.number);
   if(!delegated(full,sha))continue;

@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {select} from './release.mjs';
+import {candidate,checkPull} from './sync.mjs';
 
 const repository={id:1517159057},fork={id:1517207800,owner:{id:179753005}},owner={id:247889117};
 const sha='a'.repeat(40),head='b'.repeat(40);
@@ -78,4 +79,44 @@ test('Direct original-main pushes by Jared or Jason release only after exact suc
 });
 test('Jason can work from a branch in the original repo without a fork',async()=>{
  assert.deepEqual(await route({},[],[{...pr,head:{...pr.head,repo:repository}}]),{target:'production',sha});
+});
+
+const base='1'.repeat(40),source='2'.repeat(40),tree='3'.repeat(40),bot={id:41898282};
+const branch='sync-jason/'+base+'-'+source;
+test('Sync ignores old commits, refuses conflicts and limits changes to regular gameplay files',()=>{
+ const mock=(file,mode='100644')=>args=>args[0]==='merge-base'?base:args[0]==='merge-tree'?tree:
+  ':100644 '+mode+' a b M\0'+file+'\0';
+ assert.deepEqual(candidate(base,source,mock('sim.js')),{tree,branch});
+ assert.equal(candidate(base,source,()=>source),undefined);
+ for(const path of ['.github/workflows/check.yml','test/../build.mjs','package.json','wrangler.jsonc','build.mjs'])
+  assert.throws(()=>candidate(base,source,mock(path)));
+ assert.throws(()=>candidate(base,source,mock('sim.js','120000')));
+ assert.throws(()=>candidate(base,source,()=>base+' conflict'));
+});
+test('Never merge a changed, draft, closed or substituted candidate',()=>{
+ const expected={base,branch,revision:head,author:bot.id};
+ const p={user:bot,state:'open',head:{repo:repository,ref:branch,sha:head},base:{repo:repository,ref:'main',sha:base}};
+ checkPull(p,expected);
+ for(const diff of [{user:owner},{draft:true},{state:'closed'},{head:{...p.head,sha:source}},{base:{...p.base,sha:sha}}])
+  assert.throws(()=>checkPull({...p,...diff},expected));
+});
+test('Only an exact, tested automation merge can publish, and documentation stays offline',async()=>{
+ const full={...pr,user:bot,merged_by:bot,head:{repo:repository,ref:branch,sha:head}};
+ const dispatch={...run,event:'workflow_dispatch',actor:bot};
+ function release({change={},actor=bot,revision=tree,filename='world.js',pull=full}={}){
+  return select('workflow_run',{repository,workflow_run:{...dispatch,actor,...change}},async path=>{
+   if(path.endsWith('/commits/main'))return {sha};
+   if(path.endsWith('/pulls'))return [full];
+   if(path.includes('/reviews?'))return [];
+   if(path.endsWith('/pulls/7'))return pull;
+   if(path.includes('/files?'))return [{filename}];
+   if(path.endsWith('/git/commits/'+head))return {parents:[{sha:base},{sha:source}],tree:{sha:tree}};
+   if(path.endsWith('/git/commits/'+sha))return {parents:[{sha:base},{sha:head}],tree:{sha:revision}};
+   throw Error('Unexpected lookup')
+  })
+ }
+ assert.deepEqual(await release(),{target:'production',sha});
+ for(const diff of [{actor:owner},{change:{conclusion:'failure'}},{revision:head},{filename:'CONTRIBUTING.md'},
+  {filename:'package.json'},{pull:{...full,merged_by:owner}},{change:{head_branch:branch}}])
+  assert.equal(await release(diff),undefined);
 });
