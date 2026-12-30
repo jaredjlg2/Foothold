@@ -83,7 +83,9 @@ export function issueCommand(s,selected,action,append=false,focus=null){
   if(!p)return {message:'No destination available'};
   const count=sendTeam(s,troops,p,{mission:action,escort:action==='escort'?p:null,append});
   if(count<1)return {message:count<0?'Route full · 12 orders':'No eligible troops'};
-  const label=action==='defend'?'Defending your mark':action==='retreat'?'Retreating to HQ to heal':
+  const defend=troops.every(u=>u.kind==='tank')?'Defend the position from cover':
+   'Move to the nearest sandbags, wall corner or building. Crouch and defend.';
+  const label=action==='defend'?defend:action==='retreat'?'Retreating to HQ to heal':
    p===s.controlled?'Escorting you':'Escorting '+spec[p.kind].name;
   return {marks:[{x:p.x,z:p.z,t:1.35,attack:false}],message:label+' · '+count+' assigned'}
  }
