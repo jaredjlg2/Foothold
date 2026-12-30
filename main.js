@@ -1055,7 +1055,8 @@ function field(u){
   if(tip)label(tip,x,79,'#f5d796')
  }
  if(mg){circle(c,x,y,2.7,'#ffe3a7',0);circle(c,x,y,12+u.heat*6,'#ffe3a7ad',1.5)}
- const help=scout?'<b>RMB</b> '+(f.aim?'Lower scope':'Scope in')+'　 <b>SHIFT</b> Steady　 <b>V</b> Spot':mg?'Hold fire · Step away to release':tank?'G  Coax MG':u.grenade>0?'Grenade in '+Math.ceil(u.grenade)+'s':u.kit==='atKit'?'G  AT grenade · 20 m':u.kit==='fragKit'?'G  Heavy frag':'G  Grenade · hold to aim';
+ const bomb=u.grenade>0?'Grenade in '+Math.ceil(u.grenade)+'s':u.kit==='atKit'?'G  AT grenade · 20 m':(u.kit==='fragKit'?'G  Heavy frag':'G  Grenade')+' · vs armor ≤14 m';
+ const help=scout?'<b>RMB</b> '+(f.aim?'Lower scope':'Scope in')+'　 <b>SHIFT</b> Steady　 <b>V</b> Spot　 '+bomb:mg?'Hold fire · Step away to release':tank?'G  Coax MG':bomb;
  html('vitals','<strong>+ '+Math.ceil(u.hp)+'</strong> &nbsp; <small>'+a.name.toUpperCase()+(u.kit?' · '+kits[u.kit].name.toUpperCase():'')+(u.disabledUntil>s.t?' · TRACKS HIT':'')+(u.kills>=3?' ★':'')+(u.suppressed>0?' · SUPPRESSED':'')+(cover(s,u)?' · COVER':'')+(state?' · '+state:'')+(f.autoRun?' · AUTO':'')+'</small>');
  html('weapon',mg?'<small>HILL 317  ·  MOUNTED MG</small><br><strong>MG</strong> &nbsp; HOLD TO FIRE': '<small>'+a.gun+'</small><br><strong>'+u.ammo+'</strong> &nbsp; / '+a.clip+' &nbsp; '+(u.swing>0?'KNIFE':u.reload>0?'RELOADING':!u.ammo?'EMPTY':scout&&u.cd>0&&u.fireAge<1.6?'CYCLING BOLT':'READY'));
  const detail=f.fieldGroup!=null?fieldTeam():(f.detailTeam||[]).filter(a=>a.hp>0&&!a.pilot&&a!==u&&s.men.includes(a));

@@ -16,7 +16,7 @@ export const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)), dist=(a,b)=>Math.hypot(a.
 export const heading=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
 export function rng(seed=42){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 export const spec={
- sniper:{name:'Sniper',gun:'M43 · 4× scope',price:98,fuel:8,hp:78,speed:4.05,r:.39,range:86,damage:82,delay:1.58,clip:5,reload:3.65,time:12,from:'barracks',tip:'Long-range recon. V takes control. Scope in and press V to mark. Two per team. Weak up close and ineffective against armor.'},
+ sniper:{name:'Sniper',gun:'M43 · 4× scope',price:98,fuel:8,hp:78,speed:4.05,r:.39,range:86,damage:82,delay:1.58,clip:5,reload:3.65,time:12,from:'barracks',tip:'Long-range recon. V takes control. Scope in and press V to mark. Two per team. Use grenades against nearby tanks.'},
  rifle:{name:'Rifleman',gun:'M1 Garand',price:46,fuel:0,hp:100,speed:4.7,r:.39,range:51,damage:47,delay:.23,clip:8,reload:1.95,time:5,from:'hq',tip:'Long-range infantry. Fight from cover and screen your anti-tank team.'},
  assault:{name:'Assault',gun:'M1A1 Thompson',price:65,fuel:0,hp:118,speed:5.1,r:.4,range:26,damage:24,delay:.094,clip:30,reload:2.2,time:6,from:'barracks',tip:'Close-range specialist. Cross open ground under smoke, then rush rifles.'},
  rocket:{name:'Anti-tank',gun:'M1 Bazooka',price:82,fuel:9,hp:100,speed:4.15,r:.42,range:57,damage:205,delay:.6,clip:1,reload:3.45,time:9,from:'barracks',tip:'Ambush vehicles from cover. Aim for the rear. Reloads slowly.'},
@@ -33,7 +33,7 @@ export const spec={
  barrage:{name:'Artillery',price:72,fuel:12,tip:'Seven shells on a marked position. 32s cooldown.'}
 };
 export const kits={
- fragKit:{name:'Grenadier',price:40,fuel:4,for:['rifle','assault'],icon:'barrage',tip:'Rifle and assault troops throw wider fragmentation grenades every 8s. Autonomous troops throw at nearby infantry.'},
+ fragKit:{name:'Grenadier',price:40,fuel:4,for:['rifle','assault'],icon:'barrage',tip:'Rifle and assault troops throw wider fragmentation grenades every 8s. Troops throw at nearby infantry and armor.'},
  atKit:{name:'AT grenades',price:55,fuel:9,for:['rifle','assault'],icon:'tank',tip:'Rifle and assault troops trade frags for anti-tank grenades. Hits slow armor for 4s. Range 20m, cooldown 16s. Weak against infantry.'},
  piercer:{name:'HEAT rockets',price:52,fuel:12,for:['rocket'],icon:'rocket',tip:'Bazooka teams deal 25% more damage to armor. No bonus against troops or buildings.'},
  medic:{name:'Field dressings',price:32,fuel:0,for:['rifle','assault','rocket','sniper'],icon:'skirts',tip:'Infantry recover 8 HP per second after 4s without taking damage. Veteran medics recover 10 HP per second.'}
@@ -337,6 +337,9 @@ function hurt(s,v,amount,k,by,head=false,hand=false,attack){
  if(v.kind==='tank'){
   if(attack?.kit==='atKit'){
    if(amount>=65)v.disabledUntil=s.t+4
+  }else if(attack?.sx!=null){
+   // Judge facing from the throw, even if the soldier moves during the fuse.
+   amount*=armorMultiplier(s,v,{x:attack.sx,z:attack.sz})
   }else amount*=armorMultiplier(s,v,by)
  }
  if(!hand&&by?.kind==='rocket'&&!v.building&&v.kind!=='tank')amount*=.48;
@@ -400,8 +403,13 @@ function blast(s,x,z,k,damage,r,by,direct,fragment=false,attack,impactY){
   if(d>=r)continue;
   if(!s.ridge&&fragment&&!item.building&&s.blocks.some(o=>o.h>1.6&&rayBox(x,z,item.x-x,item.z-z,o)<1))continue;
   let scale=item.building?.83:item.kind==='tank'&&d>0?.56:1;
-  if(fragment&&attack?.kit==='atKit')scale=item.kind==='tank'?1.44:item.building?.37:.28;
-  if(fragment&&attack?.kit==='fragKit'&&(item.kind==='tank'||item.building))scale*=.68;
+  if(fragment&&item.kind==='tank'){
+   // Full damage needs a hull hit. Ordinary grenades lose punch at range.
+   const at=attack.kit==='atKit',range=Math.hypot(x-attack.sx,z-attack.sz);
+   const power=at?250:attack.kit==='fragKit'?105:145;
+   scale=power/damage*(at?1:clamp(1-(range-14)/12,.35,1))*(d>0?.56:1)
+  }else if(fragment&&attack?.kit==='atKit')scale=item.building?.37:.28;
+  else if(fragment&&attack?.kit==='fragKit'&&item.building)scale*=.68;
   hurt(s,item,damage*(1-d/r)*scale,k,by,false,false,attack)
  }
  if(breach(s,broken))refresh(s)
@@ -586,6 +594,8 @@ const hunting=o=>o?.mission==='armor'||o?.mission==='infantry';
 const preferred=(o,v)=>!v.building&&(v.kind==='tank')===(o.mission==='armor');
 // A seen muzzle flash gives small arms a longer, less accurate return shot.
 const counterRange=u=>u.kind==='rifle'?65:u.kind==='assault'?41:0;
+const grenadeRange=u=>u.kit==='atKit'?20:14;
+const needsGrenade=(u,v)=>v.kind==='tank'&&!u.building&&u.kind!=='rocket'&&u.kind!=='tank';
 function acquire(s,u){
  const support=u.task?.role==='support',mark=support?u.task.mark:null;
  const range=spec[u.kind].range;let best=Infinity,v=null;
@@ -593,7 +603,8 @@ function acquire(s,u){
   if(o.hp<=0||o.side===u.side||o.building&&(u.post||u.order?.mission==='defend'))continue;
   let d=dist(u,o);
   if(d>range+(o.building?o.w*.32:0)&&!(d<=counterRange(u)&&returningFire(s,u,o)))continue;
-  if(u.kind==='sniper'&&(o.building||o.kind==='tank'))continue;
+  if(u.kind==='sniper'&&o.building)continue;
+  if(needsGrenade(u,o)&&(u.grenade>0||d>grenadeRange(u)))continue;
   if(support&&(o.building||o.kind==='tank'||!inLane(u,mark,o)))continue;
   if(u.kind==='bunker'&&(Math.cos(heading(u,o)-mgAngle(u.facing??u.side*2))<MG_COS||o.kind==='tank'||o.building))continue;
   // An explicit map target takes precedence over autonomous role scoring.
@@ -609,6 +620,7 @@ function acquire(s,u){
    if(u.kit==='atKit'&&u.grenade<=0&&o.kind==='tank'&&d<=20)score-=97;
    if(u.order?.target===o||u.order?.focusId===o.id)score-=70;
   }
+  if(needsGrenade(u,o)&&u.kit!=='atKit')score-=38;
   if(returningFire(s,u,o))score-=14;
   // Rank visible prey ahead of opportunistic fire, then by distance.
   if(hunting(u.order))score=preferred(u.order,o)?d-1000:d+(o.building?100:0);
@@ -639,16 +651,20 @@ function aimedShot(s,u,v,d){
 function autoFire(s,u,v,d){
  let a=spec[u.kind],b=u.kind==='bunker',heavy=u.kind==='tank'||u.kind==='rocket';
  const precise=u.kind==='sniper';
- if(u.cd>0||u.reload>0||u.readyAt>s.t||precise&&(v.building||v.kind==='tank'||d>a.range))return;
+ if(u.cd>0||u.reload>0||u.readyAt>s.t||precise&&(v.building||d>a.range))return;
  // Recheck geometry at the firing instant, including a newly lowered target.
  if((!v.building&&d>a.range&&!(d<=counterRange(u)&&returningFire(s,u,v)))||!sight(s,u,v)){u.scan=0;return}
- if(!b&&u.grenade<=0&&d>4&&((u.kit==='atKit'&&v.kind==='tank'&&d<=20)||
+ const armor=needsGrenade(u,v);
+ if(!b&&u.grenade<=0&&((armor&&d<=grenadeRange(u))||
     (u.kit==='fragKit'&&d>=7&&d<25&&v.kind!=='tank'&&v.kind!=='area'&&!v.building))){
+  // Stagger ordinary throws so the tank has time to move and the squad saves grenades.
+  if(armor&&u.kit!=='atKit'&&s.shells.some(g=>g.side===u.side&&dist(g,v)<3))return;
   const yaw=heading(u,v),pitch=(d-18)/(d<18?28:19),path=grenadePath(s,u,yaw,pitch);
   if(!path.blocked&&dist(path,v)<2&&grenade(s,u,yaw,pitch)){
    u.cd=.85;s.events.push({type:'gear',from:u});return
   }
  }
+ if(armor)return;
  if(!b){u.ammo--;if(!u.ammo)reload(u)}
  let delay=precise?2.3:b?.21:u.kind==='assault'?.165:u.kind==='rifle'?.79:1;
  const duel=u.duel&&u.suppressed<=0&&(v.pilot||v===s.controlled);
@@ -835,7 +851,7 @@ function updateBot(s,u,dt){
   let d=dist(u,v);u.angle=heading(u,v);u.pitch=Math.atan2(feet(s,v)+(v.building?1.5:eye(v)*.78)-feet(s,u)-eye(u),d);
   if(d<=1.44&&u.kind!=='tank'&&v.kind!=='tank'&&!v.building&&u.meleeWait<=0&&closeTarget(s,u,false)&&melee(s,u))return;
   autoFire(s,u,v,d);
-  const closing=u.kit==='atKit'&&u.order?.target===v&&v.kind==='tank'&&d>19;
+  const closing=needsGrenade(u,v)&&u.order?.target===v&&d>grenadeRange(u);
   const trailing=u.order?.mission==='escort'&&dist(u,u.order)>8;
   if(u.sideStep&&u.moving)return;
   const pushing=u.order?.push&&u.suppressed<=0&&!u.reload&&d>9&&
@@ -843,6 +859,8 @@ function updateBot(s,u,dt){
   if(!pushing&&!defending&&!closing&&!trailing&&!['follow','wide','close','move'].includes(u.task?.role)&&(!u.order||((!u.order.target||u.order.target===v)&&!(u.kind==='assault'&&d>13&&u.suppressed<=0)&&!(v.kind==='tank'&&!['tank','rocket'].includes(u.kind)&&!u.order.target))))return;
  }
  let o=u.order;if(local||!o||securing)return;
+ // Hold throwing distance between volleys instead of walking into the hull.
+ if(o.target&&needsGrenade(u,o.target)&&dist(u,o.target)<=grenadeRange(u)&&sight(s,u,o.target))return;
  if((o.mission==='retreat'&&!o.move)||(o.mission==='escort'&&dist(u,o)<5)||(hunting(o)&&!o.target))return;
  if(o.target?.hp<=0){nextLeg(u);return}
  if(o.target){o.x=o.target.x;o.z=o.target.z}

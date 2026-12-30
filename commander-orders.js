@@ -45,7 +45,7 @@ function nearest(origin,list){
 const armorHunter=u=>u.kind==='rocket'||u.kit==='atKit';
 export const roleOrders=[
  {id:'hunt',name:'By role',key:1,hint:'Anti-tank troops hunt armor. Other troops hunt infantry.'},
- {id:'armor',name:'Hunt tanks',key:2,hint:'Tanks and anti-tank troops prioritize the nearest tank.'},
+ {id:'armor',name:'Hunt tanks',key:2,hint:'Hunt the nearest tank. Infantry close to grenade range.'},
  {id:'infantry',name:'Infantry',key:3,hint:'Hunt the nearest enemy soldier.'},
  {id:'capture',name:'Capture',key:4,hint:'Take the nearest neutral or enemy objective.'},
  {id:'defend',name:'Defend',key:5,hint:'Find cover near your mark and fire on nearby enemies.'},
@@ -67,7 +67,6 @@ export function missionStatus(s,team){
  return [...counts].map(([name,n])=>n+' '+name).join(' · ')
 }
 function canHit(u,t){
- if(t.kind==='tank')return armorHunter(u)||u.kind==='tank';
  return !t.building||u.kind!=='sniper'
 }
 
@@ -113,13 +112,12 @@ export function issueCommand(s,selected,action,append=false,focus=null){
     if(focus.side&&focus.hp>0&&canHit(u,focus))add(u,focus,null);
     continue
    }
-   if(armor&&!armorHunter(u)&&u.kind!=='tank')continue;
    const mission=armor?'armor':'infantry';
    hunts.add(mission);
    add(u,nearest(origin(u),enemies.filter(t=>(t.kind==='tank')===armor)),mission)
   }
  }
- if(!groups.size)return {message:action==='armor'&&!troops.some(u=>canHit(u,{kind:'tank'}))?'Select tanks or anti-tank troops':action==='focus'?'Selection cannot engage this target':'No matching enemy · Orders unchanged'};
+ if(!groups.size)return {message:action==='focus'?'Selection cannot engage this target':'No matching enemy · Orders unchanged'};
  const assigned=[...groups.values()].flatMap(g=>g.team);
  if(append&&assigned.some(u=>u.order?.next?.length>=MAX_STOPS-1))return {message:'Route full · 12 orders'};
  const marks=[];
