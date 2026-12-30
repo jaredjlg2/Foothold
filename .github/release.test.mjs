@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {select} from './release.mjs';
-import {candidate,checkPull,report} from './sync.mjs';
+import {candidate,checkPull,report,passed} from './sync.mjs';
 
 const repository={id:1517159057},fork={id:1517207800,owner:{id:179753005}},owner={id:247889117};
 const sha='a'.repeat(40),head='b'.repeat(40);
@@ -83,6 +83,18 @@ test('Jason can work from a branch in the original repo without a fork',async()=
 
 const base='1'.repeat(40),source='2'.repeat(40),tree='3'.repeat(40),bot={id:41898282};
 const branch='sync-jason/'+base+'-'+source;
+test('Require the specific successful Actions job, a matching status, and no failing checks',()=>{
+ const p={head:{sha},mergeable:true,mergeable_state:'unstable'};
+ const check={context:'Build and test Foothold',target_url:'https://github.com/jaredjlg2/Foothold/actions/runs/1/job/2'};
+ const status={sha,state:'success',statuses:[{...check,state:'success'}]};
+ const job={app:{id:15368},id:2,status:'completed',conclusion:'success',head_sha:sha,name:check.context};
+ const runs={total_count:1,check_runs:[job]};
+ assert.ok(passed(p,check,runs,status));
+ assert.ok(!passed({...p,mergeable_state:'blocked'},check,runs,status));
+ assert.ok(!passed(p,check,runs,{...status,state:'failure'}));
+ for(const diff of [{head_sha:source},{conclusion:'failure'},{app:{id:77}},{id:3},{status:'queued'}])
+  assert.ok(!passed(p,check,{...runs,check_runs:[{...job,...diff}]},status));
+});
 test('Only report an actual passing build of the exact staged SHA',()=>{
  const check={...run,id:1,event:'workflow_dispatch',head_branch:branch};
  const job={id:2,run_id:1,status:'completed',head_sha:sha,name:'Build and test Foothold',conclusion:'success'};

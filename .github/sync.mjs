@@ -101,6 +101,17 @@ function commit(tree,parents,message){
   'commit-tree',tree,...parents.flatMap(p=>['-p',p]),'-m',message])
 }
 
+export function passed(pr,check,runs,status){
+ // GitHub labels the PR unstable when the redundant pull_request trigger
+ // awaits permission. Never rely on that label as proof the build passed.
+ if(!pr.mergeable||!['clean','unstable'].includes(pr.mergeable_state))return false;
+ return status.state==='success'&&status.sha===pr.head.sha&&
+  status.statuses.some(s=>s.state==='success'&&s.context===check.context&&s.target_url===check.target_url)&&
+  runs.total_count===runs.check_runs.length&&runs.check_runs.length>0&&
+  runs.check_runs.every(j=>j.head_sha===pr.head.sha&&j.status==='completed'&&j.conclusion==='success')&&
+  runs.check_runs.some(j=>j.app?.id===15368&&j.name===check.context&&check.target_url.endsWith('/job/'+j.id))
+}
+
 export async function sync(){
  requireThat(process.env.GH_TOKEN&&process.env.GITHUB_REPOSITORY===parent&&process.env.GITHUB_REF==='refs/heads/main','Run from the parent main workflow');
  const {base,source:observed}=await heads();
@@ -157,7 +168,11 @@ export async function sync(){
  for(let n=0;n<16;n++){
   const latest=await api(parent+'/pulls/'+pr.number);
   checkPull(latest,expected);
-  if(latest.mergeable_state==='clean')break;
+  if(['clean','unstable'].includes(latest.mergeable_state)){
+   const url=parent+'/commits/'+revision;
+   const [runs,status]=await Promise.all([api(url+'/check-runs'),api(url+'/status')]);
+   if(passed(latest,check,runs,status))break
+  }
   requireThat(latest.mergeable!==false&&n<15,'GitHub requires attention on '+pr.html_url);
   await delay(4000)
  }
