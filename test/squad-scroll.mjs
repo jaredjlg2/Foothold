@@ -11,6 +11,7 @@ try{
 await p.goto(process.argv[2]||pathToFileURL('Foothold.html').href)
 await p.waitForSelector('#deploy:enabled')
 assert.equal(await p.locator('[data-engine=v5]').getAttribute('aria-pressed'),'true')
+assert.equal(await p.locator('[data-level="1"]').getAttribute('aria-pressed'),'true')
 await p.check('#autoSwitch')
 await p.click('[data-level="0"]')
 await p.click('#deploy')

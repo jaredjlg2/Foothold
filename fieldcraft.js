@@ -17,7 +17,7 @@ function isolated(s,u,v){
 export function react(s,u,previous){
  const v=u.aim;
  u.duel=isolated(s,u,v);
- if(!u.duel||v!==previous)u.sideStep=null;
+ if(v!==previous||!u.duel&&!returningFire(s,u,v))u.sideStep=null;
  if(v===previous||!v||v.kind==='area')return;
  const offset=Math.acos(clamp(Math.cos(heading(u,v)-u.angle),-1,1));
  const base=u.duel&&s.level>=0?.19:s.level<0&&u.side===s.assistSide ? .24 : [.52,.36,.34,.19,.135][skill(s,u)+2]??.24;
@@ -27,16 +27,19 @@ export function react(s,u,previous){
 
 // A close pass alerts the local group. Each soldier must still see the shooter.
 export function returningFire(s,u,v){
- return u.contactUntil>s.t&&u.contactId===v.id&&reacting(s,u)&&u.suppressed<=0
+ return !!v&&u.contactUntil>s.t&&u.contactId===v.id&&reacting(s,u)&&u.suppressed<=0
 }
 function alertGroup(s,near,from){
  const group=s.men.filter(a=>a.side===near.side&&a.hp>0&&!a.pilot&&a!==s.controlled&&
-  (a.kind==='rifle'||a.kind==='assault')&&reacting(s,a)&&dist(a,near)<11&&
-  dist(a,from)<=spec[a.kind].range&&sight(s,a,from));
+  a.kind!=='tank'&&reacting(s,a)&&dist(a,near)<14&&
+  dist(a,from)<=86&&sight(s,a,from));
  if(group.length<2)return;
  // Keep one gun planted while the others break away from the line of fire.
- const anchor=group.find(a=>cover(s,a))||group[0];
+ const guns=group.filter(a=>dist(a,from)<=spec[a.kind].range&&a.kind!=='rocket');
+ const anchor=guns.find(a=>cover(s,a))||(guns.length>1?guns[0]:null);
  for(const a of group){
+  if(!returningFire(s,a,from))a.breakAt=s.t+.11;
+  a.lastShotFrom={x:from.x,z:from.z,height:eye(from),deck:from.deck};
   a.contactId=from.id;a.contactUntil=s.t+2.2;a.anchor=a===anchor;
   if(a.aim!==from)a.scan=0
  }
@@ -104,16 +107,22 @@ function tryFrag(s,u,v,d){
 }
 
 // Keep the muzzle on the target during a short step between shots.
-function sidestep(s,u,v,dt){
- if(u.suppressed>0||u.reload||u.deck||u.ducking||!sight(s,u,v)){u.sideStep=null;return}
- if(!u.sideStep&&u.fireAge<.12&&s.t>=(u.stepAgain||0)){
-  u.stepAgain=s.t+1.35+s.random()*.45;
-  const yaw=heading(u,v),side=s.random()<.5?-1:1;
+function sidestep(s,u,v,dt,group=false){
+ if(u.suppressed>0||!group&&u.reload||u.deck||u.ducking||!sight(s,u,v)){u.sideStep=null;return}
+ if(!u.sideStep&&(u.fireAge<.12||group&&s.t>=u.breakAt||u.duel&&u.pressure>s.t&&s.t>=u.readyAt-.08)&&s.t>=(u.stepAgain||0)){
+  u.stepAgain=s.t+(group?1.04:1.35)+s.random()*.45;
+  const yaw=heading(u,v);
+  // Split away from the nearest teammate instead of crossing his muzzle.
+  const buddy=group&&s.men.filter(a=>a!==u&&a.side===u.side&&a.hp>0&&dist(a,u)<12)
+   .sort((a,b)=>dist(a,u)-dist(b,u))[0];
+  const side=buddy?Math.sign((u.x-buddy.x)*Math.cos(yaw)+(u.z-buddy.z)*Math.sin(yaw))||1:s.random()<.5?-1:1;
   for(const sign of [side,-side]){
-   const length=(dist(u,v)>30?2.65:1.35)+s.random()*1.35;
-   const p={x:u.x+sign*length*Math.cos(yaw),z:u.z+sign*length*Math.sin(yaw)};
+   const length=group?4.6:(dist(u,v)>30?2.85:1.65)+s.random()*1.35;
+   const advance=group&&u.kind==='assault'&&dist(u,v)>13?2.8:0;
+   const p={x:u.x+sign*length*Math.cos(yaw)+advance*Math.sin(yaw),
+    z:u.z+sign*length*Math.sin(yaw)-advance*Math.cos(yaw)};
    if(open(s,u,p)&&sight(s,p,v)){
-    u.sideStep=p;u.stepUntil=s.t+.92;break
+    u.sideStep=p;u.stepUntil=s.t+(group?1.2:.92);break
    }
   }
  }
@@ -121,7 +130,7 @@ function sidestep(s,u,v,dt){
  if(!p)return;
  if(s.t>=u.stepUntil||dist(u,p)<.14){
   u.sideStep=null;
-  if(dist(u,v)>30&&sight(s,{...u,height:1.06},v))u.lowUntil=s.t+.95;
+  if((group||dist(u,v)>30)&&sight(s,{...u,height:1.06},v))u.lowUntil=s.t+(group?.32:.95);
   return
  }
  const angle=heading(u,p),step=Math.min(dist(u,p),spec[u.kind].speed*.94*dt);
@@ -138,6 +147,23 @@ export function maneuver(s,u,v,dt){
   if(dist(u,u.shelter)>.23&&u.dashUntil>s.t&&dash(s,u,u.shelter,dt))return true;
   u.shelter=null;u.scan=0
  }
+ // Even troops without a shot can break the line of fire. Use a fixed
+ // sighting, never the shooter's position after contact is lost.
+ if(!v&&u.contactUntil>s.t&&s.t>=u.breakAt&&!cover(s,u)&&sight(s,u,u.lastShotFrom)){
+  if(s.t>=(u.stepAgain||0)){
+   const source=u.lastShotFrom;
+   u.shelter=shelter(s,u,source);
+   if(!u.shelter){
+    const yaw=heading(u,source)+(u.id%2?1:-1)*.96;
+    const p={x:u.x+5*Math.sin(yaw),z:u.z-5*Math.cos(yaw)};
+    if(open(s,u,p))u.shelter=p
+   }
+   if(s.sides[u.side].smoke&&u.smoke<=0&&dist(u,source)>35)smoke(s,u,u.x,u.z);
+   u.stepAgain=s.t+1.25;u.dashUntil=s.t+1.1;
+   if(u.shelter)return dash(s,u,u.shelter,dt)
+  }
+  posture(u,'kneel');u.ducking=true;return true
+ }
  if(!v||v.hp<=0||v.building||v.kind==='area'){
   if(u.ducking){posture(u,'stand');u.ducking=false}
   return false
@@ -145,27 +171,20 @@ export function maneuver(s,u,v,dt){
  let d=dist(u,v);
  if(d<6){if(u.ducking){posture(u,'stand');u.ducking=false}return false}
  const inCover=cover(s,u);
- if(!inCover&&!u.duel&&returningFire(s,u,v)&&!u.burst&&u.fireAge<.16&&s.t>=(u.scatterAt||0)&&sight(s,u,v)){
-  u.scatterAt=s.t+1.05;
-  if(!u.anchor){
-   const yaw=heading(u,v),side=u.id%2?1:-1;
-   for(const sign of [side,-side]){
-    const p={x:u.x+sign*3*Math.cos(yaw),z:u.z+sign*3*Math.sin(yaw)};
-    if(!open(s,u,p)||!sight(s,{...p,deck:u.deck},v))continue;
-    posture(u,'stand');u.ducking=false;u.shelter=p;u.dashUntil=s.t+.6;u.lowUntil=s.t+1.6;return dash(s,u,p,dt)
-   }
-  }
-  u.lowUntil=s.t+1.4
+ const responding=returningFire(s,u,v);
+ if(responding&&!inCover){
+  if(!u.anchor||u.sideStep)sidestep(s,u,v,dt,true);
+  if(!u.sideStep&&u.anchor&&s.t>=u.breakAt)u.lowUntil=s.t+.55
  }
  if(s.t>=(u.nextTactic||0)&&s.t>=(u.readyAt||0)){
   u.nextTactic=s.t+1.35+s.random()*.65;
   if(sight(s,u,v)){
    if(tryFrag(s,u,v,d))return true;
-   if(!inCover&&u.kind!=='assault'&&(u.quiet<2||u.reload||u.pressure>s.t||u.suppressed>0||u.fireAge<1.1)){
+   if(!inCover&&(!responding||u.reload||!u.anchor&&u.fireAge<.25)&&u.kind!=='assault'&&(u.quiet<2||u.reload||u.pressure>s.t||u.suppressed>0||u.fireAge<1.1)){
     u.shelter=shelter(s,u,v);
     if(u.shelter){u.dashUntil=s.t+2.3;posture(u,'stand');return true}
    }
-   if(!u.duel&&u.kind==='assault'&&commanded(s,u)&&skill(s,u)>=0&&d>8&&d<23&&
+   if(!responding&&!u.duel&&u.kind==='assault'&&commanded(s,u)&&skill(s,u)>=0&&d>8&&d<23&&
       !inCover&&!u.reload&&u.suppressed<=0&&u.fireAge<.6){
     const a=heading(u,v)+(u.id%2?1:-1)*1.07;
     let p={x:u.x+3.7*Math.sin(a),z:u.z-3.7*Math.cos(a)};
@@ -173,7 +192,7 @@ export function maneuver(s,u,v,dt){
    }
   }
  }
- if(u.duel&&!inCover&&d<44&&(!u.order||u.kind!=='assault'||d<=13))sidestep(s,u,v,dt);
+ if(!responding&&u.duel&&!inCover&&d<50&&(!u.order||u.kind!=='assault'||d<=13))sidestep(s,u,v,dt);
  const down=inCover&&(u.reload>.25||u.pressure>s.t&&u.cd>.23||u.suppressed>.25&&u.cd>.23);
  if(!inCover&&u.lowUntil>s.t&&sight(s,{...u,height:1.06},v)){
   posture(u,'kneel');u.ducking=true;return false

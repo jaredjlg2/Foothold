@@ -52,7 +52,7 @@ const html=(id,str)=>{if($(id)._html!==str){$(id).innerHTML=str;$(id)._html=str}
 const fmt=n=>Math.floor(n/60).toString().padStart(2,'0')+':'+Math.floor(n%60).toString().padStart(2,'0');
 const f={screen:'title',mode:'title',map:{x:0,z:150,zoom:53},selected:[],sites:[],focus:false,tab:0,clock:0,ads:0,kick:0,shake:0,run:false,held:false,aim:false,hover:null,place:null,hot:null,flash:0,hurt:0,hit:0,killed:false,drag:null,orders:[],messages:[],marker:null,free:false};
 readyHands(f);
-let s=create(),v,level=-2,keys=new Set(),pointer={x:0,y:0},cardState='',last=performance.now();
+let s=create(),v,level=1,keys=new Set(),pointer={x:0,y:0},cardState='',last=performance.now();
 const movement=movementKeys(keys,f),motion=new LookInput();
 const sensitivity=$('sensitivity'),tapAim=$('tapAim'),graphics=$('graphics'),showStats=$('showStats'),renderStats=$('renderStats');
 function applyControls(){

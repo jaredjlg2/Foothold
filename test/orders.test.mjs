@@ -119,3 +119,31 @@ test('A beginner can win Training using only three orders from first person',()=
  run(s,305);
  assert.equal(s.over?.winner,0);assert.ok(s.controlled.hp>0)
 });
+
+test('Standard commanders concentrate attacks, protect a lead, and react to contested sectors',()=>{
+ const s=create(1),team=army(s,1);s.t=320;
+ plan(s);
+ const counts=s.major.map(p=>team.filter(a=>a.order?.objective===p).length);
+ assert.equal(counts.filter(n=>n>=4).length,2);
+ assert.ok(team.every(a=>a.order?.target!==hq(s,0)));
+ s.major[0].owner=s.major[1].owner=1;
+ plan(s);
+ for(const p of s.major.slice(0,2))assert.ok(team.filter(a=>a.order?.objective===p&&a.order.mission==='defend').length>=2);
+ assert.ok(team.some(a=>a.order?.target===hq(s,0)));
+ s.major[1].contested=true;plan(s);
+ assert.ok(team.every(a=>a.order?.target!==hq(s,0)));
+ assert.ok(team.filter(a=>a.order?.objective===s.major[1]).length>=3)
+});
+test('Commander respects manual orders and sends covered casualties home to recover',()=>{
+ const s=create(),[a,b,c]=army(s,1);s.t=100;
+ a.hp=15;b.humanOrder=true;c.pilot=7;
+ plan(s);
+ assert.equal(a.order.mission,'retreat');assert.equal(b.order,null);assert.equal(c.order,null);
+ const retreat=a.order;plan(s);assert.equal(a.order,retreat)
+});
+test('Regular Frontline does not leave successive enemy infantry unable to shoot for several seconds',()=>{
+ for(const map of ['saire','ridge','pass','canal']){
+  const s=create(1,79,0,false,map);forwardStart(s);
+  assert.ok(army(s,1).slice(0,4).every(a=>a.cd>.4&&a.cd<1))
+ }
+});

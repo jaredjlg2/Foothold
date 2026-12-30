@@ -129,6 +129,9 @@ export function drive(s,f,u,keys,dt){
  if(tank&&held('KeyG'))fire(s,f,u,true)
 }
 // Optional quick start. Both armies still use the ordinary economy, orders and victory rules.
+// Let the player orient at spawn, then bring the patrol online together.
+// Assisted starts keep their longer grace period.
+const patrolDelay=(s,i)=>[.95,.68,.53][s.level]+i*.085;
 export function ridgeStart(s,town=false){
  const humans=s.assistSide;
  for(const side of [0,1]){
@@ -140,7 +143,7 @@ export function ridgeStart(s,town=false){
    const [x,z]=slots[i];u.x=x*k+(town?-104*(1-k):0);u.z=z*k;
    u.angle=side?Math.PI:0;u.pitch=0;
    if(town&&i===3){u.deck=3.35;u.angle-=.36;u.pitch=-.085}
-   u.cd=s.versus?.12:foe?(s.level<0?3.4:1.75)+i*.41:.12;
+   u.cd=s.versus?.12:foe?(s.level<0?3.4+i*.41:patrolDelay(s,i)):.12;
    // Watch the approach from the raised firing step, facing over the parapet.
    if(!town&&u.kind==='sniper'){u.angle-=.12;u.pitch=-.006;return}
    if(s.versus)return;
@@ -183,7 +186,7 @@ export function forwardStart(s,town=false){
    const positions=[[0,17],[-4,20],[4,21],[-7,27],[2,77]];
    team.slice(0,delayed&&s.level<0?s.rules.center:5).forEach((u,i)=>{
     u.x=positions[i][0]*sign;u.z=positions[i][1]*sign;
-    u.pitch=Math.atan2(1.25-eye(u),Math.abs(2*u.z));u.cd=s.versus?1.4:delayed?2.2+i*.5:.15;
+    u.pitch=Math.atan2(1.25-eye(u),Math.abs(2*u.z));u.cd=s.versus?1.4:delayed?(s.level<0?2.2+i*.5:patrolDelay(s,i)):.15;
     if(!s.versus&&i<4&&(i||delayed))command(s,[u],u.x,sign*3)
    });
    if(!s.versus&&!delayed&&s.level>=0)for(const j of [0,1]){
@@ -199,7 +202,8 @@ export function forwardStart(s,town=false){
   // The small patrol fights at the yard while the other enemy troops wait for deployment.
   let patrol=side&&s.level<=0;
   group.slice(0,patrol?(s.rules.center??4):5).forEach((u,i)=>{
-   [u.x,u.z]=positions[i];u.cd=i===0&&!side?.12:(patrol?(s.level<0?3.4:2.15):1.18)+i*.48;
+   [u.x,u.z]=positions[i];u.cd=side&&!s.versus&&s.level>=0?patrolDelay(s,i):
+    i===0&&!side?.12:(patrol?(s.level<0?3.4:2.15):1.18)+i*.48;
    if(i)command(s,[u],i===4?0:u.x,5+sign*(i===4?30:1.2))
   });
   if(s.level>=0&&(!side||s.level===2))for(let j=0;j<2;j++){

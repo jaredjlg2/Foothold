@@ -169,3 +169,13 @@ test('Visible covering troops prevent solo fire bonuses and suppression stops fo
  advance(24);assert.equal(bot.duel,true);assert.equal(bot.x,0);
  assert.ok(bot.cd>.45)
 });
+
+test('A squad under fire spreads apart while returning aimed shots',()=>{
+ const {s,bot,player,advance}=range();
+ const left=spawn(s,1,'rifle',-3,0),right=spawn(s,1,'rifle',3,0);
+ player.hp=player.max=2000;
+ incoming(s,player,{x:0,y:1.4,z:0});advance(33);
+ assert.ok(left.x<-4&&right.x>4);
+ for(const u of [bot,left,right])assert.ok(u.ammo<8);
+ assert.ok(player.hp<player.max)
+});
