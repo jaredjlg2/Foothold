@@ -189,12 +189,13 @@ export function ridgeStart(s,town=false){
  return army(s,humans)[0]
 }
 export function forwardStart(s,town=false){
+ if(s.ffa)return army(s,s.assistSide)[0];
  if(s.ridge)return ridgeStart(s,town);
  if(s.large){
   for(const side of [0,1]){
    const sign=side?-1:1,team=army(s,side);
    const delayed=!s.versus&&side!==s.assistSide;
-   const positions=[[0,17],[-4,20],[4,21],[-7,27],[2,77]];
+   const positions=[['fort','delta'].includes(s.map)?[6,17]:[0,17],[-4,20],[4,21],[-7,27],[2,77]];
    team.slice(0,delayed&&s.level<0?s.rules.center:5).forEach((u,i)=>{
     u.x=positions[i][0]*sign;u.z=positions[i][1]*sign;
     u.pitch=Math.atan2(1.25-eye(u),Math.abs(2*u.z));u.cd=s.versus?1.4:delayed?(s.level<0?2.2+i*.5:patrolDelay(s,i)):.15;

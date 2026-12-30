@@ -271,7 +271,15 @@ export function structures(s,parent,parts){
     verge(p,o);
     if(!bags)for(const k of [-1,1])brambles(p,len*.37*k,.07,k*.62,Math.floor(9993+o.x*77+k*o.z*19))
    }
-   if(!bags){
+   if(o.kind==='wall'&&o.h>1.6&&['fort','delta','crown','estuary'].includes(s.map)){
+    const h=o.h+.08;
+    box(p,0,h/2-.14,0,len,h-.1,1,0x888473,'stone');
+    box(p,0,h-.13,0,len,.26,1.08,0xaea18a,'stone');
+    for(let i=0;i<=Math.floor(len/4);i++){
+     const x=(len-.7)*(i/Math.floor(len/4)-.5);
+     box(p,x,h*.45,0,.65,h*.94,1.16,0x807766,'brick')
+    }
+   }else if(!bags){
     box(p,0,.496,0,len,1.15,.66,0x988973,'brick');box(p,0,1.09,0,len+.12,.19,.8,0xb8ae92,'stone');
     for(let k of [-1,1])box(p,k*(len/2-.16),.67,0,.66,1.49,.85,0x918473,'brick')
    }else for(let row=0;row<4;row++)for(let i=0;i<len/.92;i++)

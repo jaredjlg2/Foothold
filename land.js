@@ -1,6 +1,5 @@
 import {waterways,paintFields} from './waterways.js';
 import {terrainAt} from './biomes.js';
-import {starts} from './six.js';
 import * as T from 'three';
 import {V,PI,col,canvas,group,noise,windTime} from './mesh.js';
 import {groundCover} from './foliage.js';
@@ -36,7 +35,7 @@ export function terrain(parent,s){
     c.beginPath();for(let [x,z] of road)c.lineTo(x,z);c.stroke()
    }
   }
-  if(s.ffa)for(const p of starts)halo(p.x,p.z,24,24,'#fa0000',.72);
+  if(s.ffa)for(const p of s.starts)halo(p.x,p.z,24,24,'#fa0000',.72);
   else for(let k of [-1,1])for(let i=0;i<4;i++)halo((i-2)*8,(s.HQ-12)*k,18,18,'#fa0000',.68);
   if(s.ridge)halo(0,0,58,74,'#fb1000',1);
   halo(0,1,42,39,'#e82000',1);if(!s.large)halo(-106,-6,40,41,'#0000ff',1);
@@ -114,7 +113,7 @@ export function terrain(parent,s){
   'vec4 swatch=texture2D(micro,world*.028);',
   'vec3 w=texture2D(map,vMapUv+(edge.rg-.22)*.0041).rgb;',
   'w=smoothstep(.095,.93,w); float light=texture2D(lightTex,vMapUv+(edge.rb-.23)*.005).r;',
-  s.map==='pass'?'vec3 grass=texture2D(baseGrass,world*.239).rgb*vec3(.58,.86,.61);':s.map==='canal'?'vec3 grass=texture2D(baseGrass,world*.239).rgb*vec3(.94,.87,.56);':s.ridge?'vec3 grass=texture2D(baseGrass,world*.239).rgb*vec3(1.14,.82,.57);':'vec3 grass=texture2D(baseGrass,world*.239).rgb*vec3(.67,.93,.79);',
+  s.map==='pass'||s.map==='delta'||s.map==='estuary'?'vec3 grass=texture2D(baseGrass,world*.239).rgb*vec3(.58,.86,.61);':s.map==='canal'?'vec3 grass=texture2D(baseGrass,world*.239).rgb*vec3(.94,.87,.56);':s.ridge?'vec3 grass=texture2D(baseGrass,world*.239).rgb*vec3(1.14,.82,.57);':'vec3 grass=texture2D(baseGrass,world*.239).rgb*vec3(.67,.93,.79);',
   'grass*=mix(vec3(.77,.94,.67),vec3(1.21,1.01,.88),swatch.a);',
   'vec3 mud=texture2D(dirt,world*.164).rgb*vec3(.91,.84,.76);',
   'vec3 litter=texture2D(woods,world*.214).rgb;',

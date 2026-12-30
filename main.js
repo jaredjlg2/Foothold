@@ -1,3 +1,4 @@
+import {arenas,isFFA,arenaPlan} from './frontiers.js';
 import {terrainAt,concealment} from './biomes.js';
 import {roomAt,ladderNear} from './interiors.js';
 import {recordHit,drawHits} from './damage-hud.js';
@@ -27,10 +28,10 @@ const $=s=>document.getElementById(s),el=$('world'),hud=$('overlay'),c=hud.getCo
 const fieldMap=new FieldMap($('fieldmap'));
 const board=new MapOrders(fieldMap,icon,sound);
 board.back=closeOrders;
-import {colors,posts,homePoint,sectors} from './six.js';
+import {colors,posts,homePoint} from './six.js';
 const sideColor=i=>i<0?'#f3deaa':colors[i];
 const postName=k=>posts[(s.post+k)%6];
-const home=()=>s.ffa?homePoint(s.post):{x:0,z:(s.homeSign||1)*(s.HQ-9)};
+const home=()=>s.ffa?homePoint(s.post,s.radius):{x:0,z:(s.homeSign||1)*(s.HQ-9)};
 const PI=Math.PI;
 const icons={
  sniper:'M14 0h3v3a10 10 0 0 1 9 8h6v3h-6a10 10 0 0 1-9 8v3h-3v-3a10 10 0 0 1-9-8H0v-3h5a10 10 0 0 1 9-8zm0 6a7 7 0 0 0-6 5h4v3H8a7 7 0 0 0 6 5v-4h3v4a7 7 0 0 0 6-5h-4v-3h4a7 7 0 0 0-6-5v4h-3z',
@@ -251,25 +252,36 @@ function paintScores(final=false){
  if(!final){write('scoreTime',fmt(s.t));nextBoardUpdate=f.clock+.25}
 }
 let selectedMap='saire';
+const lastField={team:'saire',free:'crown'};
 const originalText=$('mapBrief').textContent;
 function chooseMap(id){
- selectedMap=isTheater(id)?id:id==='six'?'six':id==='ridge'?'ridge':'saire';
+ selectedMap=isTheater(id)||isFFA(id)||id==='ridge'?id:'saire';
  const region=theaters[selectedMap];
- const ffa=selectedMap==='six',ridge=selectedMap==='ridge',caption=region?region.name.toUpperCase():ffa?'SIX ROADS':ridge?'OPERATION IRON RIDGE':'VAL DE SAIRE';
+ const ffa=isFFA(selectedMap),ridge=selectedMap==='ridge',caption=region?region.name.toUpperCase():ffa?arenas[selectedMap].name.toUpperCase():ridge?'OPERATION IRON RIDGE':'VAL DE SAIRE';
  $('brief').classList.toggle('iron',ridge);
- for(const btn of document.querySelectorAll('[data-map]'))btn.setAttribute('aria-pressed',String(btn.dataset.map===selectedMap));
- write('mapBrief',region?region.brief:ridge?'Storm the houses of Bellcourt, fight through the trenches on Hill 317 and push armor through the cider orchard. Capture two sectors to drain enemy points.':originalText);
- for(let [i,name] of (region?region.names:ffa?sectors.slice(0,3).map(p=>p.name):ridge?['Bellcourt','Hill 317','Cider orchard']:['Saint-Roch','Freight yard','Sawmill']).entries()){
+ const mode=ffa?'free':'team';lastField[mode]=selectedMap;
+ for(const btn of document.querySelectorAll('[data-mode]'))btn.setAttribute('aria-pressed',String(btn.dataset.mode===mode));
+ for(const btn of document.querySelectorAll('[data-map]')){
+  btn.hidden=isFFA(btn.dataset.map)!==ffa;
+  btn.setAttribute('aria-pressed',String(btn.dataset.map===selectedMap))
+ }
+ write('mapBrief',ffa?arenas[selectedMap].brief+' Solo against five AI or online with 2–6 commanders.':region?region.brief:ridge?'Storm the houses of Bellcourt, fight through the trenches on Hill 317 and push armor through the cider orchard. Capture two sectors to drain enemy points.':originalText);
+ for(let [i,name] of (region?region.names:ffa?arenaPlan(selectedMap).flags.slice(0,3).map(p=>p.name):ridge?['Bellcourt','Hill 317','Cider orchard']:['Saint-Roch','Freight yard','Sawmill']).entries()){
   document.querySelector('#fieldPanel [data-action="'+(i+1)+'"] span').textContent=name
  }
  write('mapCaption',ridge?'IRON RIDGE':caption);write('reportMap',caption);
- document.title='Foothold Ultra V5 • '+(region?region.name:ffa?'Six Roads':ridge?'Operation Iron Ridge':'Val de Saire');
+ document.title='Foothold Ultra V5 • '+(region?region.name:ffa?arenas[selectedMap].name:ridge?'Operation Iron Ridge':'Val de Saire');
  $('down').hidden=true;
  $('village').hidden=$('villageHelp').hidden=!ridge;
- $('frontline').innerHTML=(ridge?'TRENCHES':'FRONTLINE')+' <span>›</span>';
- $('frontline').title=region?'Lead your squad at '+region.names[1]:ridge?'Enter the trenches on Hill 317':'Lead your squad at the freight yard';
- write('centerHelp',region?'Fight at '+region.names[1]:ridge?'Push up Hill 317':'Lead a squad at B')
+ $('frontline').innerHTML=(ffa?'FIRST PERSON':ridge?'TRENCHES':'FRONTLINE')+' <span>›</span>';
+ $('frontline').title=ffa?'Deploy with your squad at HQ':region?'Lead your squad at '+region.names[1]:ridge?'Enter the trenches on Hill 317':'Lead your squad at the freight yard';
+ write('centerHelp',ffa?'Lead your squad':region?'Fight at '+region.names[1]:ridge?'Push up Hill 317':'Lead a squad at B')
 }
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{
+ const id=lastField[b.dataset.mode];
+ if(selectedMap!==id){chooseMap(id);reset(false)}
+ b.blur()
+};
 for(const b of document.querySelectorAll('[data-map]'))b.onclick=()=>{
  if(selectedMap===b.dataset.map)return;
  chooseMap(b.dataset.map);reset(false);b.blur()
@@ -284,7 +296,11 @@ function reset(play=true,front=false,town=false,occupied=null,tanks=$('soloTanks
  $('menu').hidden=play;$('game').hidden=!play;$('modal').hidden=true;
  f.messages=[];f.orders=[];f.map={x:0,z:s.HQ-11,zoom:53};$('down').hidden=true;setMarch(false);f.snap=null;f.drag=null;f.incomingHits=[];f.free=false;
  select([s.men[0]]);tab(0);
- if(play&&front){sound.start();enter(forwardStart(s,town));toast(s.ridge?(town?'A   /   Clear the ground floor. Stairs on your right.':'B   /   Left bend to the flag. F calls your squad. Space vaults the lip.'):level<0?'N   /   Send West to A and East to C. Take B with your squad.':'F   /   Follow or hold for orders       N   /   Field orders')}
+ if(play&&s.ffa&&!online){
+  const p=home();center(p.x,p.z);f.map.zoom=62;
+  sound.start();if(front)enter(s.men[0]);
+  toast('South HQ   /   Five rivals. Hold two flags to drain their points.')
+ }else if(play&&front){sound.start();enter(forwardStart(s,town));toast(s.ridge?(town?'A   /   Clear the ground floor. Stairs on your right.':'B   /   Left bend to the flag. F calls your squad. Space vaults the lip.'):level<0?'N   /   Send West to A and East to C. Take B with your squad.':'F   /   Follow or hold for orders       N   /   Field orders')}
  else if(play){toast('4  West     /     5  Center     /     6  East      ·      Right-click the minimap to advance');sound.start()}
  last=performance.now()
 }
@@ -304,7 +320,7 @@ function pause(manual=false){
  $('controls').hidden=$('help').hidden=$('logistics').hidden=!!s.over;
  $('finalScores').hidden=!s.over;
  $('modal').classList.toggle('result',!!s.over);
- write('summary',s.over?(s.ffa&&s.over.winner>=0?net.owner(postName(s.over.winner))+' wins   ·   ':'')+s.over.why+'   ·   '+fmt(s.t)+' in combat   ·   '+ranks[s.lead.rank].name+'   ·   '+s.lead.xp+' leadership XP':'');
+ write('summary',s.over?(s.ffa&&s.over.winner>=0?(s.client?net.owner(postName(s.over.winner)):postName(s.over.winner))+' wins   ·   ':'')+s.over.why+'   ·   '+fmt(s.t)+' in combat   ·   '+ranks[s.lead.rank].name+'   ·   '+s.lead.xp+' leadership XP':'');
  if(s.over){paintScores(true);$('finalScores').scrollTop=0}
 }
 function resume(){
@@ -1293,7 +1309,7 @@ async function boot(){
   $('film').style.backgroundImage='url('+grain.toDataURL()+')';
   await readyAssets();
   v=new View(el,s);v.setGraphics(graphics.value);resize();window.addEventListener('resize',resize);tab(0);
-  run(.01);for(const b of document.querySelectorAll('[data-map]'))b.disabled=false;$('frontline').disabled=$('deploy').disabled=false;$('deploy').innerHTML='DEPLOY <span>→</span>';
+  run(.01);for(const b of document.querySelectorAll('[data-map],[data-mode]'))b.disabled=false;$('frontline').disabled=$('deploy').disabled=false;$('deploy').innerHTML='DEPLOY <span>→</span>';
   net=new Coop({
    f,keys:movement,events,toast,report:u=>sound.report(u,false,u.ammo===1),level:()=>level,map:()=>selectedMap,blocked:()=>fieldMap.overview||!!active(f.wheel),audio:()=>sound.start(),
    preview:map=>{

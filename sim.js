@@ -1,3 +1,4 @@
+import {isFFA,arenaTerrain} from './frontiers.js';
 import {landscape,paceAt,terrainAt,concealment,hiddenByGrass} from './biomes.js';
 import {prepare,roomAt,roomHit,ladderNear,climbStep,touchesPanel} from './interiors.js';
 import {ruinWalls} from './ruins.js';
@@ -63,8 +64,8 @@ export const inside=(x,z,o,pad=0)=>Math.abs(x-o.x)<o.w/2+pad&&Math.abs(z-o.z)<o.
 function gap(x,z,o){return Math.hypot(Math.max(0,Math.abs(x-o.x)-o.w/2),Math.max(0,Math.abs(z-o.z)-o.d/2))}
 export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occupied=null,tanks=true){
  const rules=difficulty[level];
- const ridge=map==='ridge',ffa=map==='six',region=isTheater(map)?theater(map):null;
- const s={tanks,X:ffa?sixBounds.X:region?.X??X,Z:ffa?sixBounds.Z:region?.Z??Z,HQ:region?.HQ??HQ,lane:region?.lane??102,large:ffa||!!region,roads:ffa?sixRoads:region?.roads,map:region?map:ffa?'six':ridge?'ridge':'saire',ffa,limit:ffa?12:LIMIT,ridge,ground:region?.ground??(ffa?sixGround:ridge?ridgeGround:ground),breaches:[],scores:new Scorebook(true),rules,assistSide,versus,lead:newLeader(),t:0,next:1,level,random:rng(seed),sides:[],men:[],bases:[],props:region?.props??(ffa?sixProps():ridge?ridgeProps():battlefield()),blocks:[],grids:{},events:[],controlled:null,over:null,arty:[],rounds:[],intel:Array.from({length:ffa?6:2},()=>[]),shells:[],think:1,aiBuy:2.5,aiOrders:rules.advance,captures:0};
+ const ridge=map==='ridge',ffa=isFFA(map),region=isTheater(map)?theater(map):ffa&&map!=='six'?arenaTerrain(map):null;
+ const s={tanks,post:0,radius:region?.radius??sixRadius,starts:region?.starts??starts,X:region?.X??(ffa?sixBounds.X:X),Z:region?.Z??(ffa?sixBounds.Z:Z),HQ:region?.HQ??HQ,lane:region?.lane??102,large:ffa||!!region,roads:region?.roads??(ffa?sixRoads:undefined),map:region?map:ffa?'six':ridge?'ridge':'saire',ffa,limit:ffa?12:LIMIT,ridge,ground:region?.ground??(ffa?sixGround:ridge?ridgeGround:ground),breaches:[],scores:new Scorebook(!ffa),rules,assistSide,versus,lead:newLeader(),t:0,next:1,level,random:rng(seed),sides:[],men:[],bases:[],props:region?.props??(ffa?sixProps():ridge?ridgeProps():battlefield()),blocks:[],grids:{},events:[],controlled:null,over:null,arty:[],rounds:[],intel:Array.from({length:ffa?6:2},()=>[]),shells:[],think:1,aiBuy:2.5,aiOrders:rules.advance,captures:0};
  s.ruins=s.props.filter(o=>o.kind==='debris');
  s.props=s.props.flatMap(ruinWalls);landscape(s);prepare(s);
  s.fragile=s.props.filter(o=>o.breakId);
@@ -78,11 +79,13 @@ export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occ
     Object.assign(s.sides[side],{out:true,empty:true,tickets:0,sup:0,fuel:0});
     continue
    }
-   const home=starts[side];
+   s.scores.join(side?8+side:1,side,side?posts[side]+' command':'Commander',!!side);
+   if(!versus&&side===assistSide&&level<0)Object.assign(s.sides[side],{sup:rules.supplies,fuel:rules.fuel});
+   const home=s.starts[side];
    s.sides[side].facing=facingIn(side);
    makeBase(s,side,'hq',home.x,home.z,true);
-   for(const [kind,r,x] of [['rifle',130,0],['rifle',132,-3],['assault',128,3],['rocket',134,5],['sniper',134,-6],[tanks?'tank':'rifle',125,-2]]){
-    const p=spoke(side,r+sixRadius-145,x);spawn(s,side,kind,p.x,p.z)
+   for(const [kind,r,x] of [['rifle',130,0],['rifle',132,-3],['assault',128,3],['rocket',134,5],['sniper',134,-6],[tanks&&(side===assistSide||level!==-2)?'tank':'rifle',125,-2]]){
+    const p=spoke(side,r+s.radius-145,x);spawn(s,side,kind,p.x,p.z)
    }
    continue
   }
@@ -720,7 +723,7 @@ function autoFire(s,u,v,d){
  if(support)pin(s,u);
  let chance=v.building?.94:v.kind==='tank'?.86:clamp((heavy?.76:b?.67:.79)-d*(heavy?.0075:.0095)-(v.moving?.095:0)-(v.posture==='prone'&&d>7?.25:v.crouch?.12:0),.16,.83);
  if(b&&!v.building&&v.kind!=='tank'&&!cover(s,v)){v.suppressed=1.9;
-  if((s.leads?v.bot:v.side===1)&&!v.pilot&&s.sides[v.side].smoke&&v.smoke<=0)smoke(s,v,u.x,u.z)
+  if((s.leads?v.bot:v.side!==s.assistSide)&&!v.pilot&&s.sides[v.side].smoke&&v.smoke<=0)smoke(s,v,u.x,u.z)
  }
  if(precise)chance=clamp(.84-d*.003-(d<18?.39:0)-(v.moving?.19:0)-(v.posture==='prone'?.28:v.crouch?.13:0),.16,.78);
  // Recruit affects autonomous opponents, never direct shots or a human team.
@@ -933,6 +936,7 @@ function sixPlan(s,k,force,level){
  const flags=s.major.filter(p=>p.owner!==k||p.contested).sort(nearest);
  const depot=s.points[3+k],attack=s.t>185-30*level&&enemy;
  for(const [i,u] of force.entries()){
+  if(!s.versus&&u.kind==='tank'&&s.t<difficulty[level].armorAt)continue;
   let target=danger&&(i<3||dist(u,home)<55)?danger:null;
   if(!target&&u.kind==='rocket')target=foes.find(a=>a.kind==='tank'&&dist(u,a)<67);
   if(!target&&attack&&(u.kind==='tank'||u.kind==='rocket'||i%4===0))target=enemy;
@@ -1084,7 +1088,7 @@ export function purchase(s,k=1,level=s.level,commander){
  function place(kind){
   if(s.ffa){
    for(const [r,x] of (kind==='bunker'?[[123,7],[123,-8]]:[]).concat([[144,15],[144,-15],[156,11],[156,-11],[131,17],[131,-17],[163,0]])){
-    const p=spoke(k,r+sixRadius-145,x);
+    const p=spoke(k,r+s.radius-145,x);
     if(build(s,k,kind,p.x,p.z,commander))return true
    }
    return false
@@ -1210,9 +1214,13 @@ export function tick(s,dt,control){
   s.aiOrders-=dt;s.aiBuy-=dt;
   if(s.aiOrders<=0){
    if(s.level<=1&&!s.advanceStarted){s.advanceStarted=true;message(s,0,'Enemy reserves are advancing')}
-   plan(s);s.aiOrders=s.rules.think
+   for(let k=1;k<s.sides.length;k++)if(!s.sides[k].out)plan(s,k);
+   s.aiOrders=s.rules.think
   }
-  if(s.aiBuy<=0){purchase(s);s.aiBuy=s.rules.buy}
+  if(s.aiBuy<=0){
+   for(let k=1;k<s.sides.length;k++)if(!s.sides[k].out)purchase(s,k);
+   s.aiBuy=s.rules.buy
+  }
  }
  if(!ARTILLERY)s.arty.length=0;
  for(let a of s.arty){a.left-=dt;if(a.left<=0)blast(s,a.x,a.z,a.side,154,6.4,null)}

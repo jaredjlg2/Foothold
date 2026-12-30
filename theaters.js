@@ -1,6 +1,8 @@
+import {teamFronts,teamTerrain} from './frontiers.js';
 import {onRoad} from './front.js';
 
 export const theaters={
+ ...teamFronts,
  pass:{name:'Blackpine Pass',X:264,Z:308,HQ:266,lane:162,
   names:['Abbey','High pass','Logging camp'],
   brief:'Take the abbey, climb the wooded pass or flank through the logging camp. Ten supply and fuel sites support the long push to HQ.'},
@@ -25,6 +27,7 @@ function passGround(x,z){
  return saddle+ridge+Math.min(1,y/60)*(.63*Math.cos(x*.051)*Math.cos(z*.067)+.29*Math.cos(x*.13)*Math.sin(y*.098))
 }
 export function theater(map){
+ if(Object.hasOwn(teamFronts,map))return teamTerrain(map);
  const data=theaters[map],{X,Z,HQ,lane,names}=data,canal=map==='canal',out=[];
  const flags=names.map((name,i)=>({x:(i-1)*lane,z:0,name,code:'ABC'[i],sup:1,fuel:.37}));
  const roads=[];

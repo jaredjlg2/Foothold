@@ -4,7 +4,7 @@ import {terrainAt} from './biomes.js';
 import {engagementRange,dist,heading,clamp,ground,eye,sight,cover,posture,travel,spec,inside,hq,grenadePath,grenade} from './sim.js';
 import {rayBox,route,near} from './navigation.js';
 
-const commanded=(s,u)=>s.online?!!u.bot:u.side===1;
+const commanded=(s,u)=>s.online?!!u.bot:u.side!==s.assistSide;
 const skill=(s,u)=>!s.versus&&u.side===s.assistSide?(s.level<0?0:Math.max(1,s.level)):s.level;
 const reacting=(s,u)=>u.kind!=='tank'&&!u.task&&!u.order?.move&&!u.order?.byMap;
 // Share the same close-fight skills across commanders. Keep coordinated

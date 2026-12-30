@@ -10,9 +10,9 @@ const wetKey=(x,z)=>Math.floor(x/16)+128*Math.floor(z/16);
 
 // Each drainage channel uses local coordinates along and across the valley.
 // Its winding centre and water level are shared by terrain, water and movement.
-function basin(x,z,dx,dz,length,r,ground){
+function basin(x,z,dx,dz,length,r,ground,turn=1){
  const R=r*.81,y=ground(x,z)-.32;
- const bend=t=>(dz===0?Math.sign(z):1)*4.8*Math.sin(t*.066)*smooth((t-r*.6)/14);
+ const bend=t=>(dz===0?Math.sign(z):turn)*4.8*Math.sin(t*.066)*smooth((t-r*.6)/14);
  const point=(t,b=0)=>({x:x+t*dx-b*dz,z:z+t*dz+b*dx});
  const level=t=>{
   if(t<=r)return y;
@@ -35,11 +35,13 @@ function createLandscape(s){
  const rivers=[],cells=new Map(),ground=s.ground,deep=[];
  if(s.ffa){
   for(let i=0;i<6;i++){
-   const {x,z}=spoke(i+.25,209),dir=spoke(i+.25,1);
-   rivers.push(basin(x,z,dir.x,dir.z,214,20,ground))
+   const near=s.map==='six'?209:s.radius*.59;
+   const turn=s.map!=='six'&&i%2?-1:1;
+   const {x,z}=spoke(i+.25*turn,near),dir=spoke(i+.25*turn,1);
+   rivers.push(basin(x,z,dir.x,dir.z,s.map==='six'?214:s.radius+64-near,s.map==='six'?20:15,ground,turn))
   }
  }else{
-  const [x,z,r]=({saire:[151,98,14],ridge:[79,160,17],pass:[98,134,16],canal:[94,204,20]})[s.map];
+  const [x,z,r]=({fort:[134,127,15],delta:[-83,47,14],saire:[151,98,14],ridge:[79,160,17],pass:[98,134,16],canal:[94,204,20]})[s.map];
   for(const k of [-1,1])rivers.push(basin(x,k*z,1,0,s.X-x+24,r,ground))
  }
  for(const b of rivers){
@@ -80,7 +82,7 @@ function createLandscape(s){
  if(s.ffa){
   for(let k=0;k<6;k++){
    for(const [angle,dist,r,kind] of [[.72,199,30,'plain'],[.25,122,16,'grass'],[.69,290,20,'grass'],[.76,391,20,'grass'],[.25,69,11,'grass'],[.42,175,12,'grass']]){
-    const p=spoke(k+angle,dist);patch(p.x,p.z,r,r,kind)
+    const scale=s.radius/435,p=spoke(k+(s.map!=='six'&&k%2?-angle:angle),dist*scale);patch(p.x,p.z,r*scale,r*scale,kind)
    }
   }
  }else for(const k of [-1,1]){

@@ -102,7 +102,17 @@
  <div id="brief">
   <div class="eyeline"><i></i> <span id="tagline">SINGLE PLAYER &nbsp; / &nbsp; SKIRMISH</span></div>
   <h1>FOOTHOLD</h1>
-  <div id="mapChoice" aria-label="Battlefield" role="group"><button data-map="saire" aria-pressed="true" disabled>Val de Saire</button><button data-map="ridge" aria-pressed="false" disabled>Operation Iron Ridge</button><button data-map="pass" aria-pressed="false" disabled>Blackpine Pass</button><button data-map="canal" aria-pressed="false" disabled>Canal Works</button></div>
+  <div id="battleMode" role="group" aria-label="Battle mode">
+   <button data-mode="team" aria-pressed="true" disabled>Team battles</button>
+   <button data-mode="free" aria-pressed="false" disabled>Free-for-all</button>
+  </div>
+  <div id="mapChoice" aria-label="Battlefield" role="group"><button data-map="saire" aria-pressed="true" disabled>Val de Saire</button><button data-map="ridge" aria-pressed="false" disabled>Iron Ridge</button><button data-map="pass" aria-pressed="false" disabled>Blackpine Pass</button><button data-map="canal" aria-pressed="false" disabled>Canal Works</button>
+   <button data-map="fort" aria-pressed="false" disabled>Fort St. Elme</button>
+   <button data-map="delta" aria-pressed="false" disabled>Willow Delta</button>
+   <button data-map="crown" aria-pressed="false" disabled hidden>Crown Ring</button>
+   <button data-map="estuary" aria-pressed="false" disabled hidden>Estuary Run</button>
+   <button data-map="six" aria-pressed="false" disabled hidden>Six Roads</button>
+  </div>
   <p id="mapBrief">Lead three detachments across Normandy. Hold two sectors to drain enemy victory points. Take all three to triple the drain, or destroy the enemy HQ.</p>
   <div class="ruleRow"><label id="difficultyLabel">ENEMY COMMANDER</label><label class="armorChoice"><input type="checkbox" id="autoSwitch">Switch on death</label><label class="armorChoice"><input type="checkbox" id="soloTanks" checked>Allow tanks</label></div>
   <div id="difficulty" role="group" aria-labelledby="difficultyLabel"><button data-level="-2">Training</button><button data-level="-1">Easy</button><button data-level="0">Recruit</button><button data-level="1" class="on">Regular</button><button data-level="2">Veteran</button></div>
@@ -134,10 +144,10 @@
   </form>
   <div id="assembly" hidden>
    <label id="liveListing" class="listChoice"><input type="checkbox" id="listLive"> List publicly so anyone can find and join this room</label>
-   <div id="presets"><b>TEAM SETUP</b><button id="trios" aria-pressed="false" title="Reserve three seats per side and split players evenly">3v3</button><button id="ffa" aria-pressed="false" title="Six Roads · One commander per base">Free-for-all</button><button id="fillTeams" hidden>Fill with AI</button><button id="splitTeams">Split players</button><button id="allies">Co-op vs AI</button></div>
+   <div id="presets"><b>TEAM SETUP</b><button id="trios" aria-pressed="false" title="Reserve three seats per side and split players evenly">3v3</button><button id="ffa" aria-pressed="false" title="One commander per base">Free-for-all</button><button id="fillTeams" hidden>Fill with AI</button><button id="splitTeams">Split players</button><button id="allies">Co-op vs AI</button></div>
    <div id="seats"></div>
    <div class="joinrow"><input id="inviteLink" readonly aria-label="Invite link"><button class="outline" id="copyLink">COPY INVITE</button></div>
-   <label id="mapLabel">BATTLEFIELD<select id="battlefield"><option value="saire">Val de Saire</option><option value="ridge">Operation Iron Ridge</option><option value="pass">Blackpine Pass · Large</option><option value="canal">Canal Works · Large</option><option value="six">Six Roads · 2–6 player free-for-all</option></select></label>
+   <label id="mapLabel">BATTLEFIELD<select id="battlefield"><optgroup label="Team battles"><option value="saire">Val de Saire</option><option value="ridge">Operation Iron Ridge</option><option value="pass">Blackpine Pass · Large</option><option value="canal">Canal Works · Large</option><option value="fort">Fort St. Elme</option><option value="delta">Willow Delta</option></optgroup><optgroup label="Free-for-all · 2–6 commanders"><option value="crown">Crown Ring</option><option value="estuary">Estuary Run</option><option value="six">Six Roads</option></optgroup></select></label>
    <div class="joinrow" id="optionsRow">
     <label>AI DIFFICULTY<select id="enemyLevel"><option value="-2">Training</option><option value="-1">Easy</option><option value="0">Recruit</option><option value="1">Regular</option><option value="2">Veteran</option></select></label>
     <label class="armorChoice"><input id="allowTanks" type="checkbox" checked>Allow tanks</label>

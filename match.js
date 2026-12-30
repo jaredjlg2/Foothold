@@ -1,3 +1,4 @@
+import {isFFA} from './frontiers.js';
 import {inRange} from './transfer.js';
 import {Scorebook} from './score.js';
 import {difficulty} from './difficulty.js';
@@ -16,11 +17,11 @@ export class Match{
  constructor(level,front,players,bots,map='saire',town=false,tanks=true){
   const roster=[...players];
   this.humanTeams=[...new Set(roster.map(p=>p.side??0))];
-  this.versus=map==='six'||this.humanTeams.length===2;
-  if(map==='six')front=false;
+  this.versus=isFFA(map)||this.humanTeams.length===2;
+  if(isFFA(map))front=false;
   if(this.versus&&level<0)level=1;
   let ally=this.humanTeams[0]??0;
-  const occupied=map==='six'?new Set([...this.humanTeams,...(bots??[]).map(b=>b.side)]):null;
+  const occupied=isFFA(map)?new Set([...this.humanTeams,...(bots??[]).map(b=>b.side)]):null;
   const s=this.s=create(level,79,ally,this.versus,map,occupied,tanks);
   s.scores=new Scorebook();
   s.online=true;s.leads=s.sides.map((_,i)=>i?newLeader():s.lead);s.teamCaptures=s.sides.map(()=>0);this.front=front;

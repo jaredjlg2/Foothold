@@ -1,6 +1,7 @@
+import {isFFA,arenas,arenaPlan} from './frontiers.js';
 import {emplaced,levelAt} from './ridge.js';
 import {theaters} from './theaters.js';
-import {colors,posts,relativeSide,starts,sectors,sixRoads,sixRadius} from './six.js';
+import {colors,posts,relativeSide} from './six.js';
 import {teamNames,onSide,size} from './teams.js';
 import {receive} from './netstate.js';
 import {UnitStream} from './stream.js';
@@ -19,7 +20,7 @@ export class Coop{
   $('online').hidden=$('onlineHint').hidden=false;
   $('tagline').textContent='SKIRMISH    /    SOLO + MULTIPLAYER';
   $('ffa').onclick=()=>{
-   $('battlefield').value=this.ffa?this.teamMap||'saire':'six';
+   $('battlefield').value=this.ffa?this.teamMap||'saire':this.freeMap||'six';
    this.settings()
   };
   $('trios').onclick=()=>this.send('trios',{enabled:!this.trios});
@@ -85,7 +86,7 @@ export class Coop{
     const name=document.createElement('strong'),details=document.createElement('small');
     const join=document.createElement('button');
     row.className='openRoom';name.textContent=entry.host;
-    details.textContent=(entry.limit===3?'3v3 · '+entry.open+' open · ':'')+(entry.map==='six'?'Six Roads · Free-for-all · '+entry.open+' open':entry.map==='ridge'?'Iron Ridge':theaters[entry.map]?.name||'Val de Saire')+' · '+(entry.town?'Village':entry.front?'Frontline':'Command at HQ')+'  ·  '+entry.players+' player'+(entry.players===1?'':'s')+'  ·  '+entry.bots+' AI';
+    details.textContent=(entry.limit===3?'3v3 · '+entry.open+' open · ':'')+(isFFA(entry.map)?arenas[entry.map].name+' · Free-for-all · '+entry.open+' open':entry.map==='ridge'?'Iron Ridge':theaters[entry.map]?.name||'Val de Saire')+' · '+(entry.town?'Village':entry.front?'Frontline':'Command at HQ')+'  ·  '+entry.players+' player'+(entry.players===1?'':'s')+'  ·  '+entry.bots+' AI';
     join.type='submit';join.textContent='JOIN';join.dataset.room=entry.key;
     join.setAttribute('aria-label','Join '+entry.host);
     info.append(name,details);row.append(info,join);list.append(row)
@@ -161,7 +162,7 @@ export class Coop{
   this.stopBrowsing();clearInterval(this.pulse);let socket=this.socket;this.socket=null;socket?.close();
   if(clean)history.replaceState(null,'',location.pathname);
   if(this.running){this.running=false;this.hooks.exit()}
-  if(this.hooks.map()==='six')this.hooks.preview(this.teamMap||'saire');
+  if(isFFA(this.hooks.map()))this.hooks.preview(this.teamMap||'saire');
   $('countdown').hidden=$('onlineHUD').hidden=$('onlineMenu').hidden=$('clickAim').hidden=$('lobby').hidden=true;$('menu').hidden=false
  }
  currentPing(){
@@ -210,7 +211,7 @@ export class Coop{
   this.side=this.players.find(p=>p.id===this.id).side;
   this.bots=data.bots;this.versus=data.versus;
   const all=this.players.concat(data.bots);
-  const ffa=this.ffa=data.map==='six';
+  const ffa=this.ffa=isFFA(data.map);
   const limit=data.limit||size,full=all.length===(ffa?6:limit*2);
   this.trios=limit===3;
   const score=onSide(all,0).length+' v '+onSide(all,1).length;
@@ -235,13 +236,13 @@ export class Coop{
   $('onlineHUD').hidden=$('clickAim').hidden=$('menu').hidden=true;
   $('lobby').hidden=false;$('enlist').hidden=true;$('assembly').hidden=false;
   $('countdown').hidden=true;
-  $('roomTitle').textContent=ffa?'SIX ROADS':'TEAM LOBBY';
+  $('roomTitle').textContent=ffa?arenas[data.map].name.toUpperCase():'TEAM LOBBY';
   $('roomFootnote').textContent=ffa?'2–6 COMMANDERS  •  NO ALLIES':'ONE BASE PER TEAM  •  LIVE BATTLE';
   $('ffa').setAttribute('aria-pressed',String(ffa));$('ffa').disabled=this.players.length>6;
   $('ffa').textContent=ffa?'Team maps':'Free-for-all';
-  $('ffa').title=ffa?'Return to team play':'Six Roads · One commander per base';
+  $('ffa').title=ffa?'Return to team play':'Free-for-all · One commander per base';
   for(const key of ['trios','splitTeams','allies'])$(key).hidden=ffa;
-  $('battlefield').querySelector('[value="six"]').disabled=this.players.length>6;
+  for(const option of $('battlefield').options)if(isFFA(option.value))option.disabled=this.players.length>6;
   $('lobby').classList.add('assembled');
   $('matchup').hidden=false;$('matchup').textContent=ffa?'FREE-FOR-ALL':this.trios?'3 v 3':score;
   $('trios').setAttribute('aria-pressed',String(this.trios));
@@ -262,7 +263,7 @@ export class Coop{
   }else if(host&&full)this.note('To swap two players, select a name on each side.');
   $('battlefield').disabled=$('spawnMode').disabled=!host;
   const map=this.joining?this.hooks.map():data.map||'saire';
-  if(!ffa)this.teamMap=map;
+  if(isFFA(map))this.freeMap=map;else this.teamMap=map;
   $('battlefield').value=map;$('spawnMode').disabled=!host||ffa;
   this.hooks.preview?.(map);
   const village=$('spawnMode').querySelector('[value="village"]');
@@ -284,7 +285,7 @@ export class Coop{
   if(ffa){
    const n=this.players.length;
    this.note((data.listed?'Public':'Invite only')+'   ·   '+n+' of 6 players joined   ·   '+this.bots.length+' AI   ·   '+(data.open?'Joining players take open or fill-in seats.':'All seats taken.'));
-   $('teamRules').textContent='Start with 2–6 commanders. Empty posts stay vacant. AI is optional. Each army has 720 VP. Hold two sectors to drain 1 VP/s from every rival, or all three for 3 VP/s.';
+   $('teamRules').textContent=arenas[data.map].brief+' Hold two sectors to drain 1 VP/s from each rival or all three for 3 VP/s.';
    if(host)$('launch').textContent=data.ready?'START '+all.length+'-WAY MATCH →':'INVITE A FRIEND OR ADD AI'
   }
   if(this.joining){this.joining=false;$('enemyLevel').value=this.hooks.level();this.settings()}
@@ -292,7 +293,8 @@ export class Coop{
  sixSeats(all,data){
   const seats=$('seats'),map=document.createElement('canvas');
   seats.replaceChildren(map);map.width=map.height=400;
-  map.setAttribute('aria-label','Six Roads deployment map · north up');
+  const {roads:sixRoads,flags:sectors,starts,radius:sixRadius}=arenaPlan(data.map);
+  map.setAttribute('aria-label',arenas[data.map].name+' deployment map · north up');
   const c=map.getContext('2d');
   c.translate(200,200);const scale=145/sixRadius;
   c.lineJoin=c.lineCap='round';

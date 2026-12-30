@@ -93,9 +93,9 @@ export class View {
    cached={world,special,forest:trees,grass,flags,brush};this.maps.set(s.map,cached)
   }
   Object.assign(this,cached);this.scene.add(this.world);
-  this.sky.material.uniforms.cloud.value=s.ridge?.84:s.map==='pass'?.6:s.map==='canal'?.39:0;
+  this.sky.material.uniforms.cloud.value=s.ridge?.84:['pass','delta','estuary'].includes(s.map)?.6:s.map==='canal'?.39:0;
   this.sun.intensity=s.ridge?3.29:s.map==='saire'?4.9:3.84;
-  this.sun.color.set(s.map==='saire'?0xffd197:s.map==='pass'?0xdceafe:s.map==='canal'?0xffca87:s.ridge?0xffe1bd:0xffdea6)
+  this.sun.color.set(s.map==='saire'?0xffd197:['pass','delta','estuary'].includes(s.map)?0xdceafe:s.map==='canal'?0xffca87:s.ridge?0xffe1bd:0xffdea6)
  }
  reset(){
   this.shadowSubject=null;this.shadowAge=1;
@@ -285,6 +285,7 @@ export class View {
      this.puff(-71,3,k*14,0x55483d,5.6,8);
      this.puff(31*k,13.1,45*k,0xff8431,1.6,.6,0,true);continue
     }
+    if(s.large)continue;
     this.puff(28,2,k*-13,0x55504c,7.1,11);
     this.puff(-69,2,k<0?-17:56,0x53433a,6.4,9)
    }
@@ -329,8 +330,13 @@ export class View {
   if(title&&s.ridge){
    cam.position.set(-106+Math.sin(t*.14),4.65+Math.sin(t*.17)*.26,30);
    cam.lookAt(-111,2.6,2);cam.fov=54
+  }else if(title&&['fort','delta','crown','estuary'].includes(s.map)){
+   const fort=s.map==='fort',delta=s.map==='delta',port=s.map==='estuary';
+   const p=s.major[0],x=fort?12:delta?11:p.x+21,z=fort?35:delta?61:p.z+31;
+   cam.position.set(x+Math.sin(t*.15)*1.6,this.ground(x,z)+(delta?9:fort?14:17),z);
+   cam.lookAt(fort?-10:delta?-8:p.x-12,fort?6:delta?1:3,fort?0:delta?21:p.z);cam.fov=54
   }else if(title&&s.large){
-   const z=s.ffa?homePoint(0).z:s.HQ-11;
+   const z=s.ffa?homePoint(0,s.radius).z:s.HQ-11;
    cam.position.set(7.6+Math.sin(t*.14),this.ground(7,z)+2.3,z+4);
    cam.lookAt(-2,this.ground(0,z-10)+1.6,z-10);cam.fov=49
   }else if(title){
@@ -354,7 +360,7 @@ export class View {
   const scoped=fp&&u.kind==='sniper'&&!emplaced(s,u)&&f.ads>.43;
   cam.far=scoped?REACH+36:fp||title?176:s.ffa?2200:s.large?1500:900;
   cam.updateProjectionMatrix();cam.updateMatrixWorld();this.sky.position.copy(cam.position);this.sky.scale.setScalar(.71);
-  let a=fp?u:title?(s.ridge?{x:-106,z:30}:{x:0,z:s.ffa?homePoint(0).z:s.HQ-22}):rts;
+  let a=fp?u:title?cam.position:rts;
   this.special?.(s,a,fp||title,t);
   for(const {r,high,roof} of this.world.userData.storeys||[]){
    high.visible=roof.visible=true;
@@ -383,7 +389,7 @@ export class View {
   }
   this.sky.visible=fp||title;this.scene.background.set(fp||title?0xd8c5aa:0x222a25);
   this.scene.fog.color.set(fp||title?(s.ridge?0xb8c2c7:s.map==='saire'?0xd8c9ae:0xc3ccd1):0x797d72);
-  const haze=s.map==='saire'?.0115:.0144;
+  const haze=title&&s.large?.0085:s.map==='saire'?.0115:.0144;
   const clear=scoped?clamp((f.ads-.43)/.51,0,1):0;
   this.scene.fog.density=fp||title?haze+(.00265-haze)*clear:.0043*Math.min(1,52/rts.zoom);
   let alt=fp||title?2:rts.zoom;

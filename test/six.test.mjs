@@ -150,3 +150,59 @@ test('Optional AI can fill a ready room, or leave unused posts vacant. Last HQ w
  M.eliminate(m.s,5);assert.equal(m.s.over.winner,3);
  assert.ok(t.edit(1,1,{op:'fill'}));assert.equal(t.bots.length,4)
 });
+
+for(const map of ['fort','delta','crown','estuary']){
+ const ffa=map==='crown'||map==='estuary';
+ test(map+' has dry starts, reachable resources and comparable opening routes',()=>{
+  const s=M.create(1,79,0,true,map);
+  assert.equal(s.map,map);assert.equal(s.ffa,ffa);
+  assert.equal(s.major.length,3);assert.equal(s.sides.length,ffa?6:2);
+  assert.ok(s.biome.rivers.length>=2);
+  assert.deepEqual(new Set([...s.biome.fields.values()].map(f=>f.type)),new Set(['plain','reeds','grass']));
+  for(const u of s.men){
+   assert.ok(!s.blocks.some(b=>M.inside(u.x,u.z,b,u.r)),u.id+' blocked');
+   assert.ok(!s.biome.water(u.x,u.z)?.depth)
+  }
+  for(const kind of ['rifle','tank']){
+   const open=s.sides.map((side,k)=>{
+    const u=M.army(s,k).find(a=>a.kind===kind);
+    assert.deepEqual([side.sup,side.fuel,side.tickets],[290,52,720]);
+    const lengths=s.points.map(p=>{
+     let len=0,last=u;
+     for(const q of route(s,u,p)){len+=M.dist(last,q);last=q}
+     assert.ok(M.dist(last,p)<5,map+' '+kind+' cannot reach '+p.name);
+     return len
+    });
+    if(ffa){
+     assert.ok(Math.abs(M.dist(M.hq(s,k),s.points[3+k])-48)<.01);
+     assert.ok(Math.abs(M.dist(M.hq(s,k),s.points[9+k])-M.dist(M.hq(s,0),s.points[9]))<.01)
+    }
+    return Math.min(...lengths.slice(0,3))
+   });
+   assert.ok(Math.max(...open)/Math.min(...open)<1.05,kind+' route lengths '+open)
+  }
+ });
+ test(map+' starts in the selected mode and preserves the map through multiplayer snapshots',()=>{
+  const players=ffa?[roster[0],roster[3]]:roster.slice(0,2);
+  const m=new Match(1,true,players,[],map),s=m.s;
+  assert.equal(m.front,!ffa);assert.equal(s.map,map);
+  assert.equal(s.sides.filter(a=>!a.out).length,2);
+  for(const u of s.men)assert.ok(!s.blocks.some(b=>M.inside(u.x,u.z,b,u.r)));
+  if(!ffa)assert.ok(!M.sight(s,M.army(s,0)[0],M.army(s,1)[0]));
+  const p=players[1],client=M.create(1,79,0,false,map);
+  receive(client,m.frame(p.side),p.id);
+  assert.equal(client.map,map);assert.equal(client.men.length,s.men.length);
+  assert.equal(M.hq(client,0).x,M.hq(s,p.side).x)
+ })
+}
+test('solo free-for-all gives every rival its own economy, command and score',()=>{
+ const s=M.create(1,79,0,false,'crown');
+ for(let j=0;j<13*32;j++)M.tick(s,1/32);
+ for(let k=1;k<6;k++){
+  assert.ok(s.sides[k].built>0);
+  assert.ok(M.army(s,k).some(a=>a.order));
+  assert.equal(s.scores.owner(M.army(s,k)[0]).side,k)
+ }
+ assert.equal(s.scores.report(s).players.length,6);
+ assert.ok(M.army(s,0).every(a=>!a.order))
+});
