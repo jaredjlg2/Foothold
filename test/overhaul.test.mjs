@@ -145,3 +145,27 @@ test('local return fire needs visible teammates and respects orders, smoke and d
   }
  }
 })
+
+test('An isolated rifleman aims and steps between shots at every standard commander level',()=>{
+ for(const level of [0,1,2]){
+  const {s,player,bot,advance}=range(level);
+  if(level===2){s.controlled=null;player.pilot=8}
+  advance(25);
+  assert.ok(bot.duel&&Math.abs(bot.x)>.25);
+  assert.equal(bot.ammo,7);
+  assert.ok(player.hp<100);
+  advance(16);
+  assert.equal(bot.ammo,6);
+  s.smokes.push({x:0,z:8,r:6,t:5});
+  advance(45);
+  assert.equal(bot.ammo,6);assert.equal(bot.sideStep,null)
+ }
+});
+test('Visible covering troops prevent solo fire bonuses and suppression stops footwork',()=>{
+ const {s,bot,advance}=range();
+ const ally=spawn(s,1,'assault',3,0);
+ advance(2);assert.equal(bot.duel,false);
+ ally.hp=0;bot.suppressed=2;
+ advance(24);assert.equal(bot.duel,true);assert.equal(bot.x,0);
+ assert.ok(bot.cd>.45)
+});

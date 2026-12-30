@@ -612,12 +612,30 @@ function acquire(s,u){
  if(!v&&support&&dist(u,mark)<=range&&sight(s,u,mark))return {...mark,kind:'area',hp:1};
  return v
 }
+// Use player shot geometry for an unsupported infantryman. Tracking error
+// grows with range and movement, then settles as the shooter holds aim.
+function aimedShot(s,u,v,d){
+ const a=spec[u.kind],rifle=u.kind==='rifle';
+ const error=((rifle?.33+d*.0055:.18+d*.02)+(v.moving?.17:0)+(u.moving?.085:0))*
+  (u.crouch?.85:1)*(u.fireAge>.6?1.18:1);
+ const angle=s.random()*Math.PI*2,radius=Math.sqrt(s.random())*(error+d*spreadFor(u,true));
+ const to=trace(s,u,u.angle+Math.atan2(Math.cos(angle)*radius,d),
+  u.pitch+Math.atan2(Math.sin(angle)*radius,d),d+6);
+ u.heat=Math.min(1.8,u.heat+(rifle?.47:.36));u.fireAge=0;
+ incoming(s,u,to);
+ s.events.push({type:'shot',from:u,to,heavy:false,own:false});
+ const hit=to.target;
+ if(hit?.side!=null&&hit.side!==u.side&&!hit.building&&hit.kind!=='tank'){
+  const power=a.damage*clamp(1.61-to.d/a.range,.27,1);
+  hurt(s,hit,power*(to.head?1.65:1),u.side,u,to.head)
+ }
+}
 function autoFire(s,u,v,d){
  let a=spec[u.kind],b=u.kind==='bunker',heavy=u.kind==='tank'||u.kind==='rocket';
  const precise=u.kind==='sniper';
  if(u.cd>0||u.reload>0||u.readyAt>s.t||precise&&(v.building||v.kind==='tank'||d>a.range))return;
  // Recheck geometry at the firing instant, including a newly lowered target.
- if(!sight(s,u,v)){u.scan=0;return}
+ if((u.duel&&d>a.range)||!sight(s,u,v)){u.scan=0;return}
  if(!b&&u.grenade<=0&&d>4&&((u.kit==='atKit'&&v.kind==='tank'&&d<=20)||
     (u.kit==='fragKit'&&d>=7&&d<25&&v.kind!=='tank'&&v.kind!=='area'&&!v.building))){
   const yaw=heading(u,v),pitch=(d-18)/(d<18?28:19),path=grenadePath(s,u,yaw,pitch);
@@ -627,7 +645,9 @@ function autoFire(s,u,v,d){
  }
  if(!b){u.ammo--;if(!u.ammo)reload(u)}
  let delay=precise?2.3:b?.21:u.kind==='assault'?.165:u.kind==='rifle'?.79:1;
- if(u.kind==='rifle'&&returningFire(s,u,v))delay=s.level===2?.42:.49;
+ const duel=u.duel&&u.suppressed<=0&&(v.pilot||v===s.controlled);
+ if(duel&&u.kind==='rifle')delay=.34+.0007*d;
+ else if(u.kind==='rifle'&&returningFire(s,u,v))delay=s.level===2?.42:.49;
  let spirit=u.spirit||0,support=u.task?.role==='support';
  u.cd=delay*(.87+s.random()*.34)*(1-spirit*.15)*(support?.65:1);
  if(precise){
@@ -638,6 +658,7 @@ function autoFire(s,u,v,d){
   if(!u.burst)u.burst=d<11?6:d<18?4:3;
   u.cd=--u.burst?.105+s.random()*.023:(d<11?.36:d<18?.53:.68)*(1-.12*spirit)
  }
+ if(duel)return aimedShot(s,u,v,d);
  u.fireAge=0;
  if(support)pin(s,u);
  let chance=v.building?.94:v.kind==='tank'?.86:clamp((heavy?.76:b?.67:.79)-d*(heavy?.0075:.0095)-(v.moving?.095:0)-(v.posture==='prone'&&d>7?.25:v.crouch?.12:0),.16,.83);
@@ -773,6 +794,7 @@ function updateBot(s,u,dt){
   autoFire(s,u,v,d);
   const closing=u.kit==='atKit'&&u.order?.target===v&&v.kind==='tank'&&d>19;
   const trailing=u.order?.mission==='escort'&&dist(u,u.order)>8;
+  if(u.duel&&u.sideStep&&u.moving)return;
   if(!closing&&!trailing&&!['follow','wide','close','move'].includes(u.task?.role)&&(!u.order||((!u.order.target||u.order.target===v)&&!(u.kind==='assault'&&d>13&&u.suppressed<=0)&&!(v.kind==='tank'&&!['tank','rocket'].includes(u.kind)&&!u.order.target))))return;
  }
  let o=u.order;if(!o||securing)return;
