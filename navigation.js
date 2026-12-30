@@ -19,7 +19,7 @@ export function refresh(s){
  }
  s.blocks=s.ridge?s.solids.filter(o=>!o.air&&!o.pass&&!o.routeOnly):s.solids;
  s.sightBlocks=s.blocks;
- s.blocks=s.blocks.concat(s.rooms.flatMap(r=>r.blocks));
+ s.blocks=s.blocks.concat(s.rooms.flatMap(r=>r.blocks),s.props.length?s.biome?.deep||[]:[]);
  s.routeBlocks=s.ridge?s.blocks.concat(s.props.filter(o=>o.routeOnly)):s.blocks;
  s.grids={};s.cells={};
  for(let o of s.blocks)for(let j=Math.floor((o.z-o.d/2-3)/12);j<=Math.floor((o.z+o.d/2+3)/12);j++)

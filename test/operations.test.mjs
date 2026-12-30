@@ -1,3 +1,4 @@
+import {terrainAt,paceAt,concealment,hiddenByGrass} from '../biomes.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../sim.js';
@@ -201,4 +202,42 @@ test('completed MG nests have a rear entrance and a protected firing slit in eac
   assert.ok(M.trace(s,u,a,0,6).d>5);
   u.height=1.06;assert.equal(M.trace(s,u,a,0,6).target,b)
  }
+});
+
+test('all fronts have traversable plains, concealment, river fords and impassable lake centres',()=>{
+ for(const map of ['saire','pass','canal','ridge','six']){
+  const s=M.create(1,79,0,false,map),b=s.biome;
+  const fields=[...b.fields.values()];
+  const field=type=>fields.find(p=>p.type===type&&terrainAt(s,p)===type);
+  assert.ok(field('grass')&&field('reeds')&&field('plain'),map);
+  assert.ok(paceAt(s,field('plain'))>1);
+  for(const r of b.rivers){
+   assert.equal(terrainAt(s,r),'lake');
+   assert.ok(s.blocks.some(o=>o.kind==='lake'&&M.inside(r.x,r.z,o)));
+   const t=r.r+3,p=r.point(t,r.bend(t));
+   assert.equal(terrainAt(s,p),'ford');
+   assert.ok(paceAt(s,p)<paceAt(s,{...p,kind:'tank'}));
+   assert.ok(paceAt(s,{...p,kind:'tank'})<1);
+   assert.ok(s.ground(p.x,p.z)<r.level(t));
+   assert.ok(!s.blocks.some(o=>o.kind==='lake'&&M.inside(p.x,p.z,o)))
+  }
+  for(const p of [...s.points,...s.bases,...s.men])assert.ok(!b.water(p.x,p.z),map+' flooded spawn or objective')
+ }
+});
+test('grass hides quiet infantry at distance, never stops fire and gives no bonus to tanks',()=>{
+ const s=M.create(),p=[...s.biome.fields.values()].find(o=>o.type==='grass');
+ const u={...p,kind:'rifle',fireAge:3,posture:'prone',crouch:true},observer={kind:'rifle'};
+ assert.ok(hiddenByGrass(s,observer,u,20));
+ assert.ok(!hiddenByGrass(s,observer,u,8));
+ assert.ok(!hiddenByGrass(s,{kind:'sniper'},u,20));
+ assert.ok(!hiddenByGrass(s,observer,{...u,moving:true},20));
+ assert.equal(concealment(s,{...u,kind:'tank'}),0);
+ assert.equal(concealment(s,{...u,fireAge:0}),0);
+ assert.equal(concealment(s,{...u,deck:3.2}),0);
+ s.props=[];s.men=[];s.bases=[];s.ground=()=>0;refresh(s);
+ const a=M.spawn(s,0,'rifle',p.x,p.z+30),v=M.spawn(s,1,'rifle',p.x,p.z);
+ Object.assign(v,{fireAge:4,crouch:true,height:1.06,posture:'kneel'});
+ assert.ok(!M.sight(s,a,v));
+ assert.equal(M.trace(s,a,0,Math.atan2(1.06-1.61,30)).target,v);
+ v.fireAge=0;assert.ok(M.sight(s,a,v))
 });

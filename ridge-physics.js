@@ -1,4 +1,4 @@
-import {bay,DECK,houseAt,levelAt,ridgeGround,ridgeSurface} from './ridge.js';
+import {bay,DECK,houseAt,levelAt,ridgeSurface} from './ridge.js';
 import {rayBox} from './navigation.js';
 
 export const feet=(s,o)=>(o.yBase??s.ground(o.x,o.z))+(o.deck||0);
@@ -59,7 +59,7 @@ export function clearRay(s,from,to,y,y2){
  const d=Math.hypot(dx,dz);
  for(let i=1;i<d;i+=1.2){
   const f=i/d;
-  if(y+dy*f<ridgeGround(from.x+dx*f,from.z+dz*f))return false
+  if(y+dy*f<s.ground(from.x+dx*f,from.z+dz*f))return false
  }
  return true
 }
@@ -87,5 +87,5 @@ export function breach(s,ids){
  return true
 }
 export function rim(s,x,z){
- return s.ridge?ridgeSurface(x,z):s.ground(x,z)
+ return s.ridge&&bay(x,z)?ridgeSurface(x,z):s.ground(x,z)
 }

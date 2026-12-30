@@ -389,7 +389,7 @@ export class View {
   let alt=fp||title?2:rts.zoom;
   const lighter=this.fast||this.budget.level>=2;
   if(this.brush)this.brush.visible=!lighter&&alt<60;
-  this.forest(a.x,a.z,alt,lighter,scoped?REACH+12:157);this.grass(a.x,a.z,alt,lighter);
+  this.forest(a.x,a.z,alt,lighter,scoped?REACH+12:157);this.grass(a.x,a.z,alt,lighter,scoped);
   for(let [obj,v] of this.objects)if(obj.hp<=0){v.gear?.dispose();this.scene.remove(v.p,v.shadow);this.objects.delete(obj)}
   for(let o of [...s.bases,...s.men]){
    if(o.hp<=0)continue;

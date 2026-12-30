@@ -1,3 +1,5 @@
+import {waterways,paintFields} from './waterways.js';
+import {terrainAt} from './biomes.js';
 import {starts} from './six.js';
 import * as T from 'three';
 import {V,PI,col,canvas,group,noise,windTime} from './mesh.js';
@@ -9,7 +11,7 @@ import {rng,clamp} from './sim.js';
 import {art,maps} from './library.js';
 
 export function terrain(parent,s){
- const ground=s.ridge?ridgeSurface:s.ground,roads=s.roads??(s.ridge?ridgeRoads:saireRoads);
+ const ground=s.ridge?(x,z)=>bay(x,z)?ridgeSurface(x,z):s.ground(x,z):s.ground,roads=s.roads??(s.ridge?ridgeRoads:saireRoads);
  const span=s.ffa?1280:s.large?896:512,tileWidth=span/8;
  let r=rng(91);
  const mask=canvas(2048,2048,(c,w,h)=>{
@@ -23,6 +25,7 @@ export function terrain(parent,s){
    if(p.kind==='tree')halo(p.x,p.z,6,6,'#00fe00',.71);
    if(p.kind==='home'||p.kind==='church')halo(p.x,p.z,p.w*1.48,p.d*1.28,'#0000ff',.92)
   }
+  paintFields(c,s,false);
   if(s.map==='saire')for(let x of [-13,-18]){c.fillStyle='#ff2000';c.fillRect(x-2.2,-239,4.4,478)}
   if(s.map==='saire'){c.fillStyle='#ed3700';c.fillRect(RIVER-7,-256,14,512)}
   for(let [width,...road] of roads){
@@ -159,6 +162,7 @@ export function terrain(parent,s){
   tile.setIndex(chunks[i]);tile.boundingSphere=new T.Sphere(V((i%8-3.5)*tileWidth,5,(Math.floor(i/8)-3.5)*tileWidth),tileWidth*.76);
   let m=new T.Mesh(tile,mat);m.receiveShadow=true;parent.add(m)
  }
+ waterways(parent,s);
  if(s.map==='canal'){
   const water=new T.Mesh(new T.PlaneGeometry(span,22).rotateX(-PI/2),new T.MeshStandardMaterial({color:0x496873,roughness:.31,metalness:.27,normalMap:maps.trackN,normalScale:new T.Vector2(.25,.33)}));
   const uv=water.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*87,uv.getY(i)*2.4);
@@ -274,9 +278,22 @@ export function undergrowth(parent,s){
   let x=(r()*2-1)*(s.X+7),z=(r()*2-1)*(s.Z+5);
   if(s.large?(s.map==='canal'&&Math.abs(z)<13||onRoad(x,z,-.42,s.roads)):s.ridge?(bay(x,z)||onRoad(x,z,-.4,ridgeRoads)||Math.abs(x+104)<26&&Math.abs(z)<49):Math.abs(x-RIVER)<6||Math.abs(x+13)<2.08||Math.abs(x+18)<2.1||onRoad(x,z,-.42)||Math.abs(x+105)<44&&Math.abs(z)<80)continue;
   if(s.rooms?.some(r=>!r.tower&&Math.abs(x-r.x)<r.w/2+.3&&Math.abs(z-r.z)<r.d/2+.3))continue;
-  let {p}=patch(x,z),y=ground(x,z)-.069,wheat=!s.large&&x>-84&&x<-49&&Math.abs(z)>88&&Math.abs(z)<133;
-  let color=col(wheat?0xac914e:s.ridge?(r()<.55?0x93793d:0x79612e):r()<.27?0x706729:0x59632a).multiplyScalar(.5+r()*.69),h=wheat?.92:r()*.35+.17;
+  if(s.biome.water(x,z)?.edge<.3)continue;
+  let {p}=patch(x,z),y=ground(x,z)-.069,plain=terrainAt(s,{x,z})==='plain';
+  let color=col(plain?0xb7a465:s.ridge?(r()<.55?0x93793d:0x79612e):r()<.27?0x706729:0x59632a).multiplyScalar(.5+r()*.69),h=plain?.17:r()*.35+.17;
   p.push(x,y,z,r()*PI*2,.83+.33*r(),h,color.r,color.g,color.b)
+ }
+ // Seeded clumps use the same two-metre cells as concealment and the map.
+ const fieldRand=rng(729);
+ for(const cell of s.biome.fields.values()){
+  if(cell.type==='plain')continue;
+  const reed=cell.type==='reeds';
+  for(let j=0;j<16;j++){
+   const x=cell.x-1+(j%4+fieldRand())*.5,z=cell.z-1+(Math.floor(j/4)+fieldRand())*.5;
+   const c=col(reed?0x718648:fieldRand()<.35?0xbca65a:s.map==='pass'?0x738443:0x949348).multiplyScalar(.62+fieldRand()*.52);
+   const section=patch(x,z);section.field=true;
+   section.p.push(x,ground(x,z)-.055,z,fieldRand()*PI*2,1.5+fieldRand()*.47,(reed?1.66:1.24)+fieldRand()*.42,c.r,c.g,c.b)
+  }
  }
  // Eight blades per clump, one shared vertex buffer. Each patch stores only
  // its transforms and tints, so switching maps doesn't retain millions of vertices.
@@ -290,16 +307,24 @@ export function undergrowth(parent,s){
  g.setAttribute('position',new T.Float32BufferAttribute(verts,3));
  g.setAttribute('color',new T.Float32BufferAttribute(shades,3));g.computeVertexNormals();
  const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),out=[],d=new T.Object3D(),tint=new T.Color();
- for(const {x,z,p} of Object.values(chunks)){
+ mat.onBeforeCompile=sh=>{
+  sh.uniforms.grassTime=windTime;
+  sh.vertexShader='uniform float grassTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',[
+   '#include <begin_vertex>',
+   'vec2 fieldPos=instanceMatrix[3].xz;',
+   'transformed.x += position.y*position.y*(.044*sin(dot(fieldPos,vec2(.67,.35))+grassTime*2.5)+.021*cos(fieldPos.y+grassTime*3.3));'
+  ].join('\n'))
+ };
+ for(const {x,z,p,field} of Object.values(chunks)){
   const m=new T.InstancedMesh(g,mat,p.length/9);
   for(let j=0;j<p.length;j+=9){
    d.position.set(p[j],p[j+1],p[j+2]);d.rotation.y=p[j+3];
    d.scale.set(p[j+4],p[j+5],p[j+4]);d.updateMatrix();
    m.setMatrixAt(j/9,d.matrix);m.setColorAt(j/9,tint.fromArray(p,j+6))
   }
-  m.receiveShadow=true;parent.add(m);out.push({x,z,m})
+  m.receiveShadow=true;parent.add(m);out.push({x,z,m,field})
  }
- return (x,z,h,light=false)=>{near(x,z,h,light);flowers(x,z,h,light);for(let q of out)q.m.visible=h<65&&Math.hypot(q.x-x,q.z-z)<(light?40:63)}
+ return (x,z,h,light=false,scope=false)=>{near(x,z,h,light);flowers(x,z,h,light);for(let q of out)q.m.visible=h<65&&Math.hypot(q.x-x,q.z-z)<(q.field?(scope?360:light?85:126):light?40:63)}
 }
 // Clusters share a single draw and are rebuilt only when changing ground cells.
 function vergeFlowers(parent,s){

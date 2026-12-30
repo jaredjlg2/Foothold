@@ -1,3 +1,4 @@
+import {terrainAt,concealment} from './biomes.js';
 import {roomAt,ladderNear} from './interiors.js';
 import {recordHit,drawHits} from './damage-hud.js';
 import {squadmates,SWITCH_RANGE,roster as switchList,nearby,target as switchTarget,drawRoster,scrollRoster,nextSquadmate,steerRoster,hint as switchHint} from './transfer.js';
@@ -1092,6 +1093,12 @@ function field(u){
    tip='Stand behind the MG and face downhill';
   else if(s.ridge&&bay(u.x,u.z)?.step)tip='FIRING STEP    /    C to duck';
   else if(s.ridge&&houseAt(u.x,u.z))tip=u.deck>=3.3?'UPSTAIRS    /    Z to get below the sill':u.deck>0?'STAIRS':'GROUND FLOOR';
+  if(!tip){
+   const field=terrainAt(s,u);
+   if(field==='grass'||field==='reeds')tip=concealment(s,u)>.15?'CONCEALED    /    Firing reveals you':'TALL GRASS    /    C to hide · Z to go prone';
+   if(field==='ford')tip='SHALLOWS    /    Slower movement';
+   if(field==='plain')tip='OPEN PLAINS    /    Faster movement · Exposed'
+  }
   if(tip)label(tip,x,109,'#f5d796')
  }
  if(mg){circle(c,x,y,2.7,'#ffe3a7',0);circle(c,x,y,12+u.heat*6,'#ffe3a7ad',1.5)}

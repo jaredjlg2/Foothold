@@ -1,3 +1,4 @@
+import {terrainAt} from './biomes.js';
 // Short combat decisions sit on top of an existing strategic order. Do not
 // replace it, command a player-controlled unit or inspect unseen enemies.
 import {engagementRange,dist,heading,clamp,ground,eye,sight,cover,posture,travel,spec,inside,hq,grenadePath,grenade} from './sim.js';
@@ -265,6 +266,13 @@ export function defensePost(s,u,anchor,threat){
    const offset=((i+.5)/n-.5)*len;
    const p={x:b.x+(wide?offset:sign*(b.w/2+pad)),z:b.z+(wide?sign*(b.d/2+pad):offset)};
    consider(p,b,false)
+  }
+ }
+ // Concealment is a fallback when no solid cover is available.
+ if(!tank&&!spots.length&&s.biome){
+  for(let i=-8;i<=8;i+=2)for(let j=-8;j<=8;j+=2){
+   const p={x:anchor.x+i,z:anchor.z+j},type=terrainAt(s,p);
+   if(type==='grass'||type==='reeds')consider(p,null,true)
   }
  }
  spots.sort((a,b)=>a.score-b.score);

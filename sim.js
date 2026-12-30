@@ -1,3 +1,4 @@
+import {landscape,paceAt,terrainAt,concealment,hiddenByGrass} from './biomes.js';
 import {prepare,roomAt,roomHit,ladderNear,climbStep,touchesPanel} from './interiors.js';
 import {ruinWalls} from './ruins.js';
 import {blood} from './engine.js';
@@ -65,7 +66,7 @@ export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occ
  const ridge=map==='ridge',ffa=map==='six',region=isTheater(map)?theater(map):null;
  const s={tanks,X:ffa?sixBounds.X:region?.X??X,Z:ffa?sixBounds.Z:region?.Z??Z,HQ:region?.HQ??HQ,lane:region?.lane??102,large:ffa||!!region,roads:ffa?sixRoads:region?.roads,map:region?map:ffa?'six':ridge?'ridge':'saire',ffa,limit:ffa?12:LIMIT,ridge,ground:region?.ground??(ffa?sixGround:ridge?ridgeGround:ground),breaches:[],scores:new Scorebook(true),rules,assistSide,versus,lead:newLeader(),t:0,next:1,level,random:rng(seed),sides:[],men:[],bases:[],props:region?.props??(ffa?sixProps():ridge?ridgeProps():battlefield()),blocks:[],grids:{},events:[],controlled:null,over:null,arty:[],rounds:[],intel:Array.from({length:ffa?6:2},()=>[]),shells:[],think:1,aiBuy:2.5,aiOrders:rules.advance,captures:0};
  s.ruins=s.props.filter(o=>o.kind==='debris');
- s.props=s.props.flatMap(ruinWalls);prepare(s);
+ s.props=s.props.flatMap(ruinWalls);landscape(s);prepare(s);
  s.fragile=s.props.filter(o=>o.breakId);
  s.tankGates=ridge?trenchBays.filter(c=>c.ramp&&!c.step).map(c=>({x:c.x,z:c.z,w:4,d:4})):[];
  s.points=(region?region.flags:ffa?sectors:ridge?ridgeFlags:flags).map(p=>({...p,owner:-1,value:0}));s.major=s.points.filter(p=>!p.aux);s.smokes=[];
@@ -151,6 +152,9 @@ export function canPlace(s,k,type,x,z,facing=s.sides[k].facing??k*2){
  const a=siteSpec(type,facing);
  if(!a?.building||type==='hq')return 'Invalid structure';
  if(s.ridge&&(houseAt(x,z)||bay(x,z)))return 'Use open ground outside buildings and trenches';
+ for(const i of [-.5,0,.5])for(const j of [-.5,0,.5]){
+  if(s.biome?.water(x+i*a.w,z+j*a.d)?.edge<1)return 'Build on dry ground'
+ }
  if(s.map==='saire'&&Math.abs(x-RIVER)<10)return 'Keep the river crossing clear';
  if(s.map==='canal'&&Math.abs(z)<15)return 'Keep the bridges clear';
  if(Math.abs(x)+a.w/2>s.X-1||Math.abs(z)+a.d/2>s.Z-1)return 'Outside battlefield';
@@ -234,6 +238,7 @@ export function command(s,group,x,z,target=null,move=false,append=false){
 }
 export function travel(s,u,dx,dz){
  if(u.climb)return 0;
+ const pace=paceAt(s,u);dx*=pace;dz*=pace;
  let ox=u.x,oz=u.z;
  const room=u.deck>0&&roomAt(s,u);
  const free=(x,z)=>room?inside(x,z,room,-.3-u.r):
@@ -283,6 +288,7 @@ export function melee(s,u){
 function bodyTick(s,u,dt){
  u.landing=Math.max(0,u.landing-dt);u.fireAge+=dt;u.heat=Math.max(0,u.heat-dt*2.1);u.flinch=Math.max(0,u.flinch-dt);
  if(u.kind==='tank')return;
+ if(u.posture==='prone'&&terrainAt(s,u)==='ford')posture(u,'kneel');
  let h=u.posture==='prone'?.49:u.posture==='kneel'?1.06:1.61;
  u.height+=clamp(h-u.height,-dt*3.5,dt*3.9);
  if(u.lift>0||u.vy>0){
@@ -316,7 +322,7 @@ export function obscured(s,u,v){
  }return false
 }
 export function sight(s,u,v){
- if(obscured(s,u,v))return false;
+ if(obscured(s,u,v)||hiddenByGrass(s,u,v,dist(u,v)))return false;
  let a=feet(s,u)+eye(u),b=feet(s,v)+(v.building?v.h*.45:eye(v)*.77);
  if(roomHit(s,u,a,v.x-u.x,b-a,v.z-u.z,1,v))return false;
  if(s.ridge)return clearRay(s,u,v,a,b);
@@ -663,7 +669,7 @@ function acquire(s,u){
 // grows with range and movement, then settles as the shooter holds aim.
 function aimedShot(s,u,v,d){
  const a=spec[u.kind],rifle=u.kind==='rifle';
- const error=((rifle?.33+d*.0055:.18+d*.02)+(v.moving?.17:0)+(u.moving?.085:0))*
+ const error=(1+concealment(s,v)*.68)*((rifle?.33+d*.0055:.18+d*.02)+(v.moving?.17:0)+(u.moving?.085:0))*
   (u.crouch?.85:1)*(u.fireAge>.6?1.18:1);
  const angle=s.random()*Math.PI*2,radius=Math.sqrt(s.random())*(error+d*spreadFor(u,true));
  const to=trace(s,u,u.angle+Math.atan2(Math.cos(angle)*radius,d),
@@ -725,6 +731,7 @@ function autoFire(s,u,v,d){
  if(u.suppressed>0)chance*=.31;
  if(u.kills>=3)chance=Math.min(1,chance+.085);
  if(heavy&&v.kind!=='tank'&&!v.building)chance*=u.kind==='rocket'?.34:.73;
+ chance*=1-concealment(s,v)*.45;
  let hit=s.random()<chance&&v.kind!=='area';
  let rad=hit?0:(heavy?3.6:.72)+s.random()*2.1,ang=s.random()*6.28;
  let x=v.x+Math.sin(ang)*rad,z=v.z+Math.cos(ang)*rad;
