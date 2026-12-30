@@ -54,6 +54,7 @@ export class View {
   this.shadowMat=new T.MeshBasicMaterial({map:canvas(96,96,c=>{let g=c.createRadialGradient(48,48,1,48,48,47);g.addColorStop(0,'#180f09f2');g.addColorStop(1,'#1a110a00');c.fillStyle=g;c.fillRect(0,0,96,96)}),transparent:true,depthWrite:false,opacity:.88});
   this.shadowGeo=new T.PlaneGeometry(1,1).rotateX(-PI/2);
   this.clouds=[];this.dust=[];this.beams=[];this.markers=[];
+  this.fireLight=new T.PointLight(0xff6819,0,7);w.add(this.fireLight);
   this.fxLight=new T.PointLight(0xff982d,0,13);w.add(this.fxLight);
   this.debris=[];this.scars=[];
   const rubble=this.rubble=group(),r=rng(22);
@@ -260,15 +261,30 @@ export class View {
    }
    if(a.t>(a.heavy?23:7)){m.removeFromParent();this.debris.splice(j,1)}
   }
+  const fires=this.world.userData.truckFires||[];
+  // Share one warm light between distant fires, without changing shader variants.
+  let closest=62;
+  this.fireLight.intensity=0;
+  for(const fire of fires){
+   fire.animate(this.camera,time);
+   const {o}=fire,z=o.z+o.d*.24,d=Math.hypot(this.camera.position.x-o.x,this.camera.position.z-z);
+   if(d>=closest)continue;
+   closest=d;
+   this.fireLight.position.set(o.x+.23*Math.sin(time*8),this.ground(o.x,o.z)+3.23,z);
+   this.fireLight.intensity=(34+6*Math.sin(time*17)+4*Math.sin(time*29))*Math.min(1,(62-d)*.1)
+  }
   if(this.nextSmoke<0){
+   for(const {o} of fires){
+    const z=o.z+o.d*.24;
+    this.puff(o.x,this.ground(o.x,o.z)+2.53,z,0x353330,3.2,8);
+    this.puff(o.x,this.ground(o.x,o.z)+2.03,z,0xff6112,1.54,.49,0,true)
+   }
    for(let k of [-1,1]){
     if(s.ridge){
      this.puff(31*k,13.2,45*k,0x403d39,5.3,9);
      this.puff(-71,3,k*14,0x55483d,5.6,8);
      this.puff(31*k,13.1,45*k,0xff8431,1.6,.6,0,true);continue
     }
-    this.puff(-19,1.7,133*k,0x353330,4,9);
-    this.puff(-19,1.4,133*k,0xff7020,2,.67,0,true);
     this.puff(28,2,k*-13,0x55504c,7.1,11);
     this.puff(-69,2,k<0?-17:56,0x53433a,6.4,9)
    }

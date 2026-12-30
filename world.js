@@ -1,3 +1,4 @@
+import {lorry,truckFire} from './lorry.js';
 import {layout} from './interiors.js';
 import {interiorArt,nestArt} from './interior-art.js';
 import {railDetails,verge} from './scenery.js';
@@ -259,13 +260,10 @@ export function structures(s,parent,parts){
   }else if(o.kind==='hedge'){
    hedge(p,o,s,ground)
   }else if(o.kind==='truck'){
-   box(p,0,.83,0,2.06,.39,5.19,0x493f32,'steel');box(p,0,1.34,-1.93,1.82,.82,1.37,0x605037,'steel');
-   box(p,0,1.96,-.75,2.14,1.61,1.6,0x544e39,'steel');box(p,0,2.17,-.78,2.18,.58,1.61,coal);
-   for(let k of [-1,1]){
-    box(p,k*.99,2.14,-1.58,.12,.78,.081,metal);box(p,k*.97,1.51,1.58,.13,.93,2.58,wood,'wood');
-    for(let z of [-1.77,1.62]){cyl(p,k,.63,z,.57,.39,coal,'body',14,1,0,PI/2);cyl(p,k*1.21,.63,z,.31,.08,metal,'steel',10,1,0,PI/2)}
+   lorry(p,o);
+   if(o.burning){
+    (parent.userData.truckFires??=[]).push({o,animate:truckFire(parent,o,ground)})
    }
-   box(p,0,1.28,-2.65,1.12,.64,.12,coal);for(let i=0;i<8;i++)box(p,-.49+i*.14,1.28,-2.73,.045,.59,.056,metal);
   }else if(o.kind==='rail'||o.kind==='wall'||o.kind==='bags'){
    let bags=o.kind==='bags',len=Math.max(o.w,o.d);
    if(o.d>o.w)p.rotation.y=PI/2;

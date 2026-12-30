@@ -103,7 +103,7 @@ export function battlefield(){
   block('farm',17,119*k,9.6,11,7.35,1);
   block('shed',34,147*k,13,8,5.2);
   block('debris',-32,154*k,14,12,4.2);
-  add('truck',-19,133*k,2.5,5.4,2.4);
+  add('truck',-19,133*k,2.5,5.4,2.4,{burning:true});
   add('bags',-5.6*k,133*k,6.26,1.1,.97);
   add('bags',8*k,126*k,7,.9,1.02);
   add('bags',5*k,174*k,6,1,.99);
