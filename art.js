@@ -88,9 +88,16 @@ export function sky(scene,cloudbank){
   'vec3 sky=mix(vec3(.86,.778,.627),vec3(.115,.252,.40),pow(y,.42));',
   'vec2 p=d.xz/(y+.105)*2.46+vec2(drift*.009,drift*.002); float f=0.;float s=.52;for(int i=0;i<6;i++){f+=n(p)*s;p=mat2(1.72,-1.11,1.11,1.72)*p;s*=.49;}',
   'sky=mix(sky,mix(vec3(.96,.885,.75),vec3(.36,.4,.412),smoothstep(.44,.85,f)),smoothstep(.33,.57,f)*smoothstep(.0,.23,y)*.82);',
-  'float lon=atan(d.z,d.x)/6.2831853;',
-  'vec2 uv=vec2(abs(fract(lon*2.+.13+drift*.00035)*2.-1.),clamp(y*1.38+.02,.01,.99));',
-  'vec3 bank=texture2D(cloudbank,uv).rgb;',
+  // The photographed sun is at (0.26, 0.43) in bottom-origin UVs.
+  // Wrap once, blending the outer 10% of the image across the join.
+  'float lon=atan(d.z,d.x)-atan(sun.z,sun.x);',
+  'float u=fract(.16/.9+lon/6.2831853+.105*sin(lon))*.9;',
+  'float t=clamp(.43+(y-sun.y)*.86,.005,.995);',
+  // Use continuous gradients across both the atan cut and the wrap.
+  'vec2 tangent=vec2(-d.z,d.x)*(.9/6.2831853+.0945*cos(lon))/max(dot(d.xz,d.xz),.001);',
+  'vec2 dx=vec2(dot(tangent,dFdx(d.xz)),dFdx(t)),dy=vec2(dot(tangent,dFdy(d.xz)),dFdy(t));',
+  'vec3 bank=textureGrad(cloudbank,vec2(u+.1,t),dx,dy).rgb;',
+  'if(u>.8)bank=mix(bank,textureGrad(cloudbank,vec2(u-.8,t),dx,dy).rgb,smoothstep(.8,.9,u));',
   'sky=mix(sky,bank*1.34,smoothstep(.015,.16,y)*(1.-smoothstep(.54,.84,y))*.87);',
   'sky+=vec3(1.,.73,.39)*pow(a,18.)*.49;',
   'sky+=vec3(1.,.78,.46)*(pow(a,10.)*.38+pow(a,240.)*.99+pow(a,2100.)*7.);',
