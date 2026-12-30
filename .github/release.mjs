@@ -14,7 +14,7 @@ export function reviewed(pr,reviews,sha){
 // The explicit merge is the release decision; other contributors still need Jared's review.
 function delegated(pr,sha){
  return valid(sha)&&!!pr.merged_at&&pr.base?.repo?.id===parent&&pr.base.ref==='main'&&
-  pr.merge_commit_sha===sha&&valid(pr.head?.sha)&&pr.head.repo?.id===fork&&
+  pr.merge_commit_sha===sha&&valid(pr.head?.sha)&&[fork,parent].includes(pr.head.repo?.id)&&
   [owner,jason].includes(pr.user?.id)&&[owner,jason].includes(pr.merged_by?.id)
 }
 function addedTests(patch){
@@ -72,6 +72,11 @@ export async function select(event,data,get){
  if(run.event!=='push'||run.head_branch!=='main'||run.head_repository?.id!==parent)return;
  if((await get(repo+'/commits/main')).sha!==sha)return;
  const pulls=await get(repo+'/commits/'+sha+'/pulls');
+ // A push straight to the original main by either trusted maintainer is
+ // a release decision too. Require GitHub’s own authenticated workflow actor,
+ // not commit author strings, and never bypass a merged PR's review route.
+ if([owner,jason].includes(run.actor?.id)&&Array.isArray(pulls)&&!pulls.some(p=>p.merged_at&&p.merge_commit_sha===sha))
+  return {target:'production',sha};
  for(const pr of pulls){
   if(!pr.merged_at||pr.merge_commit_sha!==sha||!Number.isSafeInteger(pr.number))continue;
   const reviews=await get(repo+'/pulls/'+pr.number+'/reviews?per_page=100');
