@@ -70,19 +70,9 @@ export function building(b){
  return bake(p)
 }
 function house(p,o,r){
- let {w,d,kind}=o,ruin=kind==='ruin',church=kind==='church',barn=kind==='shed'||kind==='cabin';
- let h=ruin?3.4:church?8:barn?o.h-1.9:o.h-2,wall=barn?0x6e4837:church?0xa3967c:[0xc7b89c,0xa97b61,0xaaa08b][o.variant||0],mode=barn?'wood':o.variant===1||church||kind==='warehouse'?'brick':'stone';
+ let {w,d,kind}=o,church=kind==='church',barn=kind==='shed'||kind==='cabin';
+ let h=church?8:barn?o.h-1.9:o.h-2,wall=barn?0x6e4837:church?0xa3967c:[0xc7b89c,0xa97b61,0xaaa08b][o.variant||0],mode=barn?'wood':o.variant===1||church||kind==='warehouse'?'brick':'stone';
  box(p,0,.18,0,w+.16,.75,d+.18,0x726a5e,'stone');
- if(ruin){
-  for(let k of [-1,1])for(let i=0;i<9;i++){
-   let sz=1+r()*2.8;
-   box(p,k*(w/2-.27),sz/2,-d/2+(i+.5)*d/9,.57,sz,d/9,wall,'brick');
-   if(r()>.3)box(p,-w/2+(i+.5)*w/9,sz*.31,k*d/2,w/9,sz*.62,.47,0x887562,'brick')
-  }
-  for(let i=0;i<37;i++)rock(p,(r()-.5)*w,.45+r()*.52,(r()-.5)*d,1+r(),r()+.66,.77,0x6d655b,'stone',r(),r(),r());
-  for(let k=0;k<3;k++)box(p,k*1.1,1.6,-1,.19,.24,5.3,0x463424,'wood',.49,-.33);
-  return
- }
  box(p,0,h/2,0,w,h,d,wall,mode);
  let pitch=church?.59:.48,roof=church?0x565959:o.variant===1?0x615e55:0x797166;
  for(let k of [-1,1]){
@@ -142,6 +132,41 @@ function house(p,o,r){
   box(p,0,22.24,4.65,.15,2.43,.16,iron);box(p,0,22.62,4.65,1.36,.14,.16,iron)
  }else if(!barn){
   box(p,.21*w,h+.18*w,d*.29,.95,3.87,.74,0x774d3b,'brick');box(p,.21*w,h+.18*w+1.83,d*.29,1.1,.28,.93,0x453a32)
+ }
+}
+// Broken plaster, brick courses and soot share the exact wall footprint.
+// Keep splinters and loose stones below ankle height in the openings.
+export function ruinSection(p,o){
+ const r=rng(Math.round(o.x*9371+o.z*4903));
+ const h=o.h,w=Math.max(o.w,o.d),t=Math.min(o.w,o.d);
+ if(o.d>o.w)p.rotation.y=Math.PI/2;
+ const color=h>3?0x80533f:h<1.4?0x998777:0xb3a28b;
+ box(p,0,(h-.52)/2,0,w,h+.16,t,color,h>3?'brick':'stucco');
+ box(p,0,.09,0,w,.37,t+.012,0x69584b,'brick');
+ // The broken crown never extends past the collision height.
+ const n=Math.ceil(w/.42),step=w/n;
+ for(let j=0;j<n;j++){
+  const rise=.08+r()*.1;
+  box(p,(j+.5)*step-w/2,h-.18+rise/2,0,step-.009,rise,t*(.8+r()*.19),
+   r()<.5?0x875945:0x665445,'brick')
+ }
+ for(const side of [-1,1]){
+  // Ragged islands of exposed brick at the edges, with scorched joist pockets.
+  for(let row=0;row<Math.floor((h-.3)/.17);row++){
+   const width=Math.min(w,.13+r()*.19+(row<2?.18:0));
+   if(r()<.38)continue;
+   box(p,side*(w-width)/2,.36+row*.17,side*t/2,width,.158,.018,
+    r()<.5?0x89513c:0x795040,'brick')
+  }
+  if(h>2.3)for(let j=0;j<Math.floor(w/.64);j++){
+   const x=-w/2+.3+j*.64;
+   box(p,x,2.04,side*t/2,.21,.24,.028,0x30251c,'wood');
+   box(p,x,2.04,side*(t/2+.031),.15,.16,.066,0x514033,'wood')
+  }
+  for(let j=0;j<w*2;j++){
+   const size=.08+r()*.18;
+   rock(p,(r()-.5)*w,.035,side*(t/2+r()*.48),size,.12,size*.8,0x795c49,'body',0,r()*PI,0)
+  }
  }
 }
 export function structures(s,parent,parts){
@@ -264,25 +289,40 @@ export function structures(s,parent,parts){
    box(p,x+dx,.15+(a+b)/2,z,.112,.142,.855,0x705b4b,'steel',Math.atan((a-b)/.84))
   }
  }
+ for(const lot of s.ruins){
+  const rand=rng(Math.round(lot.x*727+lot.z*911));
+  const floor=chunk(lot.x,lot.z);
+  // Broken paving and fallen timbers sit flush with the terrain.
+  for(let pile=0;pile<8;pile++){
+   const cx=lot.x+(rand()-.5)*lot.w*.6,cz=lot.z+(rand()-.5)*lot.d*.6;
+   for(let n=0;n<10;n++){
+    const x=cx+(rand()-.5)*2,z=cz+(rand()-.5)*2,size=.12+rand()*.38;
+    const y=ground(x,z)+rand()*.055;
+    if(n%3)rock(floor,x,y,z,size,.18,size*.8,rand()<.5?0x978370:0x645a50,'body',0,rand()*PI,0);
+    else box(floor,x,y,z,.32,.16,.16,0x884731,'body',0,rand()*PI)
+   }
+  }
+  for(let i=0;i<6;i++){
+   const x=lot.x+(rand()-.5)*5,z=lot.z+(rand()-.5)*5;
+   box(floor,x,ground(x,z)+.067,z,1+rand()*1.7,.11,.16,0x493529,'wood',0,rand()*3)
+  }
+ }
  for(let o of s.props){
   if(s.map==='saire'&&o.kind==='tree'&&Math.abs(o.x)>4){
    brambles(thicket(o.x,o.z),o.x,ground(o.x,o.z),o.z,Math.floor(9793+o.x*77+o.z*19))
   }
   if(o.kind==='tree'||o.kind==='river')continue;
   if(s.ridge&&(o.y!=null||o.routeOnly||o.kind==='slit'||o.kind==='casemate'))continue;
-  if(o.kind==='home'||o.kind==='debris'){
-   let asset=o.kind==='home'?['cottage','manor','villa'][o.variant]:'ruin';
+  if(o.ruin){
+   ruinSection(group(chunk(o.x,o.z),o.x,ground(o.x,o.z),o.z),o);
+   continue
+  }
+  if(o.kind==='home'){
+   let asset=['cottage','manor','villa'][o.variant];
    let m=art[asset].clone(),turn=o.turn||0;
    m.rotation.y=turn*PI/2;m.scale.set(turn%2?o.d:o.w,o.h,turn%2?o.w:o.d);
    m.position.set(o.x,ground(o.x,o.z)-.16,o.z);parent.add(m);
-   if(o.kind==='debris'){
-    const frame=group(chunk(o.x,o.z),o.x,m.position.y,o.z);
-    for(let i=-1;i<=1;i++){
-     box(frame,i*1.34,1.08,-1,.19,.22,4.6,0x473729,'wood',.43+i*.12,.26*i);
-     box(frame,i*1.34,.54,1.7,2.8,.13,.21,0x33281f,'wood',.2,i*.45,.19)
-    }
-   }
-   if(o.kind==='home')box(chunk(o.x,o.z),o.x,m.position.y-.21,o.z,o.w,.62,o.d,0x6d665b,'stone');
+   box(chunk(o.x,o.z),o.x,m.position.y-.21,o.z,o.w,.62,o.d,0x6d665b,'stone');
    continue
   }
   let p=group(o.breakId?parent:chunk(o.x,o.z),o.x,ground(o.x,o.z)-.08,o.z);
@@ -383,10 +423,10 @@ export function structures(s,parent,parts){
  }
  // Broken masonry and splinters follow damaged lots, shell holes and rail sidings.
  for(let o of s.props){
-  if(!['debris','wall','home','truck','church','warehouse','bags','rail'].includes(o.kind))continue;
-  for(let i=0;i<(o.kind==='debris'?98:o.kind==='home'?26:15);i++){
+  if(o.ruin||!['wall','home','truck','church','warehouse','bags','rail'].includes(o.kind))continue;
+  for(let i=0;i<(o.kind==='home'?26:15);i++){
    let k=r()>.5?1:-1,a=r()>.5,x=o.x+(a?k*(o.w*.49+r()*2):(r()-.5)*(o.w+1.5)),
-   z=o.z+(!a?k*(o.d*.49+r()*2):(r()-.5)*(o.d+1.5)),sz=(o.kind==='debris'?.42:.21)*r()+.065;
+   z=o.z+(!a?k*(o.d*.49+r()*2):(r()-.5)*(o.d+1.5)),sz=.21*r()+.065;
    let color=[0x776957,0x925f43,0x948979,0x5d5346,0x453a2d][Math.floor(r()*5)];
    if(i%3)rock(chunk(x,z),x,ground(x,z)+.024,z,sz*1.3,sz*.68,sz,color,'body',r(),r()*PI,r());
    else box(chunk(x,z),x,ground(x,z)+.02,z,sz*1.5,sz*.51,sz*.7,color,'body',r()*.48,r()*PI,r()*.34)
