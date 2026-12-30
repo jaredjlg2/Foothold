@@ -73,7 +73,10 @@ async function checked(branch,revision){
   requireThat(current.head_sha===revision&&current.head_branch===branch&&current.event==='workflow_dispatch','The check targets another revision');
   if(current.status==='completed'){
    requireThat(current.conclusion==='success','Checks did not pass. Fix the fork or rerun '+current.html_url);
-   return current
+   const jobs=await api(parent+'/actions/runs/'+current.id+'/jobs');
+   if(jobs.total_count===1&&jobs.jobs[0]?.status==='completed'&&jobs.jobs[0]?.conclusion==='success')
+    return report(current,jobs.jobs[0],revision,branch);
+   console.log('Waiting for the completed job record.');
   }
   await delay(10000)
  }
@@ -84,9 +87,10 @@ async function checked(branch,revision){
 // check on this exact commit, without approving the duplicate bot-triggered run.
 export function report(run,job,revision,branch){
  requireThat(run.head_sha===revision&&run.head_branch===branch&&run.event==='workflow_dispatch'&&
-  run.path==='.github/workflows/check.yml'&&run.conclusion==='success'&&
+  run.path?.split('@')[0]==='.github/workflows/check.yml'&&run.conclusion==='success'&&
   job?.head_sha===revision&&job.run_id===run.id&&job.name==='Build and test Foothold'&&
-  job.conclusion===run.conclusion&&job.status==='completed'&&Number.isSafeInteger(job.id),'Missing verified game check');
+  job.conclusion===run.conclusion&&job.status==='completed'&&Number.isSafeInteger(job.id),
+  'Missing verified game check: '+JSON.stringify([run.path,run.id,job?.id,job?.run_id,job?.head_sha,job?.name,job?.status,job?.conclusion]));
  const url='https://github.com/'+parent+'/actions/runs/'+run.id+'/job/'+job.id;
  return {state:job.conclusion,context:job.name,target_url:url,
   description:'Verified Game checks for '+revision.slice(0,12)+' (job '+job.id+')'}
@@ -149,9 +153,7 @@ export async function sync(){
  const author=41898282;
  const expected={base,branch,revision,author};
  checkPull(pr,expected);
- const jobs=await api(parent+'/actions/runs/'+check.id+'/jobs');
- requireThat(jobs.total_count===1,'Unexpected test jobs');
- await api(parent+'/statuses/'+revision,'POST',report(check,jobs.jobs[0],revision,branch));
+ await api(parent+'/statuses/'+revision,'POST',check);
  for(let n=0;n<16;n++){
   const latest=await api(parent+'/pulls/'+pr.number);
   checkPull(latest,expected);
