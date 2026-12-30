@@ -1,6 +1,6 @@
 import {arenas,isFFA,arenaPlan} from './frontiers.js';
 import {terrainAt,concealment} from './biomes.js';
-import {roomAt,ladderNear} from './interiors.js';
+import {TOWER_LIMIT,towerLoad,roomAt,ladderNear} from './interiors.js';
 import {recordHit,drawHits} from './damage-hud.js';
 import {squadmates,SWITCH_RANGE,roster as switchList,nearby,target as switchTarget,drawRoster,scrollRoster,nextSquadmate,steerRoster,hint as switchHint} from './transfer.js';
 import {ControlGroups,issueCommand,middle,producer,roleOrders,missionStatus} from './commander-orders.js';
@@ -20,7 +20,7 @@ import {markAt,issue,rally,handoff,releaseSquad,dismiss,orders,ranks,squad} from
 import {steer,active,radial,selectOrder,pointOrder,description,waypoints} from './wheel.js';
 import {View} from './view.js';
 import {readyAssets} from './library.js';
-import {atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,hasBuilder,canPlace,build,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
+import {atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,hasBuilder,canPlace,build,garrison,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
 import {FieldMap,chart} from './fieldmap.js';
 import {changeZoom,readyHands,releaseUnit,look,drive,fire,aimAngles,forwardStart} from './combat.js';
 import {Sound,flyby} from './sound.js';
@@ -42,6 +42,7 @@ const icons={
  barracks:'M1 19L11 5h10l10 14H15l-4-8-4 8zm17-2h10L20 7h-8z',
  supply:'M2 5h28v16H2z M6 8l10 6 10-6H6zm0 10h20l-10-4z',
  motor:'M1 21V10L16 2l15 8v11h-5v-9H6v9zm8 0v-7h14v7z',
+ tower:'M3 2h26v7H3zm4 8h3l-3 13H4zm15 0h3l3 13h-3zM11 10h2v13h-2zm8 0h2v13h-2zm-6 2h6v2h-6zm0 4h6v2h-6zm0 4h6v2h-6z',
  bunker:'M2 21l2-9h24l2 9zM1 5h30v5H1zm10 5v3h10v-3z',
  research:'M14 3h4v18h-4zm6 5 3-3 3 3v8l-3 3-3-3 2-2v-4zM9 5l3 3-2 2v4l2 2-3 3-3-3V8zm16-2 2-2 5 6v10l-5 6-2-2 4-6V9zM7 3 5 1 0 7v10l5 6 2-2-4-6V9z',
  barrage:'M3 8L20 5l10-4 2 4-11 5L6 12zm2 5h11l7 8h-5l-4-5H9l-2 6H2z',
@@ -449,6 +450,19 @@ function onDown(e){
  if(e.button===2){
   if(f.place){f.place=null;return}
   let target=board.fast?null:pickUnit(x,y,1);
+  if(!target&&f.selected.length&&!e.shiftKey){
+   const site=pickUnit(x,y,0);
+   const tower=s.rooms.find(r=>{
+    if(!r.tower||r.owner?.side)return false;
+    const deck=v.project(r.x,r.base+r.top,r.z);
+    return r.owner&&r.owner===site||roomAt(s,p)===r||deck.ok&&Math.hypot(deck.x-x,deck.y-y)<14
+   });
+   if(tower){
+    if(s.client)net.send('garrison',{x:tower.x,z:tower.z,ids:f.selected.map(u=>u.id)});
+    else toast(garrison(s,0,f.selected,tower));
+    return
+   }
+  }
   move(target?.x??p.x,target?.z??p.z,target,f.selected,e.shiftKey);return
  }
  if(f.place&&e.button===0){
@@ -971,6 +985,10 @@ function tactical(){
   }
   if(base){
    let name=(s.ffa?postName(u.side)+' ':u.side?'Enemy ':'')+(u.kind==='hq'?'HQ':spec[u.kind].name)+(u.repair?' · Repairing':'')+(u.progress<1?'  '+Math.floor(u.progress*100)+'%':'');
+   if(!u.side&&u.kind==='tower'&&u.progress===1){
+    const room=roomAt(s,u);
+    if(room)name+=' · '+towerLoad(s,room)+'/'+TOWER_LIMIT
+   }
    if(!u.side&&u.kind==='bunker'&&u.progress<1&&!hasBuilder(s,0,u)){
     name+=' · Paused · Soldier needed within '+NEST_RADIUS+' m';
     col='#ffbb83';ring(u.x,u.z,NEST_RADIUS,col,1.5)
@@ -1103,6 +1121,11 @@ function field(u){
   let tip='';
   const room=roomAt(s,u);
   if(u.climb)tip='ON LADDER';
+  else if(room?.tower&&u.kind!=='tank'){
+   const n=towerLoad(s,room);
+   tip=(ladderNear(s,u)?u.deck?'SPACE   /   Descend':n>=TOWER_LIMIT?'TOWER FULL':'SPACE   /   Climb ladder':
+    u.deck?'TOWER   /   C to duck':'TOWER   /   Approach ladder')+'   ·   '+n+'/'+TOWER_LIMIT
+  }
   else if(room)tip=ladderNear(s,u)?'SPACE   /   '+(u.deck?'Descend':'Climb ladder'):
    (room.nest?'MG NEST':u.deck?'UPPER LEVEL':'GROUND FLOOR')+'    /    C to duck behind cover';
   else if(s.ridge&&!mg&&Math.abs(Math.abs(u.x)-16)<3.3&&Math.abs(Math.abs(u.z)-36)<3.1)

@@ -11,6 +11,12 @@ export function rayBox(x,z,dx,dz,o,p=0){
  return lo<=hi?lo:Infinity
 }
 export function refresh(s){
+ // A destroyed watchtower takes its ladder and deck with it.
+ for(const r of s.rooms||[])if(r.tower&&r.owner&&(r.owner.hp<=0||!s.bases.some(b=>b.id===r.owner.id))){
+  for(const u of s.men)if((u.deck||u.climb)&&Math.abs(u.x-r.x)<r.w/2&&Math.abs(u.z-r.z)<r.d/2){
+   u.deck=0;u.climb=null;u.path=[]
+  }
+ }
  s.rooms=s.props.filter(o=>o.room).map(o=>o.room);
  s.solids=s.props.filter(o=>!o.room);
  for(const b of s.bases)if(b.hp>0){

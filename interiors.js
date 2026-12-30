@@ -4,6 +4,10 @@ import {obstacle} from './ridge-physics.js';
 const types=new Set(['home','farm','cabin','church','warehouse','shed','tower','waterTower']);
 const contains=(r,x,z,p=0)=>Math.abs(x-r.x)<r.w/2+p&&Math.abs(z-r.z)<r.d/2+p;
 export function roomAt(s,u){return s.rooms?.find(r=>contains(r,u.x,u.z))}
+export const TOWER_LIMIT=3;
+export function towerLoad(s,r){
+ return s.men.filter(u=>u.hp>0&&(u.deck>0||u.climb)&&contains(r,u.x,u.z)).length
+}
 export function ladderNear(s,u){
  const r=roomAt(s,u),l=r?.ladder;
  return l&&Math.hypot(l.x-u.x,l.z-u.z)<1.56?l:null
@@ -12,7 +16,7 @@ export function ladderNear(s,u){
 export function layout(o,base=0){
  const {kind,x,z,w,d}=o,nest=kind==='bunker',tower=kind==='tower'||kind==='waterTower';
  const top=tower?(kind==='tower'?4.83:7.2):3.2;
- const field=!!o.building&&!nest,upper=!nest&&!field,parts=[],blocks=[],windows=[];
+ const field=!!o.building&&!nest&&!tower,upper=!nest&&!field,parts=[],blocks=[],windows=[];
  const r={kind,x,z,w,d,base,parts,blocks,windows,top,tower,nest};
  const swap=nest&&o.facing%2,sign=nest&&o.facing>=2?-1:1;
  function panel(a,b,y,width,depth,h,style){

@@ -14,7 +14,7 @@ export function nestArt(p){
  cyl(p,0,1.58,-3.22,.13,.22,iron,'steel',12,1,Math.PI/2);
  box(p,0,2.05,1.7,.55,.07,.1,0xffde92,'lamp')
 }
-export function interiorArt(parent,chunk,r){
+export function interiorArt(parent,chunk,r,buildable=false){
  const {x,z,w,d,base,kind,top,tower}=r,W=w/2,D=d/2;
  const seed=Math.floor(Math.abs(x*11+z*7))%4;
  const barn=['cabin','shed','farm'].includes(kind),mill=kind==='warehouse',church=kind==='church';
@@ -22,7 +22,7 @@ export function interiorArt(parent,chunk,r){
  const color=barn?0x937556:wall==='brick'?0xaa7153:[0xded1b8,0xcfc7b3,0xceb99b,0xc5bba9][seed];
  const shutter=[0x405e64,0x586045,0x80473b,0x44554c][seed];
  const low=group(chunk,x,base,z),high=group(parent,x,base,z),roof=group(high);
- (parent.userData.storeys??=[]).push({r,high,roof});
+ if(!buildable)(parent.userData.storeys??=[]).push({r,high,roof});
  for(const q of r.parts){
   const y=q.y-base,p=q.style==='cap'?roof:y>top-.24?high:low,a=q.x-x,b=q.z-z;
   if(q.style==='crate'||q.style==='stack'){
@@ -91,6 +91,28 @@ export function interiorArt(parent,chunk,r){
   cyl(roof,0,top+4,0,W,2.53,0x6e7069,'steel',18);
   for(const h of [2.78,4.97])cyl(roof,0,top+h,0,W+.09,.18,iron,'steel',18)
  }
+ if(tower){
+  for(const k of [-1,1]){
+   const i=k*(W-.19),j=k*(D-.19);
+   box(low,i,top-.33,0,.26,.31,d,oak,'wood');
+   box(low,0,top-.33,j,w,.31,.26,oak,'wood');
+   box(high,i,top+1.13,0,.42,.09,d+.06,oak,'wood');
+   box(high,0,top+1.13,j,w+.06,.09,.42,oak,'wood');
+   for(let h=.27;h<1.1;h+=.27){
+    box(high,k*W,top+h,0,.02,.024,d,oak);
+    box(high,0,top+h,k*D,w,.024,.02,oak)
+   }
+   for(const sign of [-1,1]){
+    const a=sign*(W-.19);
+    box(low,a,.14,j,.49,.48,.49,stone,'stone');
+    box(low,a,top-1.64,j,.37,.21,.37,iron,'steel');
+    box(low,a-sign*.65,top-1,j,1.91,.2,.2,oak,'wood',0,0,-sign*.79);
+    box(low,a,top-1,j-k*.65,.2,.2,1.91,oak,'wood',k*.79);
+    box(high,a,top+.54,j,.43,1.25,.43,oak,'wood');
+    box(high,a,top+1.13,j,.45,.14,.45,iron,'steel')
+   }
+  }
+ }
  const a=r.ladder.x-x,b=r.ladder.z-z-.68;
  for(const j of [-1,1]){
   box(low,a+j*.49,top/2,b,.106,top,.14,oak,'wood');
@@ -98,5 +120,5 @@ export function interiorArt(parent,chunk,r){
   for(let i=.34;i<top;i+=1.22)box(low,a+j*.49,i,b,.13,.19,.16,brass,'steel')
  }
  for(let i=.23;i<top;i+=.305)box(low,a,i,b,1,.068,.111,0xab9a7a,'steel');
- high.remove(roof);bake(high);high.add(bake(roof))
+ if(!buildable){high.remove(roof);bake(high);high.add(bake(roof))}
 }
