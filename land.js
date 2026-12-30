@@ -237,16 +237,16 @@ export function forest(parent,s,renderer){
   });
   levels.push({far,hi,crown,map,trees:trees.filter((o,j)=>+(j%6!==0)===i)})
  }
- let lastX=1e4,lastZ=1e4,lastHeight=0,lastLight=false;
- return (x,z,h,light=false)=>{
-  if(lastLight===light&&Math.hypot(lastX-x,lastZ-z)<4&&(h<9)===(lastHeight<9)&&Math.abs(h-lastHeight)<7)return;
-  lastX=x;lastZ=z;lastHeight=h;lastLight=light;
+ let lastX=1e4,lastZ=1e4,lastHeight=0,lastLight=false,lastRange=0;
+ return (x,z,h,light=false,range=157)=>{
+  if(lastRange===range&&lastLight===light&&Math.hypot(lastX-x,lastZ-z)<4&&(h<9)===(lastHeight<9)&&Math.abs(h-lastHeight)<7)return;
+  lastX=x;lastZ=z;lastHeight=h;lastLight=light;lastRange=range;
   for(let {far,hi,crown,map,trees} of levels){
    far.material.map=h<9?map:crown;
    for(let t of trees)t.range=(x-t.x)**2+(z-t.z)**2;trees.sort((a,b)=>a.range-b.range);
    let n=0,k=0;
    for(let t of trees){
-    if(h<9&&t.range>157*157)break;
+    if(h<9&&t.range>range*range)break;
     let w=t.height*(t.poplar?.55:1.08),height=t.height,y=ground(t.x,t.z)-.3;
     if(t.range<(h<14?(light?30:42):38)**2&&n<(light?(h<14?7:5):(h<14?14:10))&&h<93){
      mtx.position.set(t.x,y,t.z);mtx.scale.set(w,height,w);mtx.rotation.set(0,t.turn,0);mtx.updateMatrix();

@@ -70,6 +70,16 @@ const fast=!!process.env.FAST;
  await toggle();await p.keyboard.down('ShiftLeft');
  let r=await report(60);assert.ok(r.zoom<22&&r.steady);
  await image('optic');
+ const zoomWheel=async delta=>{
+  await p.mouse.wheel(0,delta);
+  await p.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  return report(2)
+ };
+ assert.ok(Math.abs((await zoomWheel(-120)).zoom-10.76)<.2);
+ assert.ok(Math.abs((await zoomWheel(-120)).zoom-7.19)<.2);
+ await image('12x');
+ assert.ok(Math.abs((await zoomWheel(120)).zoom-10.76)<.2);
+ await p.keyboard.press('Minus');assert.ok(Math.abs((await report(3)).zoom-21.34)<.2);
  await p.keyboard.press('KeyV');assert.equal((await report(2)).pins,1);await image('intel');
  await p.mouse.down();await p.mouse.up();
  r=await report(6);assert.equal(r.mag,4);assert.equal(r.kills,1);assert.equal(r.pins,0);assert.match(r.text,/HEADSHOT/);

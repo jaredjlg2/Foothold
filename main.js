@@ -19,7 +19,7 @@ import {View} from './view.js';
 import {readyAssets} from './library.js';
 import {atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,hasBuilder,canPlace,build,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
 import {FieldMap,chart} from './fieldmap.js';
-import {readyHands,releaseUnit,look,drive,fire,aimAngles,forwardStart} from './combat.js';
+import {changeZoom,readyHands,releaseUnit,look,drive,fire,aimAngles,forwardStart} from './combat.js';
 import {Sound,flyby} from './sound.js';
 const $=s=>document.getElementById(s),el=$('world'),hud=$('overlay'),c=hud.getContext('2d'),mini=$('minimap'),mc=mini.getContext('2d'),sound=new Sound();
 const fieldMap=new FieldMap($('fieldmap'));
@@ -214,7 +214,7 @@ function enter(u,request=true,sync=false){
  }else f.visited=[];
  dismiss(u);
  readyHands(f);
- if(u.kind==='sniper')toast('M43   /   Right-click toggles 4×   ·   Hold Shift to steady   ·   V to spot');
+ if(u.kind==='sniper')toast('M43   /   Right-click to scope · Scroll for 4× / 8× / 12×   ·   Hold Shift to steady   ·   V to spot');
  if(!prev||!s.squadIds?.has(u.id))f.squadIndex=groups.squadIndex(u);
  s.squadIds=groups.slots[f.squadIndex];
  s.controlled=u;$('down').hidden=true;select([u]);f.place=null;f.hot=null;f.flash=f.kick=f.hit=f.ads=0;
@@ -507,6 +507,11 @@ window.addEventListener('contextmenu',e=>e.preventDefault());
 el.addEventListener('wheel',e=>{
  e.preventDefault();if(f.screen!=='battle')return;
  if(s.controlled){
+  if(sniperScope()&&f.aim&&!f.wheel&&!f.frag&&!fieldMap.overview&&!e.altKey&&e.deltaY){
+   e.stopPropagation();
+   if(changeZoom(f,-e.deltaY))sound.click();
+   return
+  }
   if((!f.wheel||f.wheel.scrollOrders)&&!fieldMap.overview&&!f.frag&&e.deltaY&&!e.altKey){
    const u=s.controlled;
    if(e.deltaY<0&&!f.wheel){
@@ -714,6 +719,10 @@ function keydown(e){
   return
  }
  if(f.wheel?.list||f.wheel?.scrollOrders)return;
+ if(u&&sniperScope()&&f.aim&&!f.wheel&&!f.frag&&['Equal','Minus','NumpadAdd','NumpadSubtract'].includes(e.code)){
+  if(changeZoom(f,e.code==='Equal'||e.code==='NumpadAdd'?1:-1))sound.click();
+  return
+ }
  if(u&&e.code==='KeyQ'&&!f.wheel&&!f.frag){
   openRoster();return
  }
@@ -1082,7 +1091,7 @@ function field(u){
  }
  if(mg){circle(c,x,y,2.7,'#ffe3a7',0);circle(c,x,y,12+u.heat*6,'#ffe3a7ad',1.5)}
  const bomb=u.grenade>0?'Grenade in '+Math.ceil(u.grenade)+'s':u.kit==='atKit'?'G  AT grenade · 20 m':(u.kit==='fragKit'?'G  Heavy frag':'G  Grenade')+' · vs armor ≤14 m';
- const help=scout?'<b>RMB</b> '+(f.aim?'Lower scope':'Scope in')+'　 <b>SHIFT</b> Steady　 <b>V</b> Spot　 '+bomb:mg?'Hold fire · Step away to release':tank?'G  Coax MG':bomb;
+ const help=scout?'<b>RMB</b> '+(f.aim?'Lower scope　 <b>Wheel</b> '+f.zoom+'×':'Scope in')+'　 <b>SHIFT</b> Steady　 <b>V</b> Spot　 '+bomb:mg?'Hold fire · Step away to release':tank?'G  Coax MG':bomb;
  html('vitals','<strong>+ '+Math.ceil(u.hp)+'</strong> &nbsp; <small>'+a.name.toUpperCase()+(u.kit?' · '+kits[u.kit].name.toUpperCase():'')+(u.disabledUntil>s.t?' · TRACKS HIT':'')+(u.kills>=3?' ★':'')+(u.suppressed>0?' · SUPPRESSED':'')+(cover(s,u)?' · COVER':'')+(state?' · '+state:'')+(f.autoRun?' · AUTO':'')+'</small>');
  html('weapon',mg?'<small>HILL 317  ·  MOUNTED MG</small><br><strong>MG</strong> &nbsp; HOLD TO FIRE': '<small>'+a.gun+'</small><br><strong>'+u.ammo+'</strong> &nbsp; / '+a.clip+' &nbsp; '+(u.swing>0?'KNIFE':u.reload>0?'RELOADING':!u.ammo?'EMPTY':scout&&u.cd>0&&u.fireAge<1.6?'CYCLING BOLT':'READY'));
  const detail=f.fieldGroup!=null?fieldTeam():(f.detailTeam||[]).filter(a=>a.hp>0&&!a.pilot&&a!==u&&s.men.includes(a));
@@ -1090,7 +1099,7 @@ function field(u){
  const summary=[f.squadIndex>=0?'Squad '+(f.squadIndex+1):'',f.fieldGroup!=null?'Group '+(f.fieldGroup+1):'',status,own].filter(Boolean).join(' · ');
  html('squad',description(s,u)+(summary?'<div class="roleStatus">'+summary+'</div>':''));
  $('squad').style.opacity=f.ads>.6&&!active(f.wheel)?'.68':'1';
- html('fpkeys',scout?help+'　 <b>Z</b> Prone　 <b>F</b> Orders　 <b>N</b> Map　 <b>Q</b> Roster · ↑ Switch · ↓ Orders　 <b>TAB</b> Command':'<b>F</b> Follow　 <b>Shift + F</b> Roles　 <b>TAB</b> Command　 <b>Q</b> Roster · ↑ Switch · ↓ Orders　 <b>V</b> Sniper　 <b>N</b> Field orders　 <b>X</b> '+(f.autoRun?'Stop':'Auto-run')+'　 '+(tank?'':'<b>B</b> Knife　 ')+help+(!tank&&s.sides[0].smoke?(u.smoke>0?'　 Smoke in '+Math.ceil(u.smoke)+'s':'　 <b>E</b> Smoke'):'')+(ARTILLERY&&s.sides[0].radio?'　 <b>V</b> Artillery':''));
+ html('fpkeys',scout?help+'　 <b>Z</b> Prone　 <b>F</b> Orders　 <b>N</b> Map　 <b>Q</b> Roster'+(f.aim?'':' · ↑ Switch · ↓ Orders')+'　 <b>TAB</b> Command':'<b>F</b> Follow　 <b>Shift + F</b> Roles　 <b>TAB</b> Command　 <b>Q</b> Roster · ↑ Switch · ↓ Orders　 <b>V</b> Sniper　 <b>N</b> Field orders　 <b>X</b> '+(f.autoRun?'Stop':'Auto-run')+'　 '+(tank?'':'<b>B</b> Knife　 ')+help+(!tank&&s.sides[0].smoke?(u.smoke>0?'　 Smoke in '+Math.ceil(u.smoke)+'s':'　 <b>E</b> Smoke'):'')+(ARTILLERY&&s.sides[0].radio?'　 <b>V</b> Artillery':''));
  let showing=!!active(f.wheel);
  document.body.classList.toggle('ordering',showing);
  $('squadWheel').hidden=!showing;
