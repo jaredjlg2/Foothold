@@ -63,3 +63,19 @@ test('Manual runs are restricted to Jared and Jason and always select the test W
   assert.deepEqual(result,sender.id===99?undefined:{target:'test',sha:head})
  }
 });
+
+test('Direct original-main pushes by Jared or Jason release only after exact successful checks',async()=>{
+ for(const actor of [owner,fork.owner]){
+  assert.deepEqual(await route({actor},[],[]),{target:'production',sha});
+  assert.equal(await route({actor,conclusion:'failure'},[],[]),undefined);
+  assert.equal(await route({actor,head_repository:fork},[],[]),undefined);
+  assert.equal(await route({actor,head_branch:'feature'},[],[]),undefined);
+  assert.equal(await route({actor},[],[],head),undefined);
+ }
+ assert.equal(await route({actor:{id:99}},[],[]),undefined);
+ assert.equal(await route({triggering_actor:owner},[],[]),undefined);
+ assert.equal(await route({actor:fork.owner},[{...approval,state:'CHANGES_REQUESTED'}]),undefined);
+});
+test('Jason can work from a branch in the original repo without a fork',async()=>{
+ assert.deepEqual(await route({},[],[{...pr,head:{...pr.head,repo:repository}}]),{target:'production',sha});
+});
