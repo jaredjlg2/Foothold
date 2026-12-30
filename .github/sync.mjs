@@ -88,9 +88,8 @@ export function report(run,job,revision,branch){
   job?.head_sha===revision&&job.run_id===run.id&&job.name==='Build and test Foothold'&&
   job.conclusion===run.conclusion&&job.status==='completed'&&Number.isSafeInteger(job.id),'Missing verified game check');
  const url='https://github.com/'+parent+'/actions/runs/'+run.id+'/job/'+job.id;
- return {head_sha:revision,name:job.name,status:job.status,conclusion:job.conclusion,details_url:url,
-  external_id:'game-check-'+job.id,output:{title:'Game checks on the combined revision',
-   summary:'[Build and test Foothold]('+url+') passed on this exact commit ('+revision+').'}}
+ return {state:job.conclusion,context:job.name,target_url:url,
+  description:'Verified Game checks for '+revision.slice(0,12)+' (job '+job.id+')'}
 }
 
 function commit(tree,parents,message){
@@ -152,7 +151,7 @@ export async function sync(){
  checkPull(pr,expected);
  const jobs=await api(parent+'/actions/runs/'+check.id+'/jobs');
  requireThat(jobs.total_count===1,'Unexpected test jobs');
- await api(parent+'/check-runs','POST',report(check,jobs.jobs[0],revision,branch));
+ await api(parent+'/statuses/'+revision,'POST',report(check,jobs.jobs[0],revision,branch));
  for(let n=0;n<16;n++){
   const latest=await api(parent+'/pulls/'+pr.number);
   checkPull(latest,expected);

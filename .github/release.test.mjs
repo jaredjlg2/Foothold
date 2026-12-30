@@ -86,7 +86,7 @@ const branch='sync-jason/'+base+'-'+source;
 test('Only report an actual passing build of the exact staged SHA',()=>{
  const check={...run,id:1,event:'workflow_dispatch',head_branch:branch};
  const job={id:2,run_id:1,status:'completed',head_sha:sha,name:'Build and test Foothold',conclusion:'success'};
- assert.equal(report(check,job,sha,branch).details_url,'https://github.com/jaredjlg2/Foothold/actions/runs/1/job/2');
+ assert.equal(report(check,job,sha,branch).target_url,'https://github.com/jaredjlg2/Foothold/actions/runs/1/job/2');
  for(const diff of [{conclusion:'failure'},{head_sha:source},{status:'queued'},{run_id:7},{name:'other'}])
   assert.throws(()=>report(check,{...job,...diff},sha,branch));
  assert.throws(()=>report({...check,path:'.github/workflows/release.yml'},job,sha,branch));
