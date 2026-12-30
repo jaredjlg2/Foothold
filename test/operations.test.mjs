@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as M from '../sim.js';
 import {route,refresh} from '../navigation.js';
 import {fieldScale,worldPoint,sendTeam} from '../maporders.js';
+import {issueCommand} from '../commander-orders.js';
 import {Match} from '../match.js';
 import {receive} from '../netstate.js';
 
@@ -115,4 +116,36 @@ test('A tank can queue supply captures without leaving before a flag flips',()=>
  sendTeam(s,[tank],a);sendTeam(s,[tank],b,{append:true});
  advance(s,6);assert.equal(a.owner,-1);assert.ok(M.dist(tank,a)<3);
  advance(s,13);assert.equal(a.owner,0);assert.equal(b.owner,0);assert.ok(M.dist(tank,b)<1)
+});
+
+test('every unit can finish stationary armor with a tank hunt',()=>{
+ for(const kind of M.units){
+  const s=quiet(),u=M.spawn(s,0,kind,0,22),v=M.spawn(s,1,'tank',0,0);
+  v.cd=v.coax=999;v.hull=0;
+  issueCommand(s,[u],'armor');
+  advance(s,6);
+  if(!['rocket','tank'].includes(kind)){
+   assert.ok(u.z>12&&u.z<=14,kind+' stops at grenade range '+u.z);
+   assert.ok(v.hp>v.max/2&&v.hp<v.max,kind+' damages without one-shotting');
+   assert.equal(u.ammo,M.spec[kind].clip)
+  }
+  advance(s,34);assert.equal(v.hp,0,kind)
+ }
+});
+test('standard grenades reward close rear hits, AT kits beat frontal armor',()=>{
+ function hit(hull,d,kit){
+  const s=quiet(),u=M.spawn(s,0,'rifle',0,d),v=M.spawn(s,1,'tank',0,0);
+  u.kit=kit;v.hull=hull;v.cd=v.coax=999;s.controlled=u;
+  assert.ok(M.grenade(s,u,0,(d-18)/(d<18?28:19)));
+  u.z=-10;advance(s,1.6);return v.max-v.hp
+ }
+ const front=hit(Math.PI,12),rear=hit(0,12);
+ assert.equal(Math.ceil(490/front),5);assert.equal(Math.ceil(490/rear),3);
+ assert.ok(hit(0,25)<front);
+ assert.ok(hit(Math.PI,20,'atKit')>rear)
+});
+test('infantry stagger throws at the same tank',()=>{
+ const s=quiet(),v=M.spawn(s,1,'tank',0,0);v.cd=v.coax=999;
+ for(const kind of ['rifle','assault','sniper'])M.spawn(s,0,kind,0,11);
+ advance(s,1.35);assert.equal(s.shells.length,1)
 });

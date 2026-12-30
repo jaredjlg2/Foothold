@@ -28,13 +28,13 @@ test('nearest capture is shared by the formation and Shift queues distinct objec
  issueCommand(s,[a,b,base],'halt');assert.equal(a.order,null);assert.equal(b.order,null)
 });
 
-test('role hunting and direct focus track live targets without reassigning incompatible units',()=>{
+test('role hunting prefers infantry for snipers but explicit armor hunts override it',()=>{
  const s=create(),rocket=army(s,0).find(u=>u.kind==='rocket'),sniper=army(s,0).find(u=>u.kind==='sniper');
  const tank=spawn(s,1,'tank',rocket.x,rocket.z-8),rifle=spawn(s,1,'rifle',sniper.x,sniper.z-8);
  const dead=spawn(s,1,'rifle',sniper.x,sniper.z-2);dead.hp=0;
  issueCommand(s,[rocket,sniper],'hunt');
  assert.equal(rocket.order.target,tank);assert.equal(sniper.order.target,rifle);
- issueCommand(s,[rocket,sniper],'armor');assert.equal(sniper.order.target,rifle);
+ issueCommand(s,[rocket,sniper],'armor');assert.equal(sniper.order.target,tank);
  issueCommand(s,[rocket,sniper],'focus',false,rifle);
  assert.equal(rocket.order.target,rifle);assert.equal(sniper.order.target,rifle);
  issueCommand(s,[rocket,sniper],'focus',false,hq(s,0));assert.equal(rocket.order.target,rifle);
