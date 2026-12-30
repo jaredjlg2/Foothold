@@ -26,7 +26,7 @@ export function scoreMarkup(report,id,side,final=false){
     cell('score',r.score)+cell('direct',r.direct)+cell('troops',troopKills(r))+cell('kills',r.kills)+
     other.map(([key])=>cell(key,r[key])).join('')+'</tr>'
   };
-  if(ffa)return '<section class="scoreTeam home"><header><strong>SIX ROADS</strong><span>Free-for-all · '+report.teams.filter(t=>!t.out).length+' '+(report.teams.filter(t=>!t.out).length===1?'HQ':'HQs')+' standing</span></header><table>'+header+'<tbody>'+players.map(row).join('')+'</tbody></table></section>';
+  if(ffa)return '<section class="scoreTeam home"><header><strong>COMMANDER STANDINGS</strong><span>Free-for-all · '+report.teams.filter(t=>!t.out).length+' '+(report.teams.filter(t=>!t.out).length===1?'HQ':'HQs')+' standing</span></header><table>'+header+'<tbody>'+players.map(row).join('')+'</tbody></table></section>';
   return '<section class="scoreTeam '+(home?'home':'away')+'">'+
    '<header><strong>'+(k?'NORTH':'SOUTH')+'</strong>'+(home?'<small>YOUR TEAM</small>':'')+
    '<span>'+(t.tickets??0)+' VP &nbsp; · &nbsp; '+t.held+'/3 held &nbsp; · &nbsp; '+t.caps+' captures &nbsp; · &nbsp; '+t.kills+' kills &nbsp; · &nbsp; '+t.losses+' lost</span></header>'+

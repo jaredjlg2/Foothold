@@ -12,7 +12,7 @@ export function spoke(k,r,offset=0){
  return {x:r*sin+offset*cos,z:r*cos-offset*sin}
 }
 export const starts=posts.map((_,k)=>spoke(k,sixRadius));
-export const homePoint=k=>spoke(k,sixRadius-11);
+export const homePoint=(k,radius=sixRadius)=>spoke(k,radius-11);
 export const facingIn=k=>(Math.round(angle(k)*2/Math.PI)+4)%4;
 export const sectors=[
  ...['Chapel','Foundry','Orchard'].map((name,i)=>({...spoke(.5+2*i,156),name,code:'ABC'[i],sup:1.3,fuel:.4})),

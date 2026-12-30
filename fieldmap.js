@@ -1,3 +1,4 @@
+import {paintFields} from './waterways.js';
 import {crossings,bridgeHalf} from './theaters.js';
 import {colors as team} from './six.js';
 import {fieldScale} from './maporders.js';
@@ -47,6 +48,7 @@ export function chart(s){
  let c=page.getContext('2d');c.scale(pixels,pixels);c.translate(X,Z);
  c.fillStyle='#696851';c.fillRect(-X,-Z,2*X,2*Z);
  c.lineCap='round';c.lineJoin='round';
+ paintFields(c,s,true);
  for(let o of s.props)if(o.kind==='tree'){
   disc(c,o.x,o.z,3.9,'#3d5037ac');
   disc(c,o.x+.4,o.z-.5,2.45,'#35462f8a','#b4b98233',.24)

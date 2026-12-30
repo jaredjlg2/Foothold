@@ -1,3 +1,4 @@
+import {terrainAt,paceAt,concealment,hiddenByGrass} from '../biomes.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as M from '../sim.js';
@@ -148,4 +149,95 @@ test('infantry stagger throws at the same tank',()=>{
  const s=quiet(),v=M.spawn(s,1,'tank',0,0);v.cd=v.coax=999;
  for(const kind of ['rifle','assault','sniper'])M.spawn(s,0,kind,0,11);
  advance(s,1.35);assert.equal(s.shells.length,1)
+});
+
+test('doorways allow infantry, firing windows shield crouching troops and walls stop rounds',()=>{
+ const s=quiet(),lot=M.create().props.find(o=>o.kind==='home');
+ s.props=[lot];s.ground=()=>lot.room.base;refresh(s);
+ const {x,z,d}=lot,u=M.spawn(s,0,'rifle',x,z+d/2+1);
+ for(let i=0;i<20;i++)M.travel(s,u,0,-.1);
+ assert.ok(M.inside(u.x,u.z,lot));
+ const win=lot.room.windows.find(a=>a.sill&&!a.side&&a.k===1&&!a.y);
+ u.x=x+win.center;
+ const enemy=M.spawn(s,1,'rifle',u.x,z+d/2+4);
+ assert.equal(M.trace(s,u,Math.PI,0).target,enemy);
+ assert.ok(M.sight(s,u,enemy));
+ u.height=1.06;
+ assert.equal(M.trace(s,u,Math.PI,0).target.kind,'panel');
+ assert.ok(!M.sight(s,u,enemy));
+ for(let i=0;i<20;i++)M.travel(s,u,0,.1);
+ assert.ok(M.inside(u.x,u.z,lot));
+ const tank=M.spawn(s,0,'tank',x,z+d/2+3);
+ for(let i=0;i<40;i++)M.travel(s,tank,0,-.1);
+ assert.ok(!M.inside(tank.x,tank.z,lot))
+});
+test('ladder travel locks firing on every map, returns to ground and syncs online',()=>{
+ for(const map of ['saire','ridge','six','pass','canal']){
+  const s=M.create(1,79,0,false,map),r=s.rooms.find(r=>r.ladder&&!r.tower);
+  for(const lot of s.rooms.filter(a=>a.ladder)){
+   const {x,z}=lot.ladder;
+   assert.ok(!s.blocks.some(p=>M.inside(x,z,p,.42)),map+' blocked ladder '+x+', '+z)
+  }
+  s.men=[];s.aiBuy=s.aiOrders=Infinity;
+  const u=s.controlled=M.spawn(s,0,'rifle',r.ladder.x,r.ladder.z);
+  assert.ok(M.jump(s,u));advance(s,.5);
+  assert.ok(u.deck>0&&u.deck<r.top);
+  assert.equal(M.shoot(s,u,0,0),false);
+  assert.equal(M.travel(s,u,0,1),0);
+  advance(s,1);assert.equal(u.deck,r.top);
+  assert.ok(M.jump(s,u));advance(s,1.5);assert.equal(u.deck,0)
+ }
+ const m=duel(),u=m.s.men[0],c=M.create(1,79,0,true,'pass');
+ u.deck=3.2;receive(c,m.frame(0),1);assert.equal(c.men[0].deck,3.2);
+ u.deck=0;receive(c,m.frame(0),1);assert.equal(c.men[0].deck,0)
+});
+test('completed MG nests have a rear entrance and a protected firing slit in each orientation',()=>{
+ for(let facing=0;facing<4;facing++){
+  const s=quiet(),a=M.mgAngle(facing),dx=Math.sin(a),dz=-Math.cos(a);
+  const b={...M.siteSpec('bunker',facing),kind:'bunker',x:0,z:0,progress:1,facing,side:0};
+  s.bases.push(b);refresh(s);
+  const u=M.spawn(s,0,'rifle',-dx*3,-dz*3);
+  for(let i=0;i<30;i++)M.travel(s,u,.1*dx,.1*dz);
+  assert.ok(M.dist(u,b)<.1);
+  assert.ok(M.trace(s,u,a,0,6).d>5);
+  u.height=1.06;assert.equal(M.trace(s,u,a,0,6).target,b)
+ }
+});
+
+test('all fronts have traversable plains, concealment, river fords and impassable lake centres',()=>{
+ for(const map of ['saire','pass','canal','ridge','six']){
+  const s=M.create(1,79,0,false,map),b=s.biome;
+  const fields=[...b.fields.values()];
+  const field=type=>fields.find(p=>p.type===type&&terrainAt(s,p)===type);
+  assert.ok(field('grass')&&field('reeds')&&field('plain'),map);
+  assert.ok(paceAt(s,field('plain'))>1);
+  for(const r of b.rivers){
+   assert.equal(terrainAt(s,r),'lake');
+   assert.ok(s.blocks.some(o=>o.kind==='lake'&&M.inside(r.x,r.z,o)));
+   const t=r.r+3,p=r.point(t,r.bend(t));
+   assert.equal(terrainAt(s,p),'ford');
+   assert.ok(paceAt(s,p)<paceAt(s,{...p,kind:'tank'}));
+   assert.ok(paceAt(s,{...p,kind:'tank'})<1);
+   assert.ok(s.ground(p.x,p.z)<r.level(t));
+   assert.ok(!s.blocks.some(o=>o.kind==='lake'&&M.inside(p.x,p.z,o)))
+  }
+  for(const p of [...s.points,...s.bases,...s.men])assert.ok(!b.water(p.x,p.z),map+' flooded spawn or objective')
+ }
+});
+test('grass hides quiet infantry at distance, never stops fire and gives no bonus to tanks',()=>{
+ const s=M.create(),p=[...s.biome.fields.values()].find(o=>o.type==='grass');
+ const u={...p,kind:'rifle',fireAge:3,posture:'prone',crouch:true},observer={kind:'rifle'};
+ assert.ok(hiddenByGrass(s,observer,u,20));
+ assert.ok(!hiddenByGrass(s,observer,u,8));
+ assert.ok(!hiddenByGrass(s,{kind:'sniper'},u,20));
+ assert.ok(!hiddenByGrass(s,observer,{...u,moving:true},20));
+ assert.equal(concealment(s,{...u,kind:'tank'}),0);
+ assert.equal(concealment(s,{...u,fireAge:0}),0);
+ assert.equal(concealment(s,{...u,deck:3.2}),0);
+ s.props=[];s.men=[];s.bases=[];s.ground=()=>0;refresh(s);
+ const a=M.spawn(s,0,'rifle',p.x,p.z+30),v=M.spawn(s,1,'rifle',p.x,p.z);
+ Object.assign(v,{fireAge:4,crouch:true,height:1.06,posture:'kneel'});
+ assert.ok(!M.sight(s,a,v));
+ assert.equal(M.trace(s,a,0,Math.atan2(1.06-1.61,30)).target,v);
+ v.fireAge=0;assert.ok(M.sight(s,a,v))
 });

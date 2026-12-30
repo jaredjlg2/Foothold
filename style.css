@@ -659,3 +659,13 @@ body:has(#game:not([hidden]) #tactical:not([hidden])) #grade {
 }
 
 #squad .roleStatus{margin-top:5px;color:#f7d394;max-width:315px;line-height:1.3}
+
+#battleMode{display:flex;gap:22px;width:min(510px,86vw);border-bottom:1px solid #eddbad54;margin:0 0 9px}
+#battleMode button{background:none;border:none;border-bottom:2px solid transparent;padding:6px 0;font:600 14px var(--face);text-transform:uppercase;letter-spacing:.11em;color:#cdcec5}
+#battleMode button[aria-pressed=true]{color:var(--gold);border-color:currentColor}
+#battleMode button:hover{color:white}
+#mapChoice{grid-template-columns:repeat(3,minmax(0,1fr));width:min(510px,86vw);align-items:stretch}
+#mapChoice button{padding-inline:9px;font-size:clamp(12px,1.55vh,15px);line-height:1.18}
+#mapChoice button[hidden]{display:none}
+@media(max-width:550px){#mapChoice{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:750px){#brief #mapBrief{margin:9px 0 12px;line-height:1.35}#battleMode{margin-bottom:6px}}

@@ -1,9 +1,10 @@
+import {terrainAt} from './biomes.js';
 // Short combat decisions sit on top of an existing strategic order. Do not
 // replace it, command a player-controlled unit or inspect unseen enemies.
 import {engagementRange,dist,heading,clamp,ground,eye,sight,cover,posture,travel,spec,inside,hq,grenadePath,grenade} from './sim.js';
 import {rayBox,route,near} from './navigation.js';
 
-const commanded=(s,u)=>s.online?!!u.bot:u.side===1;
+const commanded=(s,u)=>s.online?!!u.bot:u.side!==s.assistSide;
 const skill=(s,u)=>!s.versus&&u.side===s.assistSide?(s.level<0?0:Math.max(1,s.level)):s.level;
 const reacting=(s,u)=>u.kind!=='tank'&&!u.task&&!u.order?.move&&!u.order?.byMap;
 // Share the same close-fight skills across commanders. Keep coordinated
@@ -238,6 +239,12 @@ export function defensePost(s,u,anchor,threat){
  }
  for(const b of s.props){
   if(b.air||b.routeOnly||b.pass||b.h<.55)continue;
+  if(!tank&&b.room&&inside(anchor.x,anchor.z,b,10)){
+   for(const {side,k,y,center,sill} of b.room.windows){
+    if(y||!sill)continue;
+    consider({x:b.x+(side?k*(b.w/2-1):center),z:b.z+(side?center:k*(b.d/2-1))},b,true)
+   }
+  }
   if(b.h>=(tank?2.25:1.5)){
    if(!['wall','home','church','cabin','shed','warehouse','facade','casemate'].includes(b.kind))continue;
    if(Math.abs(b.x-anchor.x)>b.w/2+10+pad||Math.abs(b.z-anchor.z)>b.d/2+10+pad)continue;
@@ -259,6 +266,13 @@ export function defensePost(s,u,anchor,threat){
    const offset=((i+.5)/n-.5)*len;
    const p={x:b.x+(wide?offset:sign*(b.w/2+pad)),z:b.z+(wide?sign*(b.d/2+pad):offset)};
    consider(p,b,false)
+  }
+ }
+ // Concealment is a fallback when no solid cover is available.
+ if(!tank&&!spots.length&&s.biome){
+  for(let i=-8;i<=8;i+=2)for(let j=-8;j<=8;j+=2){
+   const p={x:anchor.x+i,z:anchor.z+j},type=terrainAt(s,p);
+   if(type==='grass'||type==='reeds')consider(p,null,true)
   }
  }
  spots.sort((a,b)=>a.score-b.score);

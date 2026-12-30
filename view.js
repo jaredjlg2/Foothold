@@ -1,3 +1,4 @@
+import {roomAt} from './interiors.js';
 import {presets} from './quality.js';
 import {runningGear} from './tracks.js';
 import {cinema} from './cinema.js';
@@ -53,6 +54,7 @@ export class View {
   this.shadowMat=new T.MeshBasicMaterial({map:canvas(96,96,c=>{let g=c.createRadialGradient(48,48,1,48,48,47);g.addColorStop(0,'#180f09f2');g.addColorStop(1,'#1a110a00');c.fillStyle=g;c.fillRect(0,0,96,96)}),transparent:true,depthWrite:false,opacity:.88});
   this.shadowGeo=new T.PlaneGeometry(1,1).rotateX(-PI/2);
   this.clouds=[];this.dust=[];this.beams=[];this.markers=[];
+  this.fireLight=new T.PointLight(0xff6819,0,7);w.add(this.fireLight);
   this.fxLight=new T.PointLight(0xff982d,0,13);w.add(this.fxLight);
   this.debris=[];this.scars=[];
   const rubble=this.rubble=group(),r=rng(22);
@@ -91,9 +93,9 @@ export class View {
    cached={world,special,forest:trees,grass,flags,brush};this.maps.set(s.map,cached)
   }
   Object.assign(this,cached);this.scene.add(this.world);
-  this.sky.material.uniforms.cloud.value=s.ridge?.84:s.map==='pass'?.6:s.map==='canal'?.39:0;
+  this.sky.material.uniforms.cloud.value=s.ridge?.84:['pass','delta','estuary'].includes(s.map)?.6:s.map==='canal'?.39:0;
   this.sun.intensity=s.ridge?3.29:s.map==='saire'?4.9:3.84;
-  this.sun.color.set(s.map==='saire'?0xffd197:s.map==='pass'?0xdceafe:s.map==='canal'?0xffca87:s.ridge?0xffe1bd:0xffdea6)
+  this.sun.color.set(s.map==='saire'?0xffd197:['pass','delta','estuary'].includes(s.map)?0xdceafe:s.map==='canal'?0xffca87:s.ridge?0xffe1bd:0xffdea6)
  }
  reset(){
   this.shadowSubject=null;this.shadowAge=1;
@@ -259,15 +261,31 @@ export class View {
    }
    if(a.t>(a.heavy?23:7)){m.removeFromParent();this.debris.splice(j,1)}
   }
+  const fires=this.world.userData.truckFires||[];
+  // Share one warm light between distant fires, without changing shader variants.
+  let closest=62;
+  this.fireLight.intensity=0;
+  for(const fire of fires){
+   fire.animate(this.camera,time);
+   const {o}=fire,z=o.z+o.d*.24,d=Math.hypot(this.camera.position.x-o.x,this.camera.position.z-z);
+   if(d>=closest)continue;
+   closest=d;
+   this.fireLight.position.set(o.x+.23*Math.sin(time*8),this.ground(o.x,o.z)+3.23,z);
+   this.fireLight.intensity=(34+6*Math.sin(time*17)+4*Math.sin(time*29))*Math.min(1,(62-d)*.1)
+  }
   if(this.nextSmoke<0){
+   for(const {o} of fires){
+    const z=o.z+o.d*.24;
+    this.puff(o.x,this.ground(o.x,o.z)+2.53,z,0x353330,3.2,8);
+    this.puff(o.x,this.ground(o.x,o.z)+2.03,z,0xff6112,1.54,.49,0,true)
+   }
    for(let k of [-1,1]){
     if(s.ridge){
      this.puff(31*k,13.2,45*k,0x403d39,5.3,9);
      this.puff(-71,3,k*14,0x55483d,5.6,8);
      this.puff(31*k,13.1,45*k,0xff8431,1.6,.6,0,true);continue
     }
-    this.puff(-19,1.7,133*k,0x353330,4,9);
-    this.puff(-19,1.4,133*k,0xff7020,2,.67,0,true);
+    if(s.large)continue;
     this.puff(28,2,k*-13,0x55504c,7.1,11);
     this.puff(-69,2,k<0?-17:56,0x53433a,6.4,9)
    }
@@ -312,8 +330,13 @@ export class View {
   if(title&&s.ridge){
    cam.position.set(-106+Math.sin(t*.14),4.65+Math.sin(t*.17)*.26,30);
    cam.lookAt(-111,2.6,2);cam.fov=54
+  }else if(title&&['fort','delta','crown','estuary'].includes(s.map)){
+   const fort=s.map==='fort',delta=s.map==='delta',port=s.map==='estuary';
+   const p=s.major[0],x=fort?12:delta?11:p.x+21,z=fort?35:delta?61:p.z+31;
+   cam.position.set(x+Math.sin(t*.15)*1.6,this.ground(x,z)+(delta?9:fort?14:17),z);
+   cam.lookAt(fort?-10:delta?-8:p.x-12,fort?6:delta?1:3,fort?0:delta?21:p.z);cam.fov=54
   }else if(title&&s.large){
-   const z=s.ffa?homePoint(0).z:s.HQ-11;
+   const z=s.ffa?homePoint(0,s.radius).z:s.HQ-11;
    cam.position.set(7.6+Math.sin(t*.14),this.ground(7,z)+2.3,z+4);
    cam.lookAt(-2,this.ground(0,z-10)+1.6,z-10);cam.fov=49
   }else if(title){
@@ -337,15 +360,23 @@ export class View {
   const scoped=fp&&u.kind==='sniper'&&!emplaced(s,u)&&f.ads>.43;
   cam.far=scoped?REACH+36:fp||title?176:s.ffa?2200:s.large?1500:900;
   cam.updateProjectionMatrix();cam.updateMatrixWorld();this.sky.position.copy(cam.position);this.sky.scale.setScalar(.71);
-  let a=fp?u:title?(s.ridge?{x:-106,z:30}:{x:0,z:s.ffa?homePoint(0).z:s.HQ-22}):rts;
+  let a=fp?u:title?cam.position:rts;
   this.special?.(s,a,fp||title,t);
+  for(const {r,high,roof} of this.world.userData.storeys||[]){
+   high.visible=roof.visible=true;
+   if(!fp&&!title)for(const m of s.men){
+    if(m.side!==(s.post||0)||Math.abs(m.x-r.x)>=r.w/2||Math.abs(m.z-r.z)>=r.d/2)continue;
+    roof.visible=false;
+    if(!m.deck){high.visible=false;break}
+   }
+  }
   const extent=fp?24:title?52:clamp(Math.ceil(rts.zoom/12)*12,32,108);
   if(this.sun.shadow.camera.right!==extent){
    Object.assign(this.sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
    this.sun.shadow.camera.updateProjectionMatrix()
   }
   if(fp){
-   const inside=s.ridge&&(houseAt(a.x,a.z)||Math.abs(Math.abs(a.x)-16)<4&&Math.abs(Math.abs(a.z)-36)<3);
+   const inside=roomAt(s,a)||s.ridge&&(houseAt(a.x,a.z)||Math.abs(Math.abs(a.x)-16)<4&&Math.abs(Math.abs(a.z)-36)<3);
    const trench=s.ridge&&bay(a.x,a.z);
    const light=inside?.35:trench?.73:s.ridge?.91:1;
    ambient.value=damp(ambient.value,light,10,dt);
@@ -358,13 +389,13 @@ export class View {
   }
   this.sky.visible=fp||title;this.scene.background.set(fp||title?0xd8c5aa:0x222a25);
   this.scene.fog.color.set(fp||title?(s.ridge?0xb8c2c7:s.map==='saire'?0xd8c9ae:0xc3ccd1):0x797d72);
-  const haze=s.map==='saire'?.0115:.0144;
+  const haze=title&&s.large?.0085:s.map==='saire'?.0115:.0144;
   const clear=scoped?clamp((f.ads-.43)/.51,0,1):0;
   this.scene.fog.density=fp||title?haze+(.00265-haze)*clear:.0043*Math.min(1,52/rts.zoom);
   let alt=fp||title?2:rts.zoom;
   const lighter=this.fast||this.budget.level>=2;
   if(this.brush)this.brush.visible=!lighter&&alt<60;
-  this.forest(a.x,a.z,alt,lighter,scoped?REACH+12:157);this.grass(a.x,a.z,alt,lighter);
+  this.forest(a.x,a.z,alt,lighter,scoped?REACH+12:157);this.grass(a.x,a.z,alt,lighter,scoped);
   for(let [obj,v] of this.objects)if(obj.hp<=0){v.gear?.dispose();this.scene.remove(v.p,v.shadow);this.objects.delete(obj)}
   for(let o of [...s.bases,...s.men]){
    if(o.hp<=0)continue;

@@ -64,6 +64,7 @@ export function recoil(f,u,mg=false){
  return true
 }
 export function drive(s,f,u,keys,dt){
+ if(u.climb){f.travelX=f.travelZ=f.ads=0;return}
  const held=k=>keys.has(k),tank=u.kind==='tank',lat=+held('KeyD')-held('KeyA'),forward=+held('KeyW')-held('KeyS');
  let shift=held('ShiftLeft')||held('ShiftRight'),blocked=f.frag||u.vault>0||u.swing>0||f.throwTime>.1;
  f.run=!tank&&shift&&forward>0&&!f.aim&&!f.held&&!blocked&&!u.crouch&&!u.reload&&u.suppressed<=0&&f.trigger<=0;
@@ -188,12 +189,13 @@ export function ridgeStart(s,town=false){
  return army(s,humans)[0]
 }
 export function forwardStart(s,town=false){
+ if(s.ffa)return army(s,s.assistSide)[0];
  if(s.ridge)return ridgeStart(s,town);
  if(s.large){
   for(const side of [0,1]){
    const sign=side?-1:1,team=army(s,side);
    const delayed=!s.versus&&side!==s.assistSide;
-   const positions=[[0,17],[-4,20],[4,21],[-7,27],[2,77]];
+   const positions=[['fort','delta'].includes(s.map)?[6,17]:[0,17],[-4,20],[4,21],[-7,27],[2,77]];
    team.slice(0,delayed&&s.level<0?s.rules.center:5).forEach((u,i)=>{
     u.x=positions[i][0]*sign;u.z=positions[i][1]*sign;
     u.pitch=Math.atan2(1.25-eye(u),Math.abs(2*u.z));u.cd=s.versus?1.4:delayed?(s.level<0?2.2+i*.5:patrolDelay(s,i)):.15;

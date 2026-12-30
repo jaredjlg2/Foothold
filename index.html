@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en">
-<head><link rel="icon" href="data:,"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Foothold Ultra V5 • Val de Saire</title><style>/* SHEET */</style></head>
+<head><link rel="icon" href="data:,"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Foothold Ultra V6 • Val de Saire</title><style>/* SHEET */</style></head>
 <body>
 <output id="renderStats" hidden></output><canvas id="world"></canvas><div id="grade"></div><canvas id="overlay"></canvas><div id="film"></div>
 <div id="game" hidden>
@@ -102,7 +102,17 @@
  <div id="brief">
   <div class="eyeline"><i></i> <span id="tagline">SINGLE PLAYER &nbsp; / &nbsp; SKIRMISH</span></div>
   <h1>FOOTHOLD</h1>
-  <div id="mapChoice" aria-label="Battlefield" role="group"><button data-map="saire" aria-pressed="true" disabled>Val de Saire</button><button data-map="ridge" aria-pressed="false" disabled>Operation Iron Ridge</button><button data-map="pass" aria-pressed="false" disabled>Blackpine Pass</button><button data-map="canal" aria-pressed="false" disabled>Canal Works</button></div>
+  <div id="battleMode" role="group" aria-label="Battle mode">
+   <button data-mode="team" aria-pressed="true" disabled>Team battles</button>
+   <button data-mode="free" aria-pressed="false" disabled>Free-for-all</button>
+  </div>
+  <div id="mapChoice" aria-label="Battlefield" role="group"><button data-map="saire" aria-pressed="true" disabled>Val de Saire</button><button data-map="ridge" aria-pressed="false" disabled>Iron Ridge</button><button data-map="pass" aria-pressed="false" disabled>Blackpine Pass</button><button data-map="canal" aria-pressed="false" disabled>Canal Works</button>
+   <button data-map="fort" aria-pressed="false" disabled>Fort St. Elme</button>
+   <button data-map="delta" aria-pressed="false" disabled>Willow Delta</button>
+   <button data-map="crown" aria-pressed="false" disabled hidden>Crown Ring</button>
+   <button data-map="estuary" aria-pressed="false" disabled hidden>Estuary Run</button>
+   <button data-map="six" aria-pressed="false" disabled hidden>Six Roads</button>
+  </div>
   <p id="mapBrief">Lead three detachments across Normandy. Hold two sectors to drain enemy victory points. Take all three to triple the drain, or destroy the enemy HQ.</p>
   <div class="ruleRow"><label id="difficultyLabel">ENEMY COMMANDER</label><label class="armorChoice"><input type="checkbox" id="autoSwitch">Switch on death</label><label class="armorChoice"><input type="checkbox" id="soloTanks" checked>Allow tanks</label></div>
   <div id="difficulty" role="group" aria-labelledby="difficultyLabel"><button data-level="-2">Training</button><button data-level="-1">Easy</button><button data-level="0">Recruit</button><button data-level="1" class="on">Regular</button><button data-level="2">Veteran</button></div>
@@ -110,11 +120,11 @@
   <div id="go"><button class="gold" id="deploy" disabled>PREPARING BATTLEFIELD</button><button class="outline" id="frontline" disabled title="Start under fire with your rifle squad at the freight yard">FRONTLINE <span>›</span></button><button id="village" class="outline" hidden>VILLAGE <span>›</span></button><button id="online" class="outline" hidden>MULTIPLAYER</button></div>
   <div id="startHelp"><span>Command at HQ</span><span id="centerHelp">Lead a squad at B</span><span id="villageHelp" hidden>Storm houses at A</span><span id="onlineHint" hidden>Versus &amp; co-op · 2–8</span></div>
   <div id="engineBar"><button id="manual">FIELD MANUAL &nbsp; ↗</button>
-   <div role="group" aria-label="Solo simulation"><button data-engine="v3">V3 · JS</button><button data-engine="v5">V5 · Blood</button></div>
+   <div role="group" aria-label="Solo simulation"><button data-engine="v3">V3 · JS</button><button data-engine="v6">V6 · Blood</button></div>
    <button id="compare">Compare speed ↗</button>
   </div>
  </div>
- <div id="footline"><span><kbd>TAB</kbd> Command / first person　 <kbd>V</kbd> Sniper &amp; recon</span><span>ULTRA V5 &nbsp; / &nbsp; <b id="engineStatus"></b></span></div>
+ <div id="footline"><span><kbd>TAB</kbd> Command / first person　 <kbd>V</kbd> Sniper &amp; recon</span><span>ULTRA V6 &nbsp; / &nbsp; <b id="engineStatus"></b></span></div>
 </div>
 <section id="lobby" hidden aria-label="Multiplayer">
  <div class="tent">
@@ -134,10 +144,10 @@
   </form>
   <div id="assembly" hidden>
    <label id="liveListing" class="listChoice"><input type="checkbox" id="listLive"> List publicly so anyone can find and join this room</label>
-   <div id="presets"><b>TEAM SETUP</b><button id="trios" aria-pressed="false" title="Reserve three seats per side and split players evenly">3v3</button><button id="ffa" aria-pressed="false" title="Six Roads · One commander per base">Free-for-all</button><button id="fillTeams" hidden>Fill with AI</button><button id="splitTeams">Split players</button><button id="allies">Co-op vs AI</button></div>
+   <div id="presets"><b>TEAM SETUP</b><button id="trios" aria-pressed="false" title="Reserve three seats per side and split players evenly">3v3</button><button id="ffa" aria-pressed="false" title="One commander per base">Free-for-all</button><button id="fillTeams" hidden>Fill with AI</button><button id="splitTeams">Split players</button><button id="allies">Co-op vs AI</button></div>
    <div id="seats"></div>
    <div class="joinrow"><input id="inviteLink" readonly aria-label="Invite link"><button class="outline" id="copyLink">COPY INVITE</button></div>
-   <label id="mapLabel">BATTLEFIELD<select id="battlefield"><option value="saire">Val de Saire</option><option value="ridge">Operation Iron Ridge</option><option value="pass">Blackpine Pass · Large</option><option value="canal">Canal Works · Large</option><option value="six">Six Roads · 2–6 player free-for-all</option></select></label>
+   <label id="mapLabel">BATTLEFIELD<select id="battlefield"><optgroup label="Team battles"><option value="saire">Val de Saire</option><option value="ridge">Operation Iron Ridge</option><option value="pass">Blackpine Pass · Large</option><option value="canal">Canal Works · Large</option><option value="fort">Fort St. Elme</option><option value="delta">Willow Delta</option></optgroup><optgroup label="Free-for-all · 2–6 commanders"><option value="crown">Crown Ring</option><option value="estuary">Estuary Run</option><option value="six">Six Roads</option></optgroup></select></label>
    <div class="joinrow" id="optionsRow">
     <label>AI DIFFICULTY<select id="enemyLevel"><option value="-2">Training</option><option value="-1">Easy</option><option value="0">Recruit</option><option value="1">Regular</option><option value="2">Veteran</option></select></label>
     <label class="armorChoice"><input id="allowTanks" type="checkbox" checked>Allow tanks</label>
@@ -195,10 +205,10 @@
 </div>
 <dialog id="comparison" aria-labelledby="comparisonTitle">
  <div class="eyeline">VAL DE SAIRE &nbsp; / &nbsp; SOLO SIMULATION</div>
- <h2 id="comparisonTitle">V3 vs V5</h2>
+ <h2 id="comparisonTitle">V3 vs V6</h2>
  <p>Replay the same 60 seconds of combat with both engines. Each runs once to warm up, then four times in alternating order. Lower median time is better.</p>
- <div id="timings" hidden><div>V3 · JavaScript<strong id="jsTime"></strong></div><div>V5 · Blood<strong id="wasmTime"></strong></div></div>
- <p id="measurement" aria-live="polite">V5 runs pathfinding, sight checks, target scoring and grenade arcs in Blood compiled to WebAssembly.</p>
+ <div id="timings" hidden><div>V3 · JavaScript<strong id="jsTime"></strong></div><div>V6 · Blood<strong id="wasmTime"></strong></div></div>
+ <p id="measurement" aria-live="polite">V6 runs pathfinding, sight checks, target scoring and grenade arcs in Blood compiled to WebAssembly.</p>
  <p class="note">This measures simulation time only. Both versions share the same graphics. Multiplayer uses the V3 server.</p>
  <div><button id="measure" class="gold">Run comparison</button> <button id="dismiss" class="outline">Back</button></div>
 </dialog>

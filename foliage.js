@@ -99,7 +99,7 @@ export function groundCover(parent,s,soil,span=512){
  const edges=(s.props||[]).filter(o=>['wall','bags','freight','logs','tree'].includes(o.kind));
  let last;
  function stamp(m,x,y,z,w,h,dz,a,tint,bright){
-  if(m.count>=m.instanceMatrix.count)return;
+  if(m.count>=m.instanceMatrix.count||s.biome?.water(x,z)?.edge<.3||s.rooms?.some(r=>!r.tower&&Math.abs(x-r.x)<r.w/2+.22&&Math.abs(z-r.z)<r.d/2+.22))return;
   d.position.set(x,y,z);d.scale.set(w,h,dz);d.rotation.set(0,a,0);d.updateMatrix();
   m.setMatrixAt(m.count,d.matrix);m.setColorAt(m.count++,color.setHex(tint).multiplyScalar(bright))
  }

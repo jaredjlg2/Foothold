@@ -1,3 +1,4 @@
+import {isFFA} from './frontiers.js';
 import {DurableObject} from 'cloudflare:workers';
 import {isTheater} from './theaters.js';
 import {Teams} from './teams.js';
@@ -159,10 +160,10 @@ export class Fireteam extends DurableObject{
     this.listed=m.listed;this.lobby();return
    }
    if(m.op==='settings'&&!this.game&&[-2,-1,0,1,2].includes(m.level)){
-    if(!this.teams.freeForAll(m.map==='six')){this.lobby();return}
+    if(!this.teams.freeForAll(isFFA(m.map))){this.lobby();return}
     if(typeof m.tanks==='boolean')this.tanks=m.tanks;
     this.level=m.level;this.front=!this.teams.ffa&&!!m.front;
-    this.map=this.teams.ffa?'six':isTheater(m.map)||m.map==='ridge'?m.map:'saire';
+    this.map=this.teams.ffa||isTheater(m.map)||m.map==='ridge'?m.map:'saire';
     this.town=this.map==='ridge'&&this.front&&m.town===true;
     this.lobby();return
    }

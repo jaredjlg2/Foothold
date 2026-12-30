@@ -41,7 +41,7 @@ export function snapshot(s,players,side=0,events=s.events.splice(0),shared=null)
  let over=s.over&&{...s.over,winner:relative(s.over.winner)};
  return {
   type:'frame',map:s.map,intel:s.intel[side].length?s.intel[side]:undefined,radios:radios.length?radios:undefined,breaches:s.ridge?s.breaches:undefined,
-  levels:s.ridge?s.men.filter(a=>a.deck>0).map(a=>[a.id,fixed(a.deck)]):undefined,countdown:Math.ceil(s.countdown||0),t:fixed(s.t),level:s.level,side,over,lead,captures:s.teamCaptures?.[side]??s.captures,aiOrders:s.aiOrders,advanceStarted:!!s.advanceStarted,
+  levels:s.men.filter(a=>a.deck>0||a.climb).map(a=>[a.id,fixed(a.deck||0),+!!a.climb]),countdown:Math.ceil(s.countdown||0),t:fixed(s.t),level:s.level,side,over,lead,captures:s.teamCaptures?.[side]??s.captures,aiOrders:s.aiOrders,advanceStarted:!!s.advanceStarted,
   players:[...players].map(p=>{
    let l=side===p.side?p.last:null;
    return {id:p.id,side:p.side,unit:p.unit?.id||0,rev:p.rev,ack:side===p.side?p.ack||0:0,order:l&&l.leader===p.unit?{id:l.id,at:l.at,serial:l.serial,mark:point(l.mark)}:null}
@@ -66,7 +66,7 @@ export function receive(s,data,id){
  if(!me)throw Error('Missing player record');
  let buildingsChanged=s.bases.length!==data.bases.length;
  s.bases=data.bases.map(b=>{
-  if(!old.has(b.id))buildingsChanged=true;
+  if(!old.has(b.id)||b.progress===1&&old.get(b.id).progress<1)buildingsChanged=true;
   let a=Object.assign(old.get(b.id)||{},b);byId.set(a.id,a);return a
  });
  s.men=data.men.map(row=>{
@@ -92,9 +92,11 @@ export function receive(s,data,id){
  });
  s.points.forEach((p,i)=>{[p.owner,p.value,p.contested,p.claim]=data.points[i]});
  for(let k of ['t','over','lead','captures','aiOrders','advanceStarted','sides','shells','smokes'])s[k]=data[k];
+ for(const a of s.men){a.deck=0;if(a.climb)a.netSnap=true;a.climb=false}
+ for(const [id,h,climbing] of data.levels||[]){
+  const a=byId.get(id);if(a){a.deck=h;a.climb=!!climbing;if(climbing)a.netSnap=true}
+ }
  if(s.ridge){
-  for(const a of s.men)a.deck=0;
-  for(const [id,h] of data.levels||[]){const a=byId.get(id);if(a)a.deck=h}
   if(breach(s,data.breaches?.slice(s.breaches.length)))buildingsChanged=true
  }
  if(buildingsChanged)refresh(s);
