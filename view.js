@@ -338,7 +338,7 @@ export class View {
   cam.updateProjectionMatrix();cam.updateMatrixWorld();this.sky.position.copy(cam.position);this.sky.scale.setScalar(.71);
   let a=fp?u:title?(s.ridge?{x:-106,z:30}:{x:0,z:s.ffa?homePoint(0).z:s.HQ-22}):rts;
   this.special?.(s,a,fp||title,t);
-  const extent=fp?24:52;
+  const extent=fp?24:title?52:clamp(Math.ceil(rts.zoom/12)*12,32,108);
   if(this.sun.shadow.camera.right!==extent){
    Object.assign(this.sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
    this.sun.shadow.camera.updateProjectionMatrix()
@@ -445,7 +445,7 @@ export class View {
    renderer.shadowMap.needsUpdate=true;
    this.shadowSubject=subject;this.shadowAge=0;this.shadowX=a.x;this.shadowZ=a.z
   }
-  if(this.cinema)this.cinema.render(this.sky.visible);
+  if(this.cinema)this.cinema.render(this.sky.visible,!fp&&!title,t,s.map);
   else{renderer.clear();renderer.render(this.scene,cam)}
   if(fp){
    const active=emplaced(s,u)&&!f.frag;

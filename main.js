@@ -1,3 +1,4 @@
+import {contact,sector} from './commander/symbols.js';
 import {engineMenu,soloEngine} from './engine-menu.js';
 import {savedPreset} from './quality.js';
 import {glass,markers} from './optic.js';
@@ -616,7 +617,7 @@ function tactical(){
   let col=sideColor(p.owner),b=v.project(p.x,feet(s,p)+7.6,p.z);
   ring(p.x,p.z,CAP,col+'bb',1.6);
   if(b.ok){
-   label(f.map.zoom>174?p.code:p.code+'   '+p.name.toUpperCase(),b.x,b.y,col);
+   sector(c,b.x,b.y,col,p.code,f.map.zoom>174?'':p.name.toUpperCase());
    if(p.contested||Math.abs(p.value)>0&&Math.abs(p.value)<1)line(c,b.x-39,b.y+10,b.x-39+78*Math.abs(p.value),b.y+10,colors[s.ffa?p.claim:p.value>0?0:1],4)
   }
  }
@@ -645,7 +646,7 @@ function tactical(){
   let x=Math.round(at.x),y=Math.round(at.y)-16,w=base?75:tank?33:23;
   if(u.pilot&&hover!==u)label(net.name(u.pilot),x,y-27,u.side?col:'#ffe2a2');
   if(f.map.zoom>159&&!base&&u!==hover){
-   circle(c,x,y+12,tank?6:3.4,col,0);if(sel)circle(c,x,y+12,7,'white',1.2);continue
+   contact(c,x,y+12,col,u.kind,sel,f.map.zoom);continue
   }
   if(base){
    let name=(s.ffa?postName(u.side)+' ':u.side?'Enemy ':'')+(u.kind==='hq'?'HQ':spec[u.kind].name)+(u.repair?' · Repairing':'')+(u.progress<1?'  '+Math.floor(u.progress*100)+'%':'');

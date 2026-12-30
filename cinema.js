@@ -1,3 +1,5 @@
+import {aerial} from './commander/aerial.js';
+import {RIVER} from './front.js';
 import * as T from 'three';
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 
@@ -7,6 +9,8 @@ export function cinema({renderer,camera,scene,sun,preset}){
  const size=new T.Vector2(),source=new T.Vector3();
  const rays=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
  const uniforms={
+  inverseProjection:{value:camera.projectionMatrixInverse},cameraWorld:{value:camera.matrixWorld},
+  clock:{value:0},riverX:{value:0},
   src:{value:hdr.texture},depthMap:{value:hdr.depthTexture},haze:{value:rays.texture},
   clip:{value:new T.Vector2(camera.near,camera.far)},pixel:{value:new T.Vector2()},sunUV:{value:new T.Vector2()},power:{value:1}
  };
@@ -22,6 +26,7 @@ export function cinema({renderer,camera,scene,sun,preset}){
    float hash(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
    `+code}));
  }
+ const command=pass(aerial);
  const scatter=pass(`
   void main(){
    vec2 delta=sunUV-v;
@@ -83,10 +88,16 @@ export function cinema({renderer,camera,scene,sun,preset}){
   },
   dispose(){
    hdr.dispose();rays.dispose();
-   for(const pass of [scatter,finish]){pass.material.dispose();pass.dispose()}
+   for(const pass of [scatter,finish,command]){pass.material.dispose();pass.dispose()}
   },
-  render(visible){
+  render(visible,commander,time,map){
    renderer.setRenderTarget(hdr);renderer.clear();renderer.render(scene,camera);
+   if(commander){
+    uniforms.clock.value=time;
+    uniforms.riverX.value=map==='saire'?RIVER:10000;
+    renderer.setRenderTarget(null);renderer.clear();command.render(renderer);
+    return
+   }
    source.subVectors(sun.position,sun.target.position).add(camera.position).project(camera);
    uniforms.sunUV.value.set(.5+source.x*.5,.5+source.y*.5);
    uniforms.power.value=visible&&source.z<1?1-T.MathUtils.smoothstep(Math.max(Math.abs(source.x),Math.abs(source.y)),.8,1.17):0;

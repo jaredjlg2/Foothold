@@ -3,6 +3,8 @@ import {readFile,writeFile,readdir,mkdir,copyFile} from 'node:fs/promises';
 const read=p=>readFile(new URL(p,import.meta.url),'utf8');
 const {outputFiles}=await build({entryPoints:['main.js'],bundle:true,minify:true,write:false,target:'es2021',format:'iife',legalComments:'none'});
 let css=await read('style.css');
+const equipment=(await readFile('commander/equipment.webp')).toString('base64');
+css+='\n'+(await read('commander/dock.css')).replace('equipment.webp','data:image/webp;base64,'+equipment);
 let cargo={};for(let file of await readdir('assets'))if(/\.(glb|webp|wav)$/.test(file))cargo[file]=(await readFile('assets/'+file)).toString('base64');
 const {sources,textures}=JSON.parse(await read('assets/catalog.json'));
 const list=Object.values(sources);
