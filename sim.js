@@ -4,7 +4,7 @@ import {canStep,stairsOut,feet,solid,obstacle,clearRay,breakCover,breach} from '
 import {isTheater,theater} from './theaters.js';
 import {sixBounds,sixRadius,sixRoads,sixProps,sixGround,sectors,starts,spoke,angle,posts,facingIn} from './six.js';
 import {Scorebook} from './score.js';
-import {react,maneuver,incoming} from './fieldcraft.js';
+import {react,maneuver,incoming,returningFire} from './fieldcraft.js';
 import {difficulty} from './difficulty.js';
 import {newLeader,leadershipTick,combatCredit,earn,dismiss,guide,pin,inLane} from './squad.js';
 import {X,Z,CAP,LIMIT,BUILD,HQ,ground,battlefield,flags,RIVER} from './front.js';
@@ -603,6 +603,7 @@ function acquire(s,u){
    if(u.kit==='atKit'&&u.grenade<=0&&o.kind==='tank'&&d<=20)score-=97;
    if(u.order?.target===o||u.order?.focusId===o.id)score-=70;
   }
+  if(returningFire(s,u,o))score-=14;
   // Rank visible prey ahead of opportunistic fire, then by distance.
   if(hunting(u.order))score=preferred(u.order,o)?d-1000:d+(o.building?100:0);
   if(score>=best||!sight(s,u.crouch&&(u.task||u.ducking)?{...u,height:1.61}:u,o))continue;
@@ -626,6 +627,7 @@ function autoFire(s,u,v,d){
  }
  if(!b){u.ammo--;if(!u.ammo)reload(u)}
  let delay=precise?2.3:b?.21:u.kind==='assault'?.165:u.kind==='rifle'?.79:1;
+ if(u.kind==='rifle'&&returningFire(s,u,v))delay=s.level===2?.42:.49;
  let spirit=u.spirit||0,support=u.task?.role==='support';
  u.cd=delay*(.87+s.random()*.34)*(1-spirit*.15)*(support?.65:1);
  if(precise){

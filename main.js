@@ -258,7 +258,7 @@ function chooseMap(id){
   document.querySelector('#fieldPanel [data-action="'+(i+1)+'"] span').textContent=name
  }
  write('mapCaption',ridge?'IRON RIDGE':caption);write('reportMap',caption);
- document.title='Foothold • '+(region?region.name:ffa?'Six Roads':ridge?'Operation Iron Ridge':'Val de Saire');
+ document.title='Foothold Ultra V5 • '+(region?region.name:ffa?'Six Roads':ridge?'Operation Iron Ridge':'Val de Saire');
  $('down').hidden=true;
  $('village').hidden=$('villageHelp').hidden=!ridge;
  $('frontline').innerHTML=(ridge?'TRENCHES':'FRONTLINE')+' <span>›</span>';

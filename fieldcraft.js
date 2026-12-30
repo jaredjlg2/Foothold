@@ -15,6 +15,23 @@ export function react(s,u,previous){
  u.burst=0
 }
 
+// A close pass alerts the local group. Each soldier must still see the shooter.
+export function returningFire(s,u,v){
+ return u.contactUntil>s.t&&u.contactId===v.id&&reacting(s,u)&&u.suppressed<=0
+}
+function alertGroup(s,near,from){
+ const group=s.men.filter(a=>a.side===near.side&&a.hp>0&&!a.pilot&&a!==s.controlled&&
+  (a.kind==='rifle'||a.kind==='assault')&&reacting(s,a)&&dist(a,near)<11&&
+  dist(a,from)<=spec[a.kind].range&&sight(s,a,from));
+ if(group.length<2)return;
+ // Keep one gun planted while the others break away from the line of fire.
+ const anchor=group.find(a=>cover(s,a))||group[0];
+ for(const a of group){
+  a.contactId=from.id;a.contactUntil=s.t+2.2;a.anchor=a===anchor;
+  if(a.aim!==from)a.scan=0
+ }
+}
+
 function open(s,u,p){
  if(Math.abs(p.x)>s.X||Math.abs(p.z)>s.Z)return false;
  if(s.men.some(a=>a!==u&&a.hp>0&&(dist(a,p)<1.22||a.shelter&&dist(a.shelter,p)<1.25)))return false;
@@ -91,8 +108,20 @@ export function maneuver(s,u,v,dt){
   return false
  }
  let d=dist(u,v);
- if(d<6)return false;
+ if(d<6){if(u.ducking){posture(u,'stand');u.ducking=false}return false}
  const inCover=cover(s,u);
+ if(!inCover&&returningFire(s,u,v)&&!u.burst&&u.fireAge<.16&&s.t>=(u.scatterAt||0)&&sight(s,u,v)){
+  u.scatterAt=s.t+1.05;
+  if(!u.anchor){
+   const yaw=heading(u,v),side=u.id%2?1:-1;
+   for(const sign of [side,-side]){
+    const p={x:u.x+sign*3*Math.cos(yaw),z:u.z+sign*3*Math.sin(yaw)};
+    if(!open(s,u,p)||!sight(s,{...p,deck:u.deck},v))continue;
+    posture(u,'stand');u.ducking=false;u.shelter=p;u.dashUntil=s.t+.6;u.lowUntil=s.t+1.6;return dash(s,u,p,dt)
+   }
+  }
+  u.lowUntil=s.t+1.4
+ }
  if(s.t>=(u.nextTactic||0)&&s.t>=(u.readyAt||0)){
   u.nextTactic=s.t+1.35+s.random()*.65;
   if(sight(s,u,v)){
@@ -110,6 +139,9 @@ export function maneuver(s,u,v,dt){
   }
  }
  const down=inCover&&(u.reload>.25||u.pressure>s.t&&u.cd>.23||u.suppressed>.25&&u.cd>.23);
+ if(!inCover&&u.lowUntil>s.t&&sight(s,{...u,height:1.06},v)){
+  posture(u,'kneel');u.ducking=true;return false
+ }
  if(down||u.ducking){posture(u,down?'kneel':'stand');u.ducking=down}
  return down
 }
@@ -119,11 +151,14 @@ export function maneuver(s,u,v,dt){
 export function incoming(s,from,to){
  const x=to.x-from.x,z=to.z-from.z,y=s.ground(from.x,from.z)+(from.deck||0)+eye(from),len=x*x+z*z;
  if(len<1)return;
+ const direct=s.level>=1&&(from.pilot||from===s.controlled)&&from.kind!=='tank';
+ const alerted=direct?new Set():null;
  for(let v of s.men){
   if(v.side===from.side||v.kind==='tank'||v.pilot||v===s.controlled||v.hp<=0)continue;
   let t=clamp(((v.x-from.x)*x+(v.z-from.z)*z)/len,0,1);
   if((v.x-from.x-t*x)**2+(v.z-from.z-t*z)**2>1.6**2)continue;
   if(Math.abs(y+(to.y-y)*t-s.ground(v.x,v.z)-(v.deck||0)-eye(v)*.81)>1.12)continue;
   v.pressure=s.t+.64
+  if(direct&&!alerted.has(v.side)){alertGroup(s,v,from);alerted.add(v.side)}
  }
 }

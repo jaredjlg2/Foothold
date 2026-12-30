@@ -24,4 +24,4 @@ Surface textures and normal maps from [Poly Haven CC0](https://polyhaven.com/lic
 
 Combat audio generated for Foothold with OpenAI Sound. The original effects reels were trimmed, normalized, converted to mono and split into 24 game cues. Foothold layers them with distance filtering, stereo positioning and synthesized accents.
 
-Rendered with Three.js under the MIT License. See the embedded notice in Foothold.html.
+Rendered with Three.js under the MIT License. See the embedded notice in Foothold-Ultra-V5.html.

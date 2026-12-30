@@ -13,7 +13,7 @@ export function engineMenu(){
   try{
    useBlood(v4);
    selected=v4;
-   status.textContent=v4?'V4 · Blood':'V3 · JavaScript'
+   status.textContent=v4?'V5 · Blood':'V3 · JavaScript'
   }catch{
    useBlood(false);selected=false;
    buttons[1].disabled=true;run.disabled=true;
@@ -33,14 +33,14 @@ export function engineMenu(){
   result.textContent='';$('timings').hidden=true;
   try{
    const {median:[js,wasm],matched}=await compare(async(round,engine)=>{
-    result.textContent=(round?'Round '+round+' of 4':'Warming up')+' · '+(engine?'V4 Blood':'V3 JavaScript');
+    result.textContent=(round?'Round '+round+' of 4':'Warming up')+' · '+(engine?'V5 Blood':'V3 JavaScript');
     await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)))
    });
    $('jsTime').textContent=js.toFixed(1)+' ms';
    $('wasmTime').textContent=wasm.toFixed(1)+' ms';
    $('timings').hidden=false;
    const change=100*(wasm/js-1);
-   result.textContent=matched?'V4 took '+Math.abs(change).toFixed(1)+'% '+(change<0?'less':'more')+' time. Sampled game states matched.':'Simulation samples differed. Repeat the test before comparing speeds.'
+   result.textContent=matched?'V5 took '+Math.abs(change).toFixed(1)+'% '+(change<0?'less':'more')+' time. Sampled game states matched.':'Simulation samples differed. Repeat the test before comparing speeds.'
   }catch(error){result.textContent='Comparison failed. '+error.message}
   finally{run.disabled=false;$('dismiss').disabled=false;dialog.oncancel=null}
  }
