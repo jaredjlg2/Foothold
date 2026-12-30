@@ -139,15 +139,16 @@ test('Squad slots 1-8 scope possession and infantry orders, leaving slot 9 for c
  assert.equal(g.squadIndex(a),7);
  s.controlled=a;s.squadIds=g.slots[g.squadIndex(a)];
  c.z=a.z-90;
- assert.deepEqual(roster(s,a),[c]);
+ assert.deepEqual(roster(s,a),[]);
  assert.deepEqual(issue(s,'follow').cmd.team,[c]);
  assert(!b.task);
- c.pilot=9;assert.deepEqual(roster(s,a),[]);
+ c.z=a.z;c.pilot=9;assert.deepEqual(roster(s,a),[]);
  c.pilot=0;c.hp=0;assert.deepEqual(roster(s,a),[])
 });
 test('Wheel up cycles through a mixed squad, skipping occupied and dead units',async()=>{
  const {roster,nextSquadmate}=await import('../transfer.js');
- const s=create(),[a,b,c,d]=army(s,0),tank=spawn(s,0,'tank',0,0);
+ const s=create(),[a,b,c,d]=army(s,0),tank=spawn(s,0,'tank',a.x,a.z+4);
+ d.x=a.x;d.z=a.z+2;
  s.squadIds=new Set([a.id,b.id,c.id,d.id,tank.id]);
  b.hp=0;c.pilot=3;
  const next=u=>nextSquadmate(roster(s,u),u);

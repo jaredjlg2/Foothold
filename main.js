@@ -1,4 +1,4 @@
-import {roster as switchList,nearby,target as switchTarget,drawRoster,scrollRoster,nextSquadmate,steerRoster,hint as switchHint} from './transfer.js';
+import {squadmates,SWITCH_RANGE,roster as switchList,nearby,target as switchTarget,drawRoster,scrollRoster,nextSquadmate,steerRoster,hint as switchHint} from './transfer.js';
 import {ControlGroups,issueCommand,middle,producer,roleOrders,missionStatus} from './commander-orders.js';
 import {contact,sector} from './commander-symbols.js';
 import {engineMenu,soloEngine} from './engine-menu.js';
@@ -496,7 +496,7 @@ el.addEventListener('wheel',e=>{
    const u=s.controlled;
    if(e.deltaY<0&&!f.wheel){
     const next=nextSquadmate(switchList(s,u),u);
-    if(!next)return toast('No available squadmates');
+    if(!next)return squadWiped();
     takeUnit(u,next);return
    }
    if(!f.wheel){
@@ -571,12 +571,17 @@ function fieldCommand(id,w){
  if(result.marks){f.detailTeam=w.team;sound.click()}
 }
 function scrollTeam(u){
- const list=switchList(s,u);
- return s.squadIds?list:list.filter(a=>dist(u,a)<=45||a.task?.leader===u)
+ const list=squadmates(s,u);
+ return s.squadIds?list:list.filter(a=>dist(u,a)<=SWITCH_RANGE||a.task?.leader===u)
+}
+function squadWiped(sync=false){
+ leave(sync);
+ f.map.zoom=53;
+ toast('Squad wiped')
 }
 function openRoster(){
  const list=switchList(s,s.controlled);
- if(!list.length){toast(s.squadIds?'No available squadmates':'No other units available');return false}
+ if(!list.length){squadWiped();return false}
  f.wheel={list,squad:f.squadIndex,time:performance.now(),index:-1,x:0,y:0};
  f.held=f.run=f.autoRun=false;f.trigger=0;
  return true
@@ -586,6 +591,7 @@ function finishSwitch(){
  f.wheel=null;
  if(!u||f.screen!=='battle')return;
  const list=switchList(s,u);
+ if(!list.length)return squadWiped();
  let next;
  if(active(w)){
   next=w.list[w.index];
@@ -593,8 +599,7 @@ function finishSwitch(){
   if(!list.includes(next))return toast('Unit no longer available')
  }else{
   const seen=[...(f.visited||[]),u.id];
-  next=switchTarget(s,u,v)?.a||(s.squadIds?list.find(a=>!seen.includes(a.id))||list[0]:nearby(list,u,seen));
-  if(!next)return toast('No nearby infantry · Hold Q for all units');
+  next=switchTarget(s,u,v)?.a||nearby(list,u,seen);
   f.visited=seen.includes(next.id)?[u.id]:seen
  }
  takeUnit(u,next)
@@ -703,9 +708,11 @@ function keydown(e){
    if(s.client){net.input();net.send('spot',{unit:u.id,angle,pitch})}
    else{const why=spot(s,u,angle,pitch,f.aim&&f.ads>.9);if(why)toast(why)}
   }else{
-   const scouts=army(s,0).filter(a=>a.kind==='sniper');
+   const candidates=u?switchList(s,u):army(s,0);
+   if(u&&!candidates.length)return squadWiped();
+   const scouts=candidates.filter(a=>a.kind==='sniper');
    const scout=scouts.filter(a=>!a.pilot).sort((a,b)=>dist(a,u||f.map)-dist(b,u||f.map))[0];
-   if(scout)enter(scout);else toast(scouts.length?'Sniper already in use':'Train a sniper at the Barracks')
+   if(scout)enter(scout);else toast(u?'No nearby sniper available':scouts.length?'Sniper already in use':'Train a sniper at the Barracks')
   }
   return
  }
@@ -1174,12 +1181,13 @@ function events(){
  s.events=[];
  if(!s.client&&s.controlled?.hp<=0){
   if(fieldMap.overview)board.chosen=[];
-  const next=$('autoSwitch').checked&&!s.over&&!fieldMap.overview&&nearby(switchList(s,s.controlled),s.controlled);
+  const list=switchList(s,s.controlled);
+  const next=$('autoSwitch').checked&&!s.over&&!fieldMap.overview&&list[0];
   if(next){
    enter(next,false);$('down').hidden=false;f.downUntil=f.clock+1.8;
    toast('Now controlling '+spec[next.kind].name+' #'+next.id)
-  }else{leave();f.map.zoom=53}
-  if(!army(s,0).length)toast('Company wiped out  /  Reinforce from HQ')
+  }else if(!list.length)squadWiped();
+  else leave()
  }
  f.selected=f.selected.filter(u=>u.hp>0&&s.men.includes(u)&&(!u.pilot||u===s.controlled));
  f.sites=f.sites.filter(b=>b.hp>0&&s.bases.includes(b));
@@ -1258,7 +1266,11 @@ async function boot(){
     }
     write('unitSide',side?'NORTH TEAM':'SOUTH TEAM');f.map.z=(side?-1:1)*(s.HQ-11);
     toast(s.ridge&&front?(town?'Bellcourt   /   Use the stairs on the right. N for orders':'Hill 317   /   Space to vault. N for orders'):(side?'North':'South')+'   /   N for orders     Tab for command     Esc for invite');return s},
-   switch:u=>u?enter(u,false,true):leave(true),exit:()=>reset(false),end:()=>pause()
+   switch:u=>{
+    if(u)enter(u,false,true);
+    else if(s.controlled?.hp<=0&&!switchList(s,s.controlled).length)squadWiped(true);
+    else leave(true)
+   },exit:()=>reset(false),end:()=>pause()
   });
   last=performance.now();requestAnimationFrame(frame)
  }catch(e){fail(e)}

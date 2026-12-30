@@ -134,17 +134,22 @@ test('Switching into a follower keeps the formation and restores prior orders on
  assert.equal(u.order,before);
  assert.equal(team[1].task,null)
 })
-test('Quick switch skips occupied, dead, remote and armored units while the wheel includes distant reserves',async()=>{
+test('Quick switch and roster include nearby tanks but skip occupied, dead and remote units',async()=>{
  const {roster,nearby,steerRoster}=await import('../transfer.js');
  const {s,u,team}=field(5);
  team[0].pilot=2;team[1].hp=0;team[4].z=110;
  const tank=m.spawn(s,0,'tank',0,33);
  const list=roster(s,u);
- assert.deepEqual(list,[tank,...team.slice(2)]);
- assert.equal(nearby(list,u),team[2]);
- assert.equal(nearby(list,u,[team[2].id]),team[3]);
+ assert.deepEqual(list,[tank,...team.slice(2,4)]);
+ assert.equal(nearby(list,u),tank);
+ assert.equal(nearby(list,u,[tank.id,team[2].id]),team[3]);
+ tank.z=u.z+45;
+ assert.ok(roster(s,u).includes(tank));
+ tank.z+=.01;
  assert.equal(nearby([tank,team[4]],u),undefined);
- const w={list:[...list,...list,...list],x:0,y:0,index:8};
+ team[2].hp=team[3].hp=0;
+ assert.deepEqual(roster(s,u),[]);
+ const w={list:[...list,...list,...list,...list],x:0,y:0,index:8};
  steerRoster(w,45,0);
  assert.equal(w.index,9)
 })

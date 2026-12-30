@@ -1,3 +1,4 @@
+import {inRange} from './transfer.js';
 import {Scorebook} from './score.js';
 import {difficulty} from './difficulty.js';
 import {equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,buildings,build,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
@@ -100,6 +101,7 @@ export class Match{
    if(m.unit===0){this.claim(p,null);return}
    let next=available(s,k).find(a=>a.id===m.unit);
    if(!next)return 'Unit already occupied or lost';
+   if(u&&!inRange(u,next))return 'Unit out of switching range';
    this.claim(p,next);return
   }
   if(m.op==='order'&&Array.isArray(m.ids)&&m.ids.length<=30&&(validPoint(s,m)||m.halt===true)){
