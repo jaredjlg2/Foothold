@@ -82,5 +82,12 @@ console.log(feed)
 assert.match(feed,/Medium tank/)
 assert.equal(new Set(feed.match(/#\d+/g)).size,3)
 await k.press('Tab');await p.waitForSelector('#dock')
+// A one-person squad has no eligible transfer even with other troops at HQ.
+await p.waitForTimeout(350)
+assert.equal(await p.locator('#cards .picked').count(),1)
+await k.press('Control+7')
+await k.press('Tab');await p.waitForSelector('#vitals')
+await up();await p.waitForSelector('#dock:visible')
+assert.match(await p.locator('#feed').innerText(),/Squad wiped/)
 assert.equal(errors.length,0)
 }finally{await b.close()}

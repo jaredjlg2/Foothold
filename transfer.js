@@ -1,8 +1,14 @@
 import {army,dist,eye,sight,spec} from './sim.js';
 import {feet} from './ridge-physics.js';
 
-export function roster(s,u){
+export const SWITCH_RANGE=45;
+export const inRange=(u,a)=>dist(u,a)<=SWITCH_RANGE;
+// Orders still reach distant squadmates. Possession stays local.
+export function squadmates(s,u){
  return army(s,u.side).filter(a=>a!==u&&!a.pilot&&(!s.squadIds||s.squadIds.has(a.id))).sort((a,b)=>dist(u,a)-dist(u,b)||a.id-b.id)
+}
+export function roster(s,u){
+ return squadmates(s,u).filter(a=>inRange(u,a))
 }
 // Stable ID order keeps movement from changing the next unit mid-cycle.
 export function nextSquadmate(list,u){
@@ -10,14 +16,12 @@ export function nextSquadmate(list,u){
  return sorted.find(a=>a.id>u.id)||sorted[0]
 }
 export function nearby(list,u,visited=[]){
- const troops=list.filter(a=>a.kind!=='tank'&&dist(u,a)<=45);
+ const troops=list.filter(a=>inRange(u,a));
  return troops.find(a=>!visited.includes(a.id))||troops[0]
 }
 export function target(s,u,v){
  let best=null,score=Infinity;
  for(const a of roster(s,u)){
-  const d=dist(u,a);
-  if(d>75)break;
   const y=feet(s,a),h=eye(a),top=v.project(a.x,y+h,a.z),base=v.project(a.x,y,a.z);
   if(!top.ok&&!base.ok)continue;
   const size=Math.abs(base.y-top.y),r=Math.max(12,size*(a.kind==='tank'?.7:.24));

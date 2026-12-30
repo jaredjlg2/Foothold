@@ -85,3 +85,11 @@ test('A full co-op match can be serialized and reaches the same victory screen o
  }
  assert.equal(clients[0].over?.winner,0);assert.deepEqual(clients[1].over,clients[0].over)
 })
+
+test('remote troops require a return to command before taking control',()=>{
+ const m=match(),p=m.players.get(1),a=p.unit,b=army(m.s,0).find(u=>!u.pilot);
+ b.x=a.x;b.z=a.z-46;
+ m.action(1,{op:'take',unit:b.id,rev:1});assert.equal(p.unit,a);
+ m.action(1,{op:'take',unit:0,rev:2});assert.equal(p.unit,null);
+ m.action(1,{op:'take',unit:b.id,rev:3});assert.equal(p.unit,b)
+});
