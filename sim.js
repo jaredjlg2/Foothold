@@ -157,9 +157,11 @@ export function build(s,k,type,x,z,commander,facing=s.sides[k].facing??k*2){
  pay(s,k,type);const site=makeBase(s,k,type,x,z,false,facing);
  s.scores.assign(site,commander,k);s.sides[k].built++;return true
 }
-export function train(s,k,type,commander){
+export function train(s,k,type,commander,site){
  if(!spec[type]?.from||reason(s,k,type))return false;
- let b=ready(s,k,spec[type].from).sort((a,b)=>a.queue.length-b.queue.length)[0];pay(s,k,type);
+ const pool=ready(s,k,spec[type].from).filter(b=>b.queue.length<4);
+ const b=pool.find(b=>b.id===site)||pool.sort((a,b)=>a.queue.length-b.queue.length)[0];
+ pay(s,k,type);
  const work={kind:type,left:spec[type].time};
  s.scores.assign(work,commander,k);b.queue.push(work);return true
 }
@@ -585,6 +587,8 @@ function acquire(s,u){
   if(u.kind==='sniper'&&(o.building||o.kind==='tank'))continue;
   if(support&&(o.building||o.kind==='tank'||!inLane(u,mark,o)))continue;
   if(u.kind==='bunker'&&(Math.cos(heading(u,o)-mgAngle(u.facing??u.side*2))<MG_COS||o.kind==='tank'||o.building))continue;
+  // An explicit map target takes precedence over autonomous role scoring.
+  if(u.order?.byMap&&u.order.target===o&&sight(s,u,o))return o;
   let heavy=u.kind==='rocket'||u.kind==='tank';
   let score;
   if(blood){
@@ -710,7 +714,8 @@ function updateBot(s,u,dt){
   let d=dist(u,v);u.angle=heading(u,v);u.pitch=Math.atan2(feet(s,v)+(v.building?1.5:eye(v)*.78)-feet(s,u)-eye(u),d);
   if(d<=1.44&&u.kind!=='tank'&&v.kind!=='tank'&&!v.building&&u.meleeWait<=0&&closeTarget(s,u,false)&&melee(s,u))return;
   autoFire(s,u,v,d);
-  if(!['follow','wide','close','move'].includes(u.task?.role)&&(!u.order||((!u.order.target||u.order.target===v)&&!(u.kind==='assault'&&d>13&&u.suppressed<=0)&&!(v.kind==='tank'&&!['tank','rocket'].includes(u.kind)&&!u.order.target))))return;
+  const closeForAT=u.kit==='atKit'&&u.order?.target===v&&v.kind==='tank'&&d>19;
+  if(!closeForAT&&!['follow','wide','close','move'].includes(u.task?.role)&&(!u.order||((!u.order.target||u.order.target===v)&&!(u.kind==='assault'&&d>13&&u.suppressed<=0)&&!(v.kind==='tank'&&!['tank','rocket'].includes(u.kind)&&!u.order.target))))return;
  }
  let o=u.order;if(!o||securing)return;
  if(o.target?.hp<=0){nextLeg(u);return}

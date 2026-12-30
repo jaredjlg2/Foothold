@@ -606,3 +606,54 @@ body:has(#game:not([hidden]) #tactical:not([hidden])) #grade {
  #tactical nav {gap:3px;justify-content:space-between}
  #tactical nav button {padding-inline:2px;letter-spacing:.03em}
 }
+
+
+/* The right rail stays below match status and clear of the production dock. */
+#tactical #keyline {
+ --row:clamp(20px,calc((100vh - 415px)/12),33px);
+ inset:124px 10px auto auto;transform:none;width:134px;
+ max-height:calc(100vh - 302px);overflow-y:auto;scrollbar-width:thin;
+ padding:6px;display:block;pointer-events:auto;white-space:normal;
+}
+#tactical:has(#dock[hidden]) #keyline {max-height:calc(100vh - 134px)}
+#keyline #foldOrders,#keyline #foldDock {
+ display:flex;align-items:center;justify-content:space-between;width:100%;
+ font-size:11px;height:24px;color:#dec692;letter-spacing:.1em;font-weight:600;padding:0 5px;
+}
+#keyline #foldOrders b {font:20px Arial}
+#keyline #foldDock {letter-spacing:.03em;color:#bcc6c4;margin-top:4px}
+#tactical #keyline.folded {width:88px;padding:3px}
+#keyline.folded section,#keyline.folded #foldDock {display:none}
+#keyline .stripHead {font-size:10px;color:#c3c8bb;letter-spacing:.06em;padding:4px 2px 6px;border-top:1px solid var(--line)}
+#groups,#keyline .march {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+#keyline .march {grid-template-columns:1fr;margin-top:7px}
+#groups button,#tactical #keyline .march button {
+ display:flex;align-items:center;justify-content:flex-start;gap:5px;
+ padding:0 6px;height:var(--row);font-size:12px;border:1px solid #bfc4ae38;
+}
+#groups button {justify-content:center;padding:0;gap:3px;background:#0e181b92;color:#909e9c}
+#groups small {font-size:9px;line-height:11px}
+@media(min-height:760px){#groups button.saved {flex-direction:column;gap:0}}
+#groups button:not(.saved) small {display:none}
+#groups button.saved {color:#cbeafa;background:#233c49;border-color:#86bcd573}
+#groups button[aria-pressed=true],#keyline button[data-direct][aria-pressed=true] {background:#624625;color:#ffdfa0;border-color:#f7cf82}
+#groups button:hover,#tactical #keyline button:enabled:hover {border-color:#ecd3a6;color:white;background-color:#47564f}
+#tactical #keyline .march button:disabled {opacity:.45}
+#keyline kbd {font:600 10px Bahnschrift,Arial;letter-spacing:0;padding:2px 3px;min-width:17px;text-align:center}
+#tactical #cards .site {color:#e7cd95;border-color:#97845e;background:#413b2e}
+#tactical #cards .site.picked {border-color:#ffdb98;background:#705632;color:#fff1d6}
+#tactical #cards.large {max-height:39px;overflow-y:auto;grid-auto-rows:17px}
+#tactical #tip {bottom:180px;right:max(155px,calc((100% - 1120px)/2))}
+#tactical:has(#dock[hidden]) #turnNest {bottom:12px}
+@media(max-height:700px),(max-width:900px){
+ #tactical #keyline {width:119px;padding:4px;right:6px}
+ #keyline #foldOrders,#keyline #foldDock {height:19px}
+ #keyline .stripHead {display:none}
+ #keyline .march,#groups {gap:2px}
+ #keyline .march {margin-top:4px}
+ #tactical #keyline .march button {font-size:11px;gap:2px;padding:0 4px}
+ #tactical #keyline kbd {padding:0;border:0;color:#dac99f}
+}
+@media(max-height:650px){
+ #tactical #keyline {--row:clamp(18px,calc((100vh - 378px)/12),22px)}
+}

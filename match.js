@@ -115,7 +115,7 @@ export class Match{
    return equip(s,k,available(s,k).filter(a=>m.ids.includes(a.id)),m.kind)
   }
   if(m.op==='train'&&[...units,...support].includes(m.kind)){
-   return train(s,k,m.kind,p.id)?spec[m.kind].name+' queued':reason(s,k,m.kind)||'Cannot queue that unit'
+   return train(s,k,m.kind,p.id,m.site)?spec[m.kind].name+' queued':reason(s,k,m.kind)||'Cannot queue that unit'
   }
   if(m.op==='build'&&buildings.includes(m.kind)&&validPoint(s,m)){
    return build(s,k,m.kind,m.x,m.z,p.id,m.facing)?spec[m.kind].name+' under construction':'Site blocked or insufficient resources'

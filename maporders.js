@@ -59,7 +59,8 @@ export function sendTeam(s,chosen,p,{fast=false,target=null,contact=null,halt=fa
   for(let a of troops){dismiss(a);a.order=null;a.path=[];a.aim=null;a.scan=0}
  }else{
   // Enemy infantry orders use the last reported position. Only acquire a live target in sight.
-  const flag=!fast&&!contact&&!target&&s.points.find(a=>dist(a,p)<4);
+  const flag=!fast&&!contact&&!target&&s.points.reduce((best,a)=>
+   dist(a,p)<(best?dist(best,p):4)?a:best,null);
   for(const leg of command(s,troops,p.x,p.z,target,fast,append)){
    if(!leg)continue;
    leg.byMap=true;

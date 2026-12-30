@@ -33,7 +33,28 @@
     <div id="queue"></div>
    </section>
   </div>
-  <div id="tip" hidden></div><button id="turnNest" hidden title="Shift + R rotates counterclockwise">↻ Rotate 90° &nbsp; <kbd>R</kbd></button><div id="keyline"><div class="march"><button data-march="move" title="Ignore enemies until arrival"><kbd>G</kbd> Move</button><button data-march="attack" title="Engage enemies and secure targeted flags before continuing"><kbd>F</kbd> Attack-move</button></div><span>Right-click to order　 <b>Shift</b> Queue　 <b>X</b> Halt　 <b>H</b> HQ</span></div>
+  <div id="tip" hidden></div><button id="turnNest" hidden title="Shift + R rotates counterclockwise">↻ Rotate 90° &nbsp; <kbd>R</kbd></button>
+  <div id="keyline">
+   <button id="foldOrders" aria-expanded="true" aria-controls="controlGroups directOrders" title="O toggles orders · B toggles the bottom dock">ORDERS <b>›</b></button>
+   <section id="controlGroups" aria-label="Control groups">
+    <div class="stripHead" title="Ctrl + number or right-click to assign. Double-tap to center.">GROUPS · Ctrl 1–9</div>
+    <div id="groups"></div>
+   </section>
+   <section id="directOrders" aria-label="Tactical orders">
+    <div class="march">
+     <button data-march="move" title="Pass enemies en route"><kbd>G</kbd>Move</button>
+     <button data-march="attack" title="Attack-move and secure targeted flags"><kbd>F</kbd>Attack</button>
+     <button data-direct="capture" title="Capture the nearest neutral or hostile objective"><kbd>C</kbd>Capture</button>
+     <button data-direct="hunt" title="Anti-tank teams seek armor. Other troops seek infantry."><kbd>Q</kbd>Hunt by role</button>
+     <button data-direct="armor" title="Send tanks and anti-tank troops after the nearest enemy tank"><kbd>T</kbd>Armor</button>
+     <button data-direct="infantry" title="Each unit targets its nearest enemy soldier"><kbd>N</kbd>Infantry</button>
+     <button data-direct="focus" title="Focus fire on one enemy unit or building. Esc cancels."><kbd>Z</kbd>Focus</button>
+     <button data-direct="halt" title="Cancel all orders and defend here"><kbd>X</kbd>Halt</button>
+     <button data-direct="retreat" title="Withdraw to headquarters"><kbd>R</kbd>Retreat</button>
+    </div>
+   </section>
+   <button id="foldDock" aria-expanded="true" aria-controls="dock" title="Toggle bottom dock [B]">Hide dock <kbd>B</kbd></button>
+  </div>
  </div>
  <div id="first" hidden>
   <aside id="fieldmap" aria-label="First-person minimap">
@@ -142,8 +163,8 @@
   </div>
   <div id="help">
    <div><h4>COMMAND <kbd>TAB</kbd></h4>
-    <p>Drag to select. Choose G to move past enemies or F to fight along the way. Right-click a destination. Shift + right-click queues up to 12 stops. Attack-move secures targeted flags before continuing. X cancels the route.</p>
-    <dl><dt>W A S D · Wheel</dt><dd>Pan · Zoom</dd><dt>Space · H</dt><dd>Select all · Go to HQ</dd><dt>4 · 5 · 6</dt><dd>Select west · center · east</dd><dt>R · X · E</dt><dd>Retreat · Halt · Smoke at cursor</dd><dt>1 · 2 · 3</dt><dd>Reinforce · Build · Support</dd><dt>Double-click</dt><dd>Enter a friendly unit</dd></dl>
+    <p>Drag over troops and buildings. Shift-click toggles one, Ctrl-click selects its type. Save with Ctrl or Alt + 1–9, or right-click a group. Shift + right-click a group clears it. Press its number to recall, double-tap to center. Shift adds to selection. Unassigned numbers keep their shortcuts.</p>
+    <dl><dt>W A S D · Wheel</dt><dd>Pan · Zoom</dd><dt>Space · H</dt><dd>Select all · Go to HQ</dd><dt>4 · 5 · 6</dt><dd>Select west · center · east</dd><dt>R · X · E</dt><dd>Retreat · Halt · Smoke at cursor</dd><dt>1 · 2 · 3</dt><dd>Reinforce · Build · Support</dd><dt>G · F</dt><dd>Move · Attack-move. Right-click to order. Shift queues up to 12 stops.</dd><dt>C · Q</dt><dd>Capture nearest objective · Hunt by role</dd><dt>T · N · Z</dt><dd>Hunt armor · Hunt infantry · Focus fire on click</dd></dl>
    </div>
    <div><h4>FIRST PERSON <kbd>TAB</kbd></h4>
     <p>Click to capture the mouse. Click for each rifle shot or hold to fire the Thompson. Shift steadies your aim. Tap G to throw or hold G to see the arc. Release to throw or right-click to cancel.</p>
