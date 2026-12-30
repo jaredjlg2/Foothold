@@ -1,4 +1,4 @@
-import {aerial} from './commander/aerial.js';
+import {aerial} from './commander-aerial.js';
 import {RIVER} from './front.js';
 import * as T from 'three';
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';

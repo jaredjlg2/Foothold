@@ -1,4 +1,4 @@
-// Run from the repo root after node build.mjs --commander.
+// Run from the repo root after node build.mjs.
 // PLAYWRIGHT_PATH can point to a local playwright-core/index.mjs file URL.
 import {pathToFileURL} from 'node:url';
 import {mkdir} from 'node:fs/promises';
@@ -12,12 +12,12 @@ try{
  const errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
- await page.goto(pathToFileURL('Foothold.html').href);
+ await page.goto(process.argv[2]||pathToFileURL('Foothold.html').href);
  await page.waitForSelector('#deploy:enabled');
  assert.equal(await page.locator('[data-engine=v4]').getAttribute('aria-pressed'),'true');
  await page.click('#deploy');
  await page.waitForSelector('#dock');
- assert.match(await page.locator('[data-buy=rifle] svg').evaluate(e=>getComputedStyle(e).backgroundImage),/data:image\/webp/);
+ assert.match(await page.locator('[data-buy=rifle] svg').evaluate(e=>getComputedStyle(e).backgroundImage),/data:image\/webp|assets\/equipment\.webp/);
  const screenshot=async name=>{
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
   await page.screenshot({path:dir+'/'+name+'.jpg',quality:94});

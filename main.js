@@ -1,4 +1,4 @@
-import {contact,sector} from './commander/symbols.js';
+import {contact,sector} from './commander-symbols.js';
 import {engineMenu,soloEngine} from './engine-menu.js';
 import {savedPreset} from './quality.js';
 import {glass,markers} from './optic.js';

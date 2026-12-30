@@ -84,7 +84,12 @@ export async function readyAssets(){
     if(!res.ok)throw Error('Missing asset '+file);
     return new Uint8Array(await res.arrayBuffer())
    };
-   if(type==='wav'){
+   if(file==='equipment.webp'){
+    const sheet=new Image();
+    sheet.src=url||'data:image/webp;base64,'+data[file];
+    await sheet.decode();
+    document.getElementById('tactical').style.setProperty('--equipment','url("'+sheet.src+'")');
+   }else if(type==='wav'){
     samples[name]=await bytesFor()
    }else if(type==='webp'){
     let m=maps[name]=await textureLoader.loadAsync(url||'data:image/webp;base64,'+data[file]);
