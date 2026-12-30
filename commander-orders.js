@@ -48,7 +48,7 @@ export const roleOrders=[
  {id:'armor',name:'Hunt tanks',key:2,hint:'Hunt the nearest tank. Infantry close to grenade range.'},
  {id:'infantry',name:'Infantry',key:3,hint:'Hunt the nearest enemy soldier.'},
  {id:'capture',name:'Capture',key:4,hint:'Take the nearest neutral or enemy objective.'},
- {id:'defend',name:'Defend',key:5,hint:'Find cover near your mark and fire on nearby enemies.'},
+ {id:'defend',name:'Defend',key:5,hint:'Move to the nearest sandbags, wall corner or building. Crouch and defend the position.'},
  {id:'escort',name:'Escort',key:6,hint:'Protect the friendly unit in your sights, or follow you.'},
  {id:'retreat',name:'Retreat',key:7,hint:'Return to headquarters and stay to heal.'},
  {id:'focus',name:'Focus fire',key:8,hint:'Concentrate fire on the enemy in your sights.'}

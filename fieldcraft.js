@@ -223,8 +223,33 @@ export function incoming(s,from,to){
 export function defensePost(s,u,anchor,threat){
  const tank=u.kind==='tank',pad=tank?u.r+.45:.84,spots=[];
  const back=dist(u,anchor)>2?u:hq(s,u.side)||u;
+ function consider(p,b,corner){
+  if(dist(p,anchor)>10||Math.abs(p.x)>s.X-u.r||Math.abs(p.z)>s.Z-u.r)return;
+  if(near(s,p.x,p.z).some(o=>inside(p.x,p.z,o,u.r+.1)))return;
+  if(s.men.some(a=>a!==u&&a.side===u.side&&a.hp>0&&
+   (dist(a,p)<a.r+u.r+.42||a.post&&dist(a.post,p)<a.r+u.r+.42)))return;
+  if(threat){
+   // Low cover goes between the soldier and target. A high wall must
+   // stay beside the firing lane so nobody tries to shoot through it.
+   if(!corner&&rayBox(p.x,p.z,threat.x-p.x,threat.z-p.z,b)>=1)return;
+   if(!sight(s,{...p,kind:u.kind,height:1.61},threat))return
+  }
+  spots.push({...p,barrier:b,score:dist(u,p)+dist(anchor,p)*.4})
+ }
  for(const b of s.props){
-  if(!['bags','wall','rail'].includes(b.kind)||b.h<.55||b.h>=(tank?2.25:1.5))continue;
+  if(b.air||b.routeOnly||b.pass||b.h<.55)continue;
+  if(b.h>=(tank?2.25:1.5)){
+   if(!['wall','home','church','cabin','shed','warehouse','facade','casemate'].includes(b.kind))continue;
+   if(Math.abs(b.x-anchor.x)>b.w/2+10+pad||Math.abs(b.z-anchor.z)>b.d/2+10+pad)continue;
+   for(const dx of [-1,1])for(const dz of [-1,1]){
+    const x=b.x+dx*b.w/2,z=b.z+dz*b.d/2;
+    consider({x:x+dx*pad,z:z+dz*pad},b,true);
+    consider({x:x+dx*pad,z:z-dz*Math.min(.6,b.d/2)},b,true);
+    consider({x:x-dx*Math.min(.6,b.w/2),z:z+dz*pad},b,true)
+   }
+   continue
+  }
+  if(!['bags','wall','rail'].includes(b.kind))continue;
   const wide=b.w>=b.d,len=wide?b.w:b.d;
   if(dist(b,anchor)>len/2+12)continue;
   const side=p=>wide?p.z-b.z:p.x-b.x;
@@ -233,13 +258,7 @@ export function defensePost(s,u,anchor,threat){
   for(let i=0;i<n;i++){
    const offset=((i+.5)/n-.5)*len;
    const p={x:b.x+(wide?offset:sign*(b.w/2+pad)),z:b.z+(wide?sign*(b.d/2+pad):offset)};
-   if(dist(p,anchor)>10||Math.abs(p.x)>s.X-u.r||Math.abs(p.z)>s.Z-u.r)continue;
-   if(near(s,p.x,p.z).some(o=>inside(p.x,p.z,o,u.r+.1)))continue;
-   if(s.men.some(a=>a!==u&&a.side===u.side&&a.hp>0&&
-    (dist(a,p)<a.r+u.r+.42||a.post&&dist(a.post,p)<a.r+u.r+.42)))continue;
-   if(threat&&(rayBox(p.x,p.z,threat.x-p.x,threat.z-p.z,b)>=1||
-      !sight(s,{...p,kind:u.kind,height:1.61},threat)))continue;
-   spots.push({...p,barrier:b,score:dist(u,p)+dist(anchor,p)*.4})
+   consider(p,b,false)
   }
  }
  spots.sort((a,b)=>a.score-b.score);
