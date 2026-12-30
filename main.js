@@ -376,6 +376,7 @@ mini.onpointermove=e=>{if(e.buttons===1){let p=minimap(e);center(p.x,p.z)}};
 function sniperScope(){
  return s.controlled?.kind==='sniper'&&!emplaced(s,s.controlled)
 }
+const dragThreshold=5;
 function onDown(e){
  if(f.screen!=='battle')return;
  if(!scorePanel.hidden){closeScores();return}
@@ -428,27 +429,34 @@ function onDown(e){
   }
   return
  }
- if(e.button===0||e.button===1)f.drag={x,y,button:e.button,cx:f.map.x,cz:f.map.z}
+ if(e.button===0||e.button===1)f.drag={x,y,button:e.button,cx:f.map.x,cz:f.map.z,boxed:false,unit:e.button===0?pickUnit(x,y,0)?.id:null}
 }
 function onUp(e){
  if(e.button===0)f.held=false;if(e.button===2&&!sniperScope()&&!tapAim.checked)f.aim=false;
  if(s.client&&s.controlled)net.input();
- if(!f.drag||s.controlled)return;
+ if(!f.drag||s.controlled||e.button!==f.drag.button)return;
  let a=f.drag,x=e.clientX,y=e.clientY;f.drag=null;
  if(a.button!==0)return;
  let group=[];
- const single=Math.hypot(x-a.x,y-a.y)<7;
+ // Crossing the drag threshold once commits to a box, even on a return trip.
+ const single=!a.boxed&&Math.hypot(x-a.x,y-a.y)<dragThreshold;
  if(single){
-  let u=pickUnit(x,y,0);
+  const u=a.unit==null?pickUnit(x,y,0):[...s.men,...s.bases].find(o=>o.id===a.unit&&o.hp>0&&!o.pilot&&!o.side);
+  if(u&&!u.building&&!e.ctrlKey&&!e.shiftKey){enter(u);return}
   if(u)group=e.ctrlKey?[...army(s,0),...bases(s,0)].filter(a=>a.kind===u.kind):[u]
- }else group=[...army(s,0),...bases(s,0)].filter(u=>{
-  let p=v.project(u.x,feet(s,u)+1,u.z);return p.ok&&(p.x-a.x)*(p.x-x)<=0&&(p.y-a.y)*(p.y-y)<=0
- });
+ }else{
+  const inBox=(p,offset=0)=>p.ok&&(p.x-a.x)*(p.x-x)<=0&&(p.y-offset-a.y)*(p.y-offset-y)<=0;
+  group=[...army(s,0),...bases(s,0)].filter(u=>{
+   const ground=feet(s,u);
+   if(inBox(v.project(u.x,ground+1,u.z)))return true;
+   return !u.building&&inBox(v.project(u.x,ground+(u.kind==='tank'?3.49:2.07),u.z),f.map.zoom>159?4:16)
+  })
+ }
  select(mergeSelection(selection(),group,e.shiftKey,single&&!e.ctrlKey));if(group.length)sound.click()
 }
 el.addEventListener('mousedown',onDown);
 window.addEventListener('mouseup',onUp);
-el.ondblclick=e=>{if(f.screen==='battle'&&!s.controlled&&!f.place){const u=pickUnit(e.clientX,e.clientY,0);if(u?.building){select([u]);frameSelection([u]);tab(0)}else enter(u)}};
+el.ondblclick=e=>{if(f.screen==='battle'&&!s.controlled&&!f.place){const u=pickUnit(e.clientX,e.clientY,0);if(u?.building){select([u]);frameSelection([u]);tab(0)}}};
 function rawLook(e){
  if(f.screen==='battle'&&s.controlled&&document.pointerLockElement===el&&!fieldMap.overview&&!f.wheel&&motion.rawMove(e)){
   look(f,s.controlled,e.movementX,e.movementY)
@@ -457,6 +465,7 @@ function rawLook(e){
 window.addEventListener('mousemove',e=>{
  if(!motion.mouseMove()||f.screen!=='battle')return;
  pointer.x=e.clientX;pointer.y=e.clientY;
+ if(f.drag?.button===0&&Math.hypot(pointer.x-f.drag.x,pointer.y-f.drag.y)>=dragThreshold)f.drag.boxed=true;
  let u=s.controlled;
  if(fieldMap.overview)return;
  if(u&&f.wheel?.scrollOrders){
@@ -798,9 +807,9 @@ $('cards').onclick=e=>{
  let id=Number(e.target.closest('[data-id]')?.dataset.id),u=[...s.men,...s.bases].find(u=>u.id===id);
  if(u&&e.ctrlKey)select([...army(s,0),...bases(s,0)].filter(a=>a.kind===u.kind));
  else if(u&&e.shiftKey)select(mergeSelection(selection(),[u],true,true));
- else if(u){select([u]);center(u.x,u.z)}
+ else if(u?.building){select([u]);center(u.x,u.z)}
+ else if(u)enter(u)
 };
-$('cards').ondblclick=()=>enter(f.selected[0]);
 $('flags').onclick=e=>{let p=s.major[+e.target.dataset.i];if(p){center(p.x,p.z);f.map.zoom=67}};
 $('flags').oncontextmenu=e=>{
  let p=s.major[+e.target.dataset.i];
@@ -934,7 +943,7 @@ function tactical(){
  markers(c,s,v,null,false);
  for(let a of f.orders)ring(a.x,a.z,1+(1.35-a.t)*1.28,a.attack?'#f6846a':'#ebdf9b',2);
  for(let a of s.arty)ring(a.x,a.z,2.5,'#ffac61',1.7);
- if(f.drag?.button===0){let x=f.drag.x,y=f.drag.y;c.fillStyle='#93cdff21';c.fillRect(x,y,pointer.x-x,pointer.y-y);c.strokeStyle='#cde4e4';c.lineWidth=1;c.strokeRect(x,y,pointer.x-x,pointer.y-y)}
+ if(f.drag?.boxed){let x=f.drag.x,y=f.drag.y;c.fillStyle='#93cdff21';c.fillRect(x,y,pointer.x-x,pointer.y-y);c.strokeStyle='#cde4e4';c.lineWidth=1;c.strokeRect(x,y,pointer.x-x,pointer.y-y)}
  drawMap()
 }
 function fragGuide(u,x,y){
@@ -1104,7 +1113,7 @@ function updateUI(){
   const troops=n+' unit'+(n===1?'':'s');
   const first=f.selected[0];
   write('sel',m?(n?troops+' + '+sites:m===1?spec[f.sites[0].kind].name:sites):
-   !n?'Select a unit':n===1?spec[first.kind].name+(first.kit?' · '+kits[first.kit].name:''):troops+' selected');
+   !n?'Click to fight · Drag to select':n===1?spec[first.kind].name+(first.kit?' · '+kits[first.kit].name:''):troops+' selected');
   $('possess').disabled=!n&&!m&&!roster.some(u=>!u.building);
   $('possess').innerHTML=(!n&&m?'CENTER SITES':'TAKE CONTROL')+' <kbd>TAB</kbd>';
   $('cards').classList.toggle('large',roster.length>12);
