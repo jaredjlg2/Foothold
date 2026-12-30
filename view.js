@@ -1,10 +1,11 @@
+import {cinema} from './cinema.js';
 import * as T from 'three';
 import {PI,V,group,canvas,flag,windTime,bake,makeMats,dispose,col,rock,box,cyl} from './mesh.js';
 import {Fragments} from './particles.js';
 import {Arms} from './arms.js';
 import {OPTIC} from './marksman.js';
 import {aimAngles,damp} from './combat.js';
-import {armor,soldier,weapon} from './library.js';
+import {maps,armor,soldier,weapon} from './library.js';
 import {structures,building} from './world.js';
 import {terrain,forest,undergrowth} from './land.js';
 import {detailLevels} from './figures.js';
@@ -24,15 +25,15 @@ export class View {
   const w=this.scene=new T.Scene();w.background=new T.Color(0xd8c5aa);w.fog=new T.FogExp2(0xc2bfb3,.0132);
   this.camera=new T.PerspectiveCamera(54,1,.073,900);
   this.armScene=new T.Scene();this.armCam=new T.PerspectiveCamera(60,1,.017,7);
-  let key=this.sun=new T.DirectionalLight(0xffe1bc,3.22);
+  let key=this.sun=new T.DirectionalLight(0xffd49b,4.13);
   key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.normalBias=.024;key.shadow.bias=-.000115;
   Object.assign(key.shadow.camera,{left:-50,right:50,top:50,bottom:-50,near:1,far:210});key.shadow.camera.updateProjectionMatrix();
-  w.add(new T.HemisphereLight(0xcfe2fa,0xd6c5a9,2.24),key,key.target);
+  w.add(new T.HemisphereLight(0xc7dfff,0xd8b990,2.16),key,key.target);
   let gunLight=this.keyLight=new T.DirectionalLight(0xffefd3,3.4);gunLight.position.set(-2,4,2);
   let rim=this.edgeLight=new T.DirectionalLight(0xd4e6ff,2.7);rim.position.set(3,4,-2);
   this.armScene.add(this.gunSky=new T.HemisphereLight(0xdbeafa,0xc9b498,1.77),gunLight,rim);
   makeMats();
-  this.sky=sky(w);this.maps=new Map();this.loadMap(s);
+  this.sky=sky(w,maps.cloudbank);this.maps=new Map();this.loadMap(s);
   this.objects=new Map();this.assets=new Map();this.guns={};
   for(let k of ['tank','rifle','rocket','assault','sniper']){let p=weapon(k);p.visible=false;this.armScene.add(p);this.guns[k]=p}
   this.mounted=mountedGun(this.armScene);
@@ -104,18 +105,26 @@ export class View {
    for(let k of [-1,1])this.puff(this.land==='ridge'?31*k:-19,this.land==='ridge'?13:1,(this.land==='ridge'?45:133)*k,0x383833,3.6,8,i*.275)
   }
  }
- performanceMode(enabled){
-  if(this.fast===enabled)return;
+ performanceMode(enabled,ultra=false){
+  if(this.fast===enabled&&this.ultra===ultra)return;
+  this.ultra=ultra;
+  if(ultra&&this.renderer.extensions.has('EXT_color_buffer_float')){
+   this.cinema=cinema(this)
+  }else{
+   this.cinema?.dispose();
+   this.cinema=null
+  }
   this.fast=enabled;this.resolution()
  }
  adapt(elapsed){
-  if(this.budget.sample(elapsed))this.resolution()
+  if(!this.ultra&&this.budget.sample(elapsed))this.resolution()
  }
  resolution(){
   const w=this.width,h=this.height;
-  const ratio=Math.min(devicePixelRatio,1.35,Math.sqrt(2200000/(w*h)));
-  const scale=this.fast?Math.min(.75,this.budget.scale*.86):this.budget.scale;
-  this.renderer.setDrawingBufferSize(w,h,ratio*scale)
+  const ratio=Math.min(devicePixelRatio,1.35,Math.sqrt((this.ultra?3700000:2200000)/(w*h)));
+  const scale=this.ultra?1:this.fast?Math.min(.75,this.budget.scale*.86):this.budget.scale;
+  this.renderer.setDrawingBufferSize(w,h,ratio*scale);
+  this.cinema?.resize()
  }
  resize(){
   let w=this.width=innerWidth,h=this.height=innerHeight;
@@ -321,7 +330,7 @@ export class View {
   cam.updateProjectionMatrix();cam.updateMatrixWorld();this.sky.position.copy(cam.position);this.sky.scale.setScalar(.71);
   let a=fp?u:title?(s.ridge?{x:-106,z:30}:{x:0,z:s.ffa?homePoint(0).z:s.HQ-22}):rts;
   this.special?.(s,a,fp||title,t);
-  const extent=fp?31:52;
+  const extent=fp?24:52;
   if(this.sun.shadow.camera.right!==extent){
    Object.assign(this.sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
    this.sun.shadow.camera.updateProjectionMatrix()
@@ -331,18 +340,18 @@ export class View {
    const trench=s.ridge&&bay(a.x,a.z);
    const light=inside?.35:trench?.73:s.ridge?.91:1;
    ambient.value=damp(ambient.value,light,10,dt);
-   this.keyLight.position.set(-53,67,-62).applyQuaternion(cam.quaternion.clone().invert());
-   this.keyLight.intensity=ambient.value*3.6;
+   this.keyLight.position.set(-53,49,-62).applyQuaternion(cam.quaternion.clone().invert());
+   this.keyLight.intensity=ambient.value*3.85;
    this.keyLight.color.set(inside?0xffb05a:s.ridge?0xffddb2:0xffe9cc);
    this.gunSky.intensity=1.24+ambient.value*.72;
    this.edgeLight.position.set(2.6,2.9,-1.6);
-   this.edgeLight.intensity=ambient.value*1.51
+   this.edgeLight.intensity=ambient.value*1.82
   }
   this.sky.visible=fp||title;this.scene.background.set(fp||title?0xd8c5aa:0x222a25);
-  this.scene.fog.color.set(fp||title?(s.ridge?0xc1c1bc:0xcbc8ba):0x797d72);
-  this.scene.fog.density=(fp||title)?.0136*(1-(u?.kind==='sniper'&&fp&&!emplaced(s,u)?.52*f.ads:0)):.0043*Math.min(1,52/rts.zoom);
+  this.scene.fog.color.set(fp||title?(s.ridge?0xb8c2c7:0xc3ccd1):0x797d72);
+  this.scene.fog.density=(fp||title)?.0144*(1-(u?.kind==='sniper'&&fp&&!emplaced(s,u)?.52*f.ads:0)):.0043*Math.min(1,52/rts.zoom);
   let alt=fp||title?2:rts.zoom;
-  const lighter=this.fast||this.budget.level>=2;
+  const lighter=this.fast||(!this.ultra&&this.budget.level>=2);
   this.forest(a.x,a.z,alt,lighter);this.grass(a.x,a.z,alt,lighter);
   for(let [obj,v] of this.objects)if(obj.hp<=0){this.scene.remove(v.p,v.shadow);this.objects.delete(obj)}
   for(let o of [...s.bases,...s.men]){
@@ -408,11 +417,12 @@ export class View {
     Math.abs(a.x-this.shadowX)>4||Math.abs(a.z-this.shadowZ)>4){
    const focusX=a.x+(fp?Math.sin(u.angle)*8:0),focusZ=a.z-(fp?Math.cos(u.angle)*8:0);
    this.sun.target.position.set(Math.round(focusX),Math.round(this.ground(a.x,a.z)),Math.round(focusZ));
-   this.sun.position.copy(this.sun.target.position).add(V(-53,67,-62));
+   this.sun.position.copy(this.sun.target.position).add(V(-53,49,-62));
    renderer.shadowMap.needsUpdate=true;
    this.shadowSubject=subject;this.shadowAge=0;this.shadowX=a.x;this.shadowZ=a.z
   }
-  renderer.clear();renderer.render(this.scene,cam);
+  if(this.cinema)this.cinema.render(this.sky.visible);
+  else{renderer.clear();renderer.render(this.scene,cam)}
   if(fp){
    const active=emplaced(s,u)&&!f.frag;
    this.arms.update(u,f,dt);

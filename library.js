@@ -9,7 +9,7 @@ import {clamp} from './sim.js';
 
 export const art={},maps={};
 const guns={rifle:'garand',rocket:'bazooka',assault:'thompson'};
-function stride(g){
+export function stride(g){
  let p=g.attributes.position;
  const target=sign=>{
   let a=new Float32Array(3*p.count);
@@ -116,7 +116,10 @@ export async function readyAssets(){
     'vec3 q=pointOnHull*1.48;',
     'vec3 wt=abs(normalize(cross(dFdx(q),dFdy(q)))); wt*=wt;',
     'float patina=dot(wt,vec3(texture2D(map,q.zy).r,texture2D(map,q.xz).r,texture2D(map,q.xy).r));',
-    'diffuseColor.rgb*=vec3(.87,.90,.98)*(.39+patina*.59);',
+    'vec3 chipped=texture2D(map,(q.xy+q.zy)*.68).rgb;',
+    'float wear=smoothstep(.27,.66,patina+chipped.g*.18);',
+    'diffuseColor.rgb*=vec3(.94,.87,.76)*(.43+patina*.81);',
+    'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.21,.164,.105),wear*.27);',
     'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.067,.047,.023),clamp(.67-q.y*.68,0.,.45));'
    ].join('\n'))
   }
@@ -142,6 +145,23 @@ export function armor(side){
  }
  bake(skirts);skirts.visible=false;
  if(!side){
+  const rack=group(hull);
+  for(let side of [-1,1]){
+   box(rack,side*1.44,1.17,0,.19,.087,5.45,0x535542,'steel');
+   for(let i=0;i<6;i++){
+    const z=-2.1+i*.83;
+    cyl(rack,side*1.43,.56,z,.326,.09,0x36352e,'steel',16,1,0,PI/2);
+    cyl(rack,side*1.493,.56,z,.182,.08,0x69634c,'steel',12,1,0,PI/2);
+    cyl(rack,side*1.546,.56,z,.082,.065,0x383328,'steel',10,1,0,PI/2)
+   }
+   for(let z of [.63,1.46,2.29]){
+    box(rack,side*1.38,1.49,z,.31,.47,.76,0x877457,'cloth');
+    for(const dz of [-.24,.24])box(rack,side*1.39,1.49,z+dz,.35,.51,.061,0x403b2b,'cloth')
+   }
+  }
+  cyl(rack,0,1.76,2.83,.235,2.55,0x89795b,'cloth',16,1,0,PI/2);
+  for(const x of [-.91,.91])cyl(rack,x,1.76,2.83,.251,.09,0x40352b,'cloth',12,1,0,PI/2);
+  bake(rack);
   let shape=new T.Shape();
   for(let j=0;j<10;j++){let a=j*PI/5,r=j%2?.116:.277;shape[j?'lineTo':'moveTo'](Math.sin(a)*r,Math.cos(a)*r)}
   let g=new T.ShapeGeometry(shape),mat=new T.MeshStandardMaterial({color:0xd5d3bd,side:T.DoubleSide});

@@ -49,22 +49,25 @@ const f={screen:'title',mode:'title',map:{x:0,z:150,zoom:53},selected:[],tab:0,c
 readyHands(f);
 let s=create(),v,level=-2,keys=new Set(),pointer={x:0,y:0},cardState='',last=performance.now();
 const movement=movementKeys(keys,f),motion=new LookInput();
-const sensitivity=$('sensitivity'),tapAim=$('tapAim'),performanceMode=$('performanceMode');
+const sensitivity=$('sensitivity'),tapAim=$('tapAim'),performanceMode=$('performanceMode'),ultraMode=$('ultraMode');
 function applyControls(){
  f.sensitivity=Number(sensitivity.value)/100;
- if(v)v.performanceMode(performanceMode.checked);
+ if(v)v.performanceMode(performanceMode.checked,ultraMode.checked);
  write('lookValue',sensitivity.value+'%')
 }
 try{
  const prefs=JSON.parse(localStorage.getItem('foothold.controls')||'{}');
  if(Number.isFinite(prefs.look))sensitivity.value=prefs.look;
  tapAim.checked=prefs.tapAim===true;
- performanceMode.checked=prefs.performance===true
+ performanceMode.checked=prefs.performance===true;
+ ultraMode.checked=!performanceMode.checked&&prefs.ultra!==false
 }catch{}
 applyControls();
-sensitivity.oninput=tapAim.onchange=performanceMode.onchange=()=>{
+sensitivity.oninput=tapAim.onchange=performanceMode.onchange=ultraMode.onchange=e=>{
+ if(e.target===performanceMode&&performanceMode.checked)ultraMode.checked=false;
+ if(e.target===ultraMode&&ultraMode.checked)performanceMode.checked=false;
  applyControls();
- try{localStorage.setItem('foothold.controls',JSON.stringify({look:+sensitivity.value,tapAim:tapAim.checked,performance:performanceMode.checked}))}catch{}
+ try{localStorage.setItem('foothold.controls',JSON.stringify({look:+sensitivity.value,tapAim:tapAim.checked,performance:performanceMode.checked,ultra:ultraMode.checked}))}catch{}
 };
 let net;
 function toast(text){if(!text)return;f.messages.push({text,t:3.6});f.messages=f.messages.slice(-3)}
@@ -927,7 +930,7 @@ async function boot(){
   let ctx=grain.getContext('2d');for(let i=0;i<25600;i++){let n=Math.floor(Math.random()*255);ctx.fillStyle='rgb('+n+','+n+','+n+')';ctx.fillRect(i%160,Math.floor(i/160),1,1)}
   $('film').style.backgroundImage='url('+grain.toDataURL()+')';
   await readyAssets();
-  v=new View(el,s);v.performanceMode(performanceMode.checked);resize();window.addEventListener('resize',resize);tab(0);
+  v=new View(el,s);v.performanceMode(performanceMode.checked,ultraMode.checked);resize();window.addEventListener('resize',resize);tab(0);
   run(.01);for(const b of document.querySelectorAll('[data-map]'))b.disabled=false;$('frontline').disabled=$('deploy').disabled=false;$('deploy').innerHTML='DEPLOY <span>→</span>';
   net=new Coop({
    f,keys:movement,events,toast,report:u=>sound.report(u,false,u.ammo===1),level:()=>level,map:()=>selectedMap,blocked:()=>fieldMap.overview||!!active(f.wheel),audio:()=>sound.start(),

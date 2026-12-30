@@ -76,18 +76,23 @@ export function landscape(parent,s){
  }
  mesh(gpos,gc,null,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),false)
 }
-export function sky(scene){
+export function sky(scene,cloudbank){
  let mesh=new T.Mesh(new T.SphereGeometry(227,40,24),new T.ShaderMaterial({
-  side:T.BackSide,depthWrite:false,uniforms:{drift:windTime,cloud:{value:0},sun:{value:V(-.51,.49,-.7).normalize()}},
+  side:T.BackSide,depthWrite:false,uniforms:{cloudbank:{value:cloudbank},drift:windTime,cloud:{value:0},sun:{value:V(-.51,.49,-.7).normalize()}},
   vertexShader:'varying vec3 v; void main(){v=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader:[
-  'varying vec3 v;uniform vec3 sun;uniform float cloud,drift;',
+  'varying vec3 v;uniform vec3 sun;uniform float cloud,drift;uniform sampler2D cloudbank;',
   'float h(vec2 p){return fract(42.12*fract(dot(p,vec2(.318,.115)))*fract(dot(p,vec2(.123,.563))));}',
   'float n(vec2 p){vec2 f=fract(p),i=floor(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}',
   'void main(){vec3 d=normalize(v);float a=max(0.,dot(d,sun));float y=max(d.y,0.);',
   'vec3 sky=mix(vec3(.86,.778,.627),vec3(.115,.252,.40),pow(y,.42));',
   'vec2 p=d.xz/(y+.105)*2.46+vec2(drift*.009,drift*.002); float f=0.;float s=.52;for(int i=0;i<6;i++){f+=n(p)*s;p=mat2(1.72,-1.11,1.11,1.72)*p;s*=.49;}',
   'sky=mix(sky,mix(vec3(.96,.885,.75),vec3(.36,.4,.412),smoothstep(.44,.85,f)),smoothstep(.33,.57,f)*smoothstep(.0,.23,y)*.82);',
+  'float lon=atan(d.z,d.x)/6.2831853;',
+  'vec2 uv=vec2(abs(fract(lon*2.+.13+drift*.00035)*2.-1.),clamp(y*1.38+.02,.01,.99));',
+  'vec3 bank=texture2D(cloudbank,uv).rgb;',
+  'sky=mix(sky,bank*1.34,smoothstep(.015,.16,y)*(1.-smoothstep(.54,.84,y))*.87);',
+  'sky+=vec3(1.,.73,.39)*pow(a,18.)*.49;',
   'sky+=vec3(1.,.78,.46)*(pow(a,10.)*.38+pow(a,240.)*.99+pow(a,2100.)*7.);',
   'float layer=smoothstep(.28,.74,f);',
   'vec3 storm=mix(vec3(.61,.592,.53),vec3(.178,.247,.346),smoothstep(0.,.53,y))*(1.57-1.24*layer);',

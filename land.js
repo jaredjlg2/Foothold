@@ -101,7 +101,7 @@ export function terrain(parent,s){
  let mat=new T.MeshStandardMaterial({map:mask,roughness:1});
  mat.customProgramCacheKey=()=>s.map;
  mat.onBeforeCompile=sh=>{
-  let textures={micro:detailMap(),baseGrass:maps.sward,dirt:maps.track,woods:maps.needles,stone:maps.pave,lightTex:lights,GN:maps.swardN,DN:maps.trackN,CN:maps.paveN};
+  let textures={clouds:maps.cloudbank,micro:detailMap(),baseGrass:maps.sward,dirt:maps.track,woods:maps.needles,stone:maps.pave,lightTex:lights,GN:maps.swardN,DN:maps.trackN,CN:maps.paveN};
   for(let k in textures)sh.uniforms[k]={value:textures[k]};
   sh.fragmentShader='uniform sampler2D '+Object.keys(textures).join(',')+';\n'+sh.fragmentShader;
   sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>',[
@@ -120,16 +120,25 @@ export function terrain(parent,s){
   'path=mix(path,vec3(.013,.019,.016),smoothstep(.0,47.,edgeDist));',
   'float dampSoil=smoothstep(.385,.715,grain.a*.36+swatch.a*.63+(.62-light)*.52);',
   'float wet=dampSoil*clamp(.24+w.r+w.b*.74,0.,1.);',
-  'path*=mix(1.,.57,wet)*(.73+.55*grain.g+.19*(swatch.b-.4));',
+  'float nearSoil=1.-smoothstep(12.,38.,vViewPosition.z);',
+  'float pool=nearSoil*smoothstep(.556,.635,grain.a*.18+swatch.a*.48+texture2D(micro,world*.173).a*.34)*smoothstep(.42,.96,w.r+.65*w.b);',
+  'wet=max(wet,pool);',
+  'path*=mix(1.,.54,wet)*(.73+.55*grain.g+.19*(swatch.b-.4));',
   'diffuseColor.rgb *= path*clamp(light*1.51,.315,1.45)*(.82+edge.r*.69);'].join('\n'));
   sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',[
    'vec3 surface=mix(texture2D(GN,world*.239).xyz,texture2D(DN,world*.164).xyz,w.r);',
    'surface=mix(surface,texture2D(CN,world*.189).xyz,w.b)*2.-1.;',
-   'normal=normalize(normal+mat3(viewMatrix)*vec3(surface.x+(grain.r-.5)*.24,0.,-surface.y+(grain.g-.5)*.26)*(.76-.54*wet));',
-   'roughnessFactor=mix(.91,.29,wet);'].join('\n'));
+   'normal=normalize(normal+mat3(viewMatrix)*vec3(surface.x+(grain.r-.5)*.24,0.,-surface.y+(grain.g-.5)*.26)*(.86-.48*wet)*(1.-pool*.88));',
+   'roughnessFactor=mix(.94,.26,wet)-.115*pool;'].join('\n'));
   sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',[
    'float grazing=1.-max(0.,dot(normalize(vViewPosition),normal));',
-   'outgoingLight+=vec3(.082,.102,.122)*wet*wet*grazing*grazing*clamp(light*1.32,.25,1.);',
+   'vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);',
+   'float az=atan(ray.z,ray.x)/6.2831853;',
+   'vec2 skyUV=vec2(abs(fract(az*2.+.13)*2.-1.),clamp(ray.y*1.38+.02,.01,.91));',
+   'vec3 reflected=mix(vec3(.32,.38,.47),texture2D(clouds,skyUV,2.).rgb,.72);',
+   'float fresnel=.038+.78*pow(clamp(grazing,0.,1.),4.);',
+   'float sheen=(.36*wet*wet+.84*pool)*fresnel*clamp(light*1.45,.18,1.);',
+   'outgoingLight=mix(outgoingLight,reflected,sheen);',
    '#include <opaque_fragment>'].join('\n'))
  };
  // Split only the indices. Shared vertices keep the lighting continuous across
