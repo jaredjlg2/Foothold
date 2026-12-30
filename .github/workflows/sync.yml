@@ -34,11 +34,11 @@ jobs:
           [[ "$ahead" =~ ^[0-9]+$ ]]
           echo "ahead=$ahead" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        if: steps.probe.outputs.ahead != '0'
+        if: github.event_name == 'workflow_dispatch' || steps.probe.outputs.ahead != '0'
         with:
           persist-credentials: false
       - name: Stage gameplay only and merge the checked revision
-        if: steps.probe.outputs.ahead != '0'
+        if: github.event_name == 'workflow_dispatch' || steps.probe.outputs.ahead != '0'
         run: node .github/sync.mjs
         env:
           VERIFY: ${{ inputs.verify || false }}
