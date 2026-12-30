@@ -23,6 +23,7 @@ jobs:
       contents: write
       actions: write
       pull-requests: write
+      statuses: write
     steps:
       - name: Skip unchanged fork before downloading the game
         id: probe

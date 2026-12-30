@@ -73,11 +73,23 @@ async function checked(branch,revision){
   requireThat(current.head_sha===revision&&current.head_branch===branch&&current.event==='workflow_dispatch','The check targets another revision');
   if(current.status==='completed'){
    requireThat(current.conclusion==='success','Checks did not pass. Fix the fork or rerun '+current.html_url);
-   return
+   return current
   }
   await delay(10000)
  }
  throw Error('Tests still running. The next sync will check again.')
+}
+
+// GitHub omits workflow_dispatch runs from a PR's check rollup. Link the real
+// check on this exact commit, without approving the duplicate bot-triggered run.
+export function report(run,job,revision,branch){
+ requireThat(run.head_sha===revision&&run.head_branch===branch&&run.event==='workflow_dispatch'&&
+  run.path==='.github/workflows/check.yml'&&run.conclusion==='success'&&
+  job?.head_sha===revision&&job.run_id===run.id&&job.name==='Build and test Foothold'&&
+  job.conclusion===run.conclusion&&job.status==='completed'&&Number.isSafeInteger(job.id),'Missing verified game check');
+ const url='https://github.com/'+parent+'/actions/runs/'+run.id+'/job/'+job.id;
+ return {state:job.conclusion,context:job.name,target_url:url,
+  description:'Verified Game checks for '+revision.slice(0,12)+' (job '+job.id+')'}
 }
 
 function commit(tree,parents,message){
@@ -126,7 +138,7 @@ export async function sync(){
    GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'http.https://github.com/.extraheader',GIT_CONFIG_VALUE_0:'Authorization: Basic '+auth})
  }
  console.log('Testing combined revision '+revision);
- await checked(branch,revision);
+ const check=await checked(branch,revision);
  const fresh=await heads();
  if(fresh.base!==base||(!verify&&fresh.source!==source))return console.log('New commits available. Waiting for the next sync.');
  const pulls=await api(parent+'/pulls?state=all&base=main&head=jaredjlg2:'+branch);
@@ -137,6 +149,9 @@ export async function sync(){
  const author=41898282;
  const expected={base,branch,revision,author};
  checkPull(pr,expected);
+ const jobs=await api(parent+'/actions/runs/'+check.id+'/jobs');
+ requireThat(jobs.total_count===1,'Unexpected test jobs');
+ await api(parent+'/statuses/'+revision,'POST',report(check,jobs.jobs[0],revision,branch));
  for(let n=0;n<16;n++){
   const latest=await api(parent+'/pulls/'+pr.number);
   checkPull(latest,expected);

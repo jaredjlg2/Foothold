@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {select} from './release.mjs';
-import {candidate,checkPull} from './sync.mjs';
+import {candidate,checkPull,report} from './sync.mjs';
 
 const repository={id:1517159057},fork={id:1517207800,owner:{id:179753005}},owner={id:247889117};
 const sha='a'.repeat(40),head='b'.repeat(40);
@@ -83,6 +83,14 @@ test('Jason can work from a branch in the original repo without a fork',async()=
 
 const base='1'.repeat(40),source='2'.repeat(40),tree='3'.repeat(40),bot={id:41898282};
 const branch='sync-jason/'+base+'-'+source;
+test('Only report an actual passing build of the exact staged SHA',()=>{
+ const check={...run,id:1,event:'workflow_dispatch',head_branch:branch};
+ const job={id:2,run_id:1,status:'completed',head_sha:sha,name:'Build and test Foothold',conclusion:'success'};
+ assert.equal(report(check,job,sha,branch).target_url,'https://github.com/jaredjlg2/Foothold/actions/runs/1/job/2');
+ for(const diff of [{conclusion:'failure'},{head_sha:source},{status:'queued'},{run_id:7},{name:'other'}])
+  assert.throws(()=>report(check,{...job,...diff},sha,branch));
+ assert.throws(()=>report({...check,path:'.github/workflows/release.yml'},job,sha,branch));
+});
 test('Sync ignores old commits, refuses conflicts and limits changes to regular gameplay files',()=>{
  const mock=(file,mode='100644')=>args=>args[0]==='merge-base'?base:args[0]==='merge-tree'?tree:
   ':100644 '+mode+' a b M\0'+file+'\0';
