@@ -11,7 +11,7 @@ const modes={
 };
 export function readyHands(f){
  Object.assign(f,{rise:0,drift:0,pull:0,push:0,strafe:0,sprint:0,pace:0,step:0,travelX:0,travelZ:0,
-  held:false,autoRun:false,eject:false,fresh:false,run:false,aim:false,ads:0,trigger:0,hurt:0,kick:0,flash:0,shake:0,marker:null,swayX:0,swayY:0,
+  held:false,autoRun:false,eject:false,fresh:false,run:false,aim:false,ads:0,trigger:0,hurt:0,kick:0,flash:0,shake:0,incomingHits:[],swayX:0,swayY:0,
   boltAge:10,scopeRead:null,steady:false,breath:0,breathYaw:0,bob:0,surge:0,sideStep:0,heave:0,tilt:0,roll:0,stride:0,brake:0,focus:0,grenadeRaise:0,ringing:0,shock:0,pressure:0,stepCount:0,draw:1,throwTime:0,nextFly:0,tossedFrag:false})
 }
 export function releaseUnit(u){

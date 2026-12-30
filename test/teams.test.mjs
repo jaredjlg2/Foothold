@@ -73,7 +73,9 @@ test('An opposing player kill produces team-specific XP, shock, private feedback
   assert.notEqual(m.players.get(2-k).unit,v);
   let f=m.frames();
   assert.ok(f[k].events.some(e=>e.type==='hit'&&e.kill));assert.ok(!f[1-k].events.some(e=>e.type==='hit'));
-  assert.ok(f[1-k].events.some(e=>e.type==='hurt'));
+  const hurt=f[1-k].events.find(e=>e.type==='hurt');
+  assert.equal(hurt.victim,v.id);assert.equal(hurt.audience,2-k);
+  assert.ok(Number.isFinite(hurt.bearing));
   assert.ok(f[1-k].events.some(e=>e.type==='down'&&e.audience===2-k&&e.direct));
   assert.ok(!f[k].events.some(e=>e.type==='down'));
   assert.ok(!f[k].events.some(e=>e.type==='hurt'))
