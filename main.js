@@ -50,7 +50,7 @@ function icon(name){return '<svg viewBox="0 0 32 25" fill="currentColor" aria-hi
 const write=(id,str)=>{if($(id).textContent!==String(str))$(id).textContent=str};
 const html=(id,str)=>{if($(id)._html!==str){$(id).innerHTML=str;$(id)._html=str}};
 const fmt=n=>Math.floor(n/60).toString().padStart(2,'0')+':'+Math.floor(n%60).toString().padStart(2,'0');
-const f={screen:'title',mode:'title',map:{x:0,z:150,zoom:53},selected:[],sites:[],focus:false,tab:0,clock:0,ads:0,kick:0,shake:0,run:false,held:false,aim:false,hover:null,place:null,hot:null,flash:0,hurt:0,hit:0,killed:false,drag:null,orders:[],messages:[],marker:null,free:false};
+const f={screen:'title',mode:'title',map:{x:0,z:150,zoom:53},selected:[],sites:[],focus:0,pendingOrder:false,tab:0,clock:0,ads:0,kick:0,shake:0,run:false,held:false,aim:false,hover:null,place:null,hot:null,flash:0,hurt:0,hit:0,killed:false,drag:null,orders:[],messages:[],marker:null,free:false};
 readyHands(f);
 let s=create(),v,level=1,keys=new Set(),pointer={x:0,y:0},cardState='',last=performance.now();
 const movement=movementKeys(keys,f),motion=new LookInput();
@@ -80,7 +80,7 @@ function resize(){
  v.resize();hud.width=innerWidth;hud.height=innerHeight
 }
 function clear(){
- f.focus=false;
+ f.pendingOrder=false;
  board.cancel();
  f.frag=null;f.wheel=null;$('squadWheel').hidden=true;document.body.classList.remove('ordering');
  motion.reset();f.autoRun=f.held=f.aim=f.run=false;f.trigger=0;f.drag=null;keys.clear();if(s.client)net.input(false,true)
@@ -133,7 +133,7 @@ for(const [name,id] of [['orders','foldOrders'],['dock','foldDock']]){
 function select(group){
  const owned=group.filter(u=>!u.side&&u.hp>0&&(!u.pilot||u===s.controlled));
  f.selected=owned.filter(u=>!u.building);f.sites=owned.filter(u=>u.building);
- f.focus=false;cardState=''
+ f.pendingOrder=false;cardState=''
 }
 function frameSelection(list){
  if(!list.length)return;
@@ -180,16 +180,18 @@ function drawGroups(){
  });
  for(const b of document.querySelectorAll('[data-direct]')){
   b.disabled=!f.selected.length;
-  if(b.dataset.direct==='focus')b.setAttribute('aria-pressed',String(!!f.focus))
+  if(['focus','defend'].includes(b.dataset.direct))b.setAttribute('aria-pressed',String(f.pendingOrder?.action===b.dataset.direct))
  }
 }
-const shortcuts={KeyC:'capture',KeyQ:'hunt',KeyT:'armor',KeyN:'infantry',KeyZ:'focus',KeyX:'halt',KeyR:'retreat'};
+const shortcuts={KeyY:'defend',KeyC:'capture',KeyQ:'hunt',KeyT:'armor',KeyN:'infantry',KeyZ:'focus',KeyX:'halt',KeyR:'retreat'};
 function direct(action,append=false,target=null){
  if(s.controlled||f.screen!=='battle')return;
  if(!f.selected.length)return toast('Select troops first');
  f.place=null;
- if(action==='focus'&&!target){f.focus=f.focus?false:{append};return}
- f.focus=false;
+ if((action==='focus'||action==='defend')&&!target){
+  f.pendingOrder=f.pendingOrder?.action===action?false:{action,append};return
+ }
+ f.pendingOrder=false;
  const result=issueCommand(s,f.selected,action,append,target);
  if(result.marks){f.orders=result.marks;sound.click()}
  toast(result.message)
@@ -307,7 +309,7 @@ function resume(){
  if(f.previous==='battle')sound.resume();f.screen=f.previous;$('modal').hidden=true;last=performance.now();if(s.controlled&&!fieldMap.overview)lock()
 }
 function tab(index){
- f.focus=false;f.tab=index;f.place=null;f.hot=null;
+ f.pendingOrder=false;f.tab=index;f.place=null;f.hot=null;
  for(let btn of document.querySelectorAll('[data-tab]'))btn.classList.toggle('on',+btn.dataset.tab===index);
  let list=[units,buildings,support,Object.keys(kits)][index];
  if(!s.tanks)list=list.filter(k=>!armorOnly(k)&&k!=='piercer'&&k!=='atKit');
@@ -320,7 +322,7 @@ function turnNest(reverse){
 }
 $('turnNest').onclick=e=>{turnNest(e.shiftKey);e.currentTarget.blur()};
 function buy(kind){
- f.focus=false;
+ f.pendingOrder=false;
  if(kits[kind]){
   const offer=kitOffer(s,0,f.selected,kind);
   if(offer.error)return toast(offer.error);
@@ -337,7 +339,7 @@ function buy(kind){
  if(train(s,0,kind,undefined,site))toast(spec[kind].name+' queued')
 }
 function setMarch(fast){
- f.focus=false;board.fast=fast;
+ f.pendingOrder=false;board.fast=fast;
  for(const b of document.querySelectorAll('[data-march]'))b.setAttribute('aria-pressed',String((b.dataset.march==='move')===fast))
 }
 for(const b of document.querySelectorAll('[data-march]'))b.onclick=()=>{
@@ -370,7 +372,13 @@ function minimap(ev){
  let r=mini.getBoundingClientRect();return {x:((ev.clientX-r.left)/r.width-.5)*2*X,z:((ev.clientY-r.top)/r.height-.5)*2*Z}
 }
 mini.onpointerdown=e=>{
- let p=minimap(e);if(e.button===0)center(p.x,p.z);if(e.button===2)move(p.x,p.z,null,f.selected,e.shiftKey)
+ const p=minimap(e);
+ if(f.pendingOrder?.action==='defend'){
+  if(e.button===0)direct('defend',f.pendingOrder.append||e.shiftKey,p);
+  if(e.button===2)f.pendingOrder=false;
+  return
+ }
+ if(e.button===0)center(p.x,p.z);if(e.button===2)move(p.x,p.z,null,f.selected,e.shiftKey)
 };
 mini.onpointermove=e=>{if(e.buttons===1){let p=minimap(e);center(p.x,p.z)}};
 function sniperScope(){
@@ -402,11 +410,17 @@ function onDown(e){
   if(e.button===2){f.aim=(sniperScope()||tapAim.checked)?!f.aim:true;if(s.client)net.input()}
   return
  }
- if(f.focus){
-  if(e.button===2){f.focus=false;return}
+ if(f.pendingOrder){
+  if(e.button===2){f.pendingOrder=false;return}
   if(e.button===0){
+   if(f.pendingOrder.action==='defend'){
+    const point=v.pick(x,y);
+    if(point)direct('defend',f.pendingOrder.append||e.shiftKey,point);
+    else toast('Click a position on the battlefield');
+    return
+   }
    const enemy=pickUnit(x,y,1);
-   if(enemy)direct('focus',f.focus.append||e.shiftKey,enemy);
+   if(enemy)direct('focus',f.pendingOrder.append||e.shiftKey,enemy);
    else toast('Click an enemy unit or building');
    return
   }
@@ -676,7 +690,7 @@ function keydown(e){
   if(fieldMap.overview&&f.screen==='battle'){closeOrders();return}
   if(f.frag){f.frag=null;return}
   if(f.wheel){finishOrder(true);return}
-  if(f.focus){f.focus=false;return}
+  if(f.pendingOrder){f.pendingOrder=false;return}
   if(f.place){f.place=null;return}
   if(f.screen==='battle')pause();else if(f.screen==='paused')resume();return
  }
@@ -886,7 +900,7 @@ function firingArc(o,side=0,facing=o.facing??((side^(s.homeSign===-1))*2)){
 }
 function tactical(){
  let hover=pickUnit(pointer.x,pointer.y,0)||pickUnit(pointer.x,pointer.y,1);
- el.style.cursor=f.place||f.focus?'crosshair':hover?'pointer':'default';
+ el.style.cursor=f.place||f.pendingOrder?'crosshair':hover?'pointer':'default';
  for(let p of s.points){
   let col=sideColor(p.owner),b=v.project(p.x,feet(s,p)+7.6,p.z);
   ring(p.x,p.z,CAP,col+'bb',1.6);
@@ -1108,7 +1122,7 @@ function updateUI(){
  if(!text&&!s.ffa&&hq(s,1)?.repair)text='Enemy HQ repairing  /  Take a sector to cut supplies';
  if(!text&&hq(s,0)?.hit>0)text='Headquarters under attack';
 
- write('mid',f.focus?'FOCUS FIRE   /   Click an enemy   ·   Esc to cancel':text);
+ write('mid',f.pendingOrder?.action==='defend'?'DEFEND   /   Click a position   ·   Esc to cancel':f.pendingOrder?'FOCUS FIRE   /   Click an enemy   ·   Esc to cancel':text);
  $('advance').hidden=s.versus||s.level>=2||s.advanceStarted;
  if(!$('advance').hidden)write('advance',s.rules.name+'   ·   Enemy advance in '+Math.ceil(s.aiOrders)+'s');
  c.clearRect(0,0,innerWidth,innerHeight);
@@ -1191,7 +1205,7 @@ function events(){
  }
  f.selected=f.selected.filter(u=>u.hp>0&&s.men.includes(u)&&(!u.pilot||u===s.controlled));
  f.sites=f.sites.filter(b=>b.hp>0&&s.bases.includes(b));
- if(!f.selected.length)f.focus=false
+ if(!f.selected.length)f.pendingOrder=false
 }
 function run(dt){
  if(!s.client&&fieldMap.overview&&f.screen==='battle')dt*=planningSpeed(s.level);

@@ -610,7 +610,7 @@ body:has(#game:not([hidden]) #tactical:not([hidden])) #grade {
 
 /* The right rail stays below match status and clear of the production dock. */
 #tactical #keyline {
- --row:clamp(20px,calc((100vh - 415px)/12),33px);
+ --row:clamp(20px,calc((100vh - 433px)/13),33px);
  inset:124px 10px auto auto;transform:none;width:134px;
  max-height:calc(100vh - 302px);overflow-y:auto;scrollbar-width:thin;
  padding:6px;display:block;pointer-events:auto;white-space:normal;
@@ -655,7 +655,7 @@ body:has(#game:not([hidden]) #tactical:not([hidden])) #grade {
  #tactical #keyline kbd {padding:0;border:0;color:#dac99f}
 }
 @media(max-height:650px){
- #tactical #keyline {--row:clamp(18px,calc((100vh - 378px)/12),22px)}
+ #tactical #keyline {--row:clamp(18px,calc((100vh - 382px)/13),22px)}
 }
 
 #squad .roleStatus{margin-top:5px;color:#f7d394;max-width:315px;line-height:1.3}
