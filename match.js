@@ -2,7 +2,7 @@ import {Scorebook} from './score.js';
 import {difficulty} from './difficulty.js';
 import {equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,buildings,build,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
 import {interruptReload,drive,readyHands,forwardStart,releaseUnit} from './combat.js';
-import {newLeader,releaseSquad,dismiss,issue,orders,rally,markAt} from './squad.js';
+import {newLeader,handoff,dismiss,issue,orders,rally,markAt} from './squad.js';
 import {sendTeam} from './maporders.js';
 import {publicRows,snapshot} from './netstate.js';
 
@@ -82,7 +82,7 @@ export class Match{
  }
  claim(p,u){
   if(p.unit){
-   releaseSquad(this.s,p.unit);releaseUnit(p.unit);p.unit.pilot=0
+   handoff(this.s,p.unit,u);releaseUnit(p.unit);p.unit.pilot=0
   }
   p.last=null;p.ack=0;p.unit=u;p.keys.clear();p.hands={};readyHands(p.hands);
   if(u){
@@ -105,7 +105,9 @@ export class Match{
   if(m.op==='order'&&Array.isArray(m.ids)&&m.ids.length<=30&&(validPoint(s,m)||m.halt===true)){
    const selected=available(s,k).filter(a=>m.ids.includes(a.id));
    const target=[...s.men,...s.bases].find(a=>a.id===m.target&&a.side!==k&&a.hp>0);
-   const count=sendTeam(s,selected,m,{side:k,target,fast:m.fast===true,append:m.append===true,halt:m.halt===true,contact:Number.isInteger(m.contact)?{id:m.contact}:null});
+   const mission=['armor','infantry','retreat','escort','defend'].includes(m.mission)?m.mission:null;
+   const escort=mission==='escort'?s.men.find(a=>a.side===k&&a.id===m.escort):null;
+   const count=sendTeam(s,selected,m,{side:k,target,mission,escort,fast:m.fast===true,append:m.append===true,halt:m.halt===true,contact:Number.isInteger(m.contact)?{id:m.contact}:null});
    if(count<0)return 'Route full · 12 orders';
    if(!count)return 'Select unoccupied troops first';
    for(const soldier of selected)s.scores.assign(soldier,p.id,k);
@@ -115,7 +117,7 @@ export class Match{
    return equip(s,k,available(s,k).filter(a=>m.ids.includes(a.id)),m.kind)
   }
   if(m.op==='train'&&[...units,...support].includes(m.kind)){
-   return train(s,k,m.kind,p.id)?spec[m.kind].name+' queued':reason(s,k,m.kind)||'Cannot queue that unit'
+   return train(s,k,m.kind,p.id,m.site)?spec[m.kind].name+' queued':reason(s,k,m.kind)||'Cannot queue that unit'
   }
   if(m.op==='build'&&buildings.includes(m.kind)&&validPoint(s,m)){
    return build(s,k,m.kind,m.x,m.z,p.id,m.facing)?spec[m.kind].name+' under construction':'Site blocked or insufficient resources'
@@ -150,7 +152,8 @@ export class Match{
    s.controlled=u;s.leads[k].last=p.last;
    try{
     if(m.op==='rally')return rally(s);
-    let response=issue(s,m.order,markAt(s,m.angle,m.pitch));
+    const ids=Array.isArray(m.ids)&&m.ids.length<=s.limit?new Set(m.ids):undefined;
+    let response=issue(s,m.order,markAt(s,m.angle,m.pitch),ids);
     if(response.ok){
      p.last=response.cmd;
      for(let a of response.cmd.team){a.bot=0;s.scores.assign(a,p.id,k)}

@@ -16,7 +16,7 @@ On every map, each side starts with **720 victory points**. Holding two uncontes
 
 In command view or on the **N** field map, choose **G** for Move or **F** for Attack-move. Right-click a destination. Hold **Shift** and right-click more destinations to queue up to 12 stops. You can change modes between stops. Blue legs pass enemies without engaging. Orange legs fight along the way. Target an uncontested flag with Attack-move to finish capturing it before continuing. Press **X** to clear the route. Without Shift, a new destination replaces the route.
 
-Shift-click infantry cards in command view and open **Kits**. The price covers eligible soldiers in the selection. Each can carry one kit for the rest of that soldier’s life. Grenadier and AT grenades work on rifle and assault troops, HEAT rockets on bazooka teams, and field dressings on all infantry. After a first-person death the camera returns to command view. The brief report identifies the attacker, weapon or unit type, and distance when available.
+Shift-click infantry cards in command view and open **Kits**. The price covers eligible soldiers in the selection. Each can carry one kit for the rest of that soldier’s life. Grenadier and AT grenades work on rifle and assault troops, HEAT rockets on bazooka teams, and field dressings on all infantry. After a first-person death the camera returns to command view by default. Enable Switch on death in solo setup to take over the nearest free infantry within 45 m. The brief report identifies the attacker, weapon or unit type, and distance when available.
 
 ## Six Roads and rotating MG nests
 
@@ -147,7 +147,7 @@ The Frontline patrol can fight immediately on every difficulty. In versus, both 
 
 ## First-person minimap
 
-The top-right compass rotates as you turn. The white arrow is your soldier or tank. The shaded wedge shows your horizontal field of view and narrows when you aim. Scroll the **mouse wheel** to set the radius to **35, 60 or 100 m**. Press **N** to open the full north-up map and free the cursor. Press **N** or click **Back** to resume as the same soldier or tank.
+The top-right compass rotates as you turn. The white arrow is your soldier or tank. The shaded wedge shows your horizontal field of view and narrows when you aim. Use **Alt + mouse wheel** to set the radius to **35, 60 or 100 m**. Press **N** to open the full north-up map and free the cursor. Press **N** or click **Back** to resume as the same soldier or tank.
 
 - **Mint dots** show troops under your squad orders. **Blue dots** mark other allies. Tanks use rectangular symbols. A gold diamond marks your squad objective and dotted lines show movement orders.
 - **Red contacts** show enemy units you spot or your troops engage. A sighting stays at its last known position and fades over three seconds if contact is lost. Structures and HQ locations remain visible. Command view retains full battlefield visibility.
@@ -269,7 +269,9 @@ Listen for nearby shots, impacts, footsteps, reload clicks and the Garand's last
 | --- | --- |
 | WASD | Move relative to aim |
 | X | Toggle auto-run. W or S resumes manual movement |
-| N, mouse wheel | Open or close Field Orders, zoom the local minimap |
+| Ctrl + 1–8 in command view | Save the selected troops as a squad. Switching and infantry squad orders use that squad. Buildings stay in the command group. Slot 9 is command-only. For overlapping squads, the last assigned or recalled matching squad takes priority. |
+| Mouse wheel | Browse squadmates in first person. Click a highlighted unit to switch. Click outside, right-click, or stop scrolling for two seconds to dismiss. Ungrouped troops can browse the army. |
+| N, Alt + mouse wheel | Open or close Field Orders, zoom the local minimap |
 | Mouse, left button, right button | Look, fire, toggle the sniper scope or hold to aim with other weapons |
 | V | Take control of a free sniper or mark a target through the scope |
 | R | Reload. Empty weapons reload automatically |
@@ -281,7 +283,7 @@ Listen for nearby shots, impacts, footsteps, reload clicks and the Garand's last
 | F, hold F | Follow me, open the squad wheel |
 | 1–8 | Issue squad orders directly |
 | T | Rally at 6 XP |
-| Q | Cycle through living units |
+| Q | Tap to take a visible friendly under the crosshair (75 m) or cycle squadmates (ungrouped infantry within 45 m). Hold to choose a unit with the mouse, scroll through all units including tanks, then release. Right-click cancels. |
 | E | Deploy smoke after kit research |
 | Tab | Return to command and resume existing orders |
 | P or Esc, M | Pause or release the mouse, toggle effects |

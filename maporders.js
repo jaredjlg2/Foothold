@@ -1,6 +1,6 @@
-import {homePoint,colors} from './six.js';
+import {colors} from './six.js';
 // The north-up command sheet shares the minimap projection and the RTS order system.
-import {MAX_STOPS,X,Z,CAP,clamp,dist,army,spec,command} from './sim.js';
+import {MAX_STOPS,X,Z,CAP,clamp,dist,army,spec,command,hq} from './sim.js';
 import {dismiss} from './squad.js';
 import {planningSpeed} from './difficulty.js';
 
@@ -45,24 +45,37 @@ export function groupAt(symbols,p,q){
  }
  return symbols.filter(m=>box(p,q,m.p)||box(p,q,m.home)).map(m=>m.a)
 }
-export function sendTeam(s,chosen,p,{fast=false,target=null,contact=null,halt=false,append=false,side=0}={}){
+export function sendTeam(s,chosen,p,{fast=false,target=null,contact=null,halt=false,append=false,side=0,mission=null,escort=null}={}){
  let troops=selectable(s,side).filter(a=>chosen.includes(a));
+ if(mission==='retreat'){
+  const base=hq(s,side);
+  if(!base?.hp)return 0;
+  const scale=1-10/Math.max(10,Math.hypot(base.x,base.z));
+  p={x:base.x*scale,z:base.z*scale};fast=true
+ }
+ if(mission==='escort'){
+  if(!escort||escort.side!==side||escort.hp<=0)return 0;
+  troops=troops.filter(a=>a!==escort);p=escort
+ }
  if(!troops.length)return 0;
  if(append&&!halt&&troops.some(a=>a.order?.next?.length>=MAX_STOPS-1))return -1;
  if(fast)target=contact=null;
  if(s.request){
-  s.request('order',{ids:troops.map(a=>a.id),x:p?.x,z:p?.z,fast,target:target?.id,contact:contact?.id,halt,append});
+  s.request('order',{ids:troops.map(a=>a.id),x:p?.x,z:p?.z,fast,target:target?.id,contact:contact?.id,halt,append,mission,escort:escort?.id});
   return troops.length
  }
  if(s.leads)for(let a of troops){a.bot=0;a.humanOrder=true}
  if(halt){
-  for(let a of troops){dismiss(a);a.order=null;a.path=[];a.aim=null;a.scan=0}
+  for(let a of troops){dismiss(a);a.order=null;a.path=[];a.aim=null;a.scan=0;a.guardHere={x:a.x,z:a.z}}
  }else{
   // Enemy infantry orders use the last reported position. Only acquire a live target in sight.
-  const flag=!fast&&!contact&&!target&&s.points.find(a=>dist(a,p)<4);
+  const flag=!mission&&!fast&&!contact&&!target&&s.points.reduce((best,a)=>
+   dist(a,p)<(best?dist(best,p):4)?a:best,null);
   for(const leg of command(s,troops,p.x,p.z,target,fast,append)){
    if(!leg)continue;
    leg.byMap=true;
+   if(mission)leg.mission=mission;
+   if(escort)leg.escort=escort;
    if(flag)leg.capture=flag;
    if(contact&&!fast)leg.focusId=contact.id
   }
@@ -136,7 +149,7 @@ export class MapOrders{
    let flag=this.s.major[+id-1];this.dispatch(flag,(this.fast?'Moving to ':'Attacking ')+flag.name,{fast:this.fast,append:shift});return
   }
   if(id==='stop')this.dispatch(null,'Holding position',{halt:true});
-  if(id==='home')this.dispatch(this.s.ffa?homePoint(this.s.post):{x:0,z:(this.s.homeSign||1)*(this.s.HQ-9)},'Returning to HQ',{fast:true});
+  if(id==='home')this.dispatch(hq(this.s,0),'Retreat to HQ to heal',{mission:'retreat',append:shift});
   if(id==='here')this.dispatch(this.s.controlled,'Moving to you',{fast:true,append:shift})
  }
  key(e){

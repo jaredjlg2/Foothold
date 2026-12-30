@@ -498,3 +498,164 @@ body.planning #objective,body.ordering #objective{display:none}
 
 
 
+
+#graphics{color:var(--paper);background:#202722;border:1px solid var(--line);padding:5px 9px;font:inherit;cursor:pointer}
+#renderStats{position:fixed;z-index:60;bottom:6px;left:50%;transform:translateX(-50%);color:#ffedbc;background:#101713de;padding:5px 9px;font:600 12px monospace;white-space:nowrap;pointer-events:none}
+
+#engineBar,#engineBar div,#timings{display:flex;align-items:center}
+#engineBar{gap:18px;flex-wrap:wrap;font:600 13px var(--face)}
+#engineBar div{border:1px solid #ddcd9d70;border-radius:4px;overflow:hidden;background:#101512b3}
+#engineBar [data-engine]{padding:8px 13px;color:#eee9dc}
+#engineBar [aria-pressed=true]{background:var(--gold);color:#141810}
+#compare,#engineStatus{color:var(--gold)}
+#comparison{width:min(92vw,510px);max-height:90vh;padding:clamp(18px,4vw,36px);border:1px solid #b19f71;background:#151e1b;color:var(--paper);box-shadow:0 30px 90px #000b}
+#comparison::backdrop{background:#040a09be}
+#comparison h2{font:500 44px Georgia;margin:14px 0}
+#comparison p{font:16px/1.5 var(--face);margin:14px 0}
+#comparison .note{font-size:14px;color:#b9bdb1}
+#comparison button{padding:10px 15px}
+#timings{gap:12px}
+#timings[hidden]{display:none}
+#timings>div{flex:1;background:#222e29;padding:14px;font-size:14px}
+#timings strong{display:block;font-size:24px;color:var(--gold);font-variant-numeric:tabular-nums}
+@media(max-width:630px){#engineBar{gap:8px}#engineBar [data-engine]{padding:6px}#engineBar,#engineBar #manual{font-size:11px}}
+
+#comparison>div:last-child{display:flex;align-items:center;gap:12px}
+@media(max-height:800px){#menu .topline{display:none}}
+@media(max-height:730px){#menu #footline{bottom:2vh}}
+@media(max-height:590px){#menu{overflow-y:auto;align-items:flex-start;padding-block:14px}}
+
+/* Keep all equipment plates and command controls out of the first-person HUD. */
+body:has(#game:not([hidden]) #tactical:not([hidden])) #grade {
+ background:radial-gradient(ellipse at 50% 42%,transparent 48%,#0817224a 100%);
+}
+#game:has(#tactical:not([hidden])) #top .panel,
+#tactical .panel,#tactical #keyline,#tactical #tip {
+ background:linear-gradient(170deg,#303934f7,#141e1dfc 62%,#101717fa);
+ border:1px solid #bdb89c73;
+ box-shadow:inset 0 1px #ffffff19,inset 0 0 0 3px #0002,0 5px 15px #060b0c70;
+}
+#tactical {--gold:#f4ca82;--blue:#a2d7ed}
+#tactical #dock {gap:4px;width:min(1120px,98vw)}
+#tactical #chart {padding:6px;position:relative;background:#19221f}
+#tactical #chart::after {
+ content:'';position:absolute;inset:5px;pointer-events:none;
+ border:1px solid #f0deaa70;box-shadow:inset 0 0 16px #080c0c99;
+ background:repeating-linear-gradient(90deg,transparent 0 19.5%,#efe6c21c 19.5% 20%),
+ repeating-linear-gradient(0deg,transparent 0 19.5%,#efe6c21c 19.5% 20%);
+}
+#tactical #minimap {filter:brightness(1.22) saturate(.86)}
+#tactical #unit .minor {color:#cbc9b6}
+#tactical #unitSide::before {content:'★';color:var(--gold);margin-right:7px}
+#tactical #sel {color:#f6eedb;letter-spacing:.02em}
+#tactical #cards {gap:2px}
+#tactical #cards button {background:#101c1faa;color:#b8cbd1;border-color:#a2c0cf40}
+#tactical #cards button:is(.picked,:hover) {background:#385668;border-color:#a1ddfa;color:white}
+#tactical #possess {
+ background:linear-gradient(#f0d095,#d6ab61);border:1px solid #f7d497;
+ box-shadow:inset 0 0 0 2px #443c2630,0 2px 4px #0004;color:#191d18;
+}
+#tactical #possess:hover {filter:brightness(1.13)}
+#tactical nav button.on {background:linear-gradient(transparent,#ffd27714);box-shadow:inset 0 -2px var(--gold)}
+#tactical #actions button {
+ background:linear-gradient(168deg,#4850488a,#1a2422 70%);
+ border-color:#ccc4a140;position:relative;gap:2px;font-weight:600;
+}
+#tactical #actions button.locked {background:#1017167d;color:#bbbdb5}
+#tactical #actions button:is(:hover,.active) {border-color:var(--gold);color:var(--gold);background:#66563870}
+#tactical #actions button[data-buy=rifle] {--row:0%}
+#tactical #actions button[data-buy=assault] {--row:12.5%}
+#tactical #actions button[data-buy=rocket] {--row:25%}
+#tactical #actions button[data-buy=sniper] {--row:37.5%}
+#tactical #actions button[data-buy=tank] {--row:50%}
+#tactical #actions button[data-buy=barracks] {--row:62.5%}
+#tactical #actions button[data-buy=supply] {--row:75%}
+#tactical #actions button[data-buy=motor] {--row:87.5%}
+#tactical #actions button[data-buy=bunker] {--row:100%}
+#tactical #actions button:is([data-buy=rifle],[data-buy=assault],[data-buy=rocket],[data-buy=sniper],[data-buy=tank],[data-buy=barracks],[data-buy=supply],[data-buy=motor],[data-buy=bunker]) svg {
+ width:min(90%,95px);height:auto;aspect-ratio:2.8;
+ background:var(--equipment) center var(--row) / 100% 900% no-repeat;
+ filter:drop-shadow(1px 3px 2px #0009);
+}
+
+#tactical #actions button:is([data-buy=rifle],[data-buy=assault],[data-buy=rocket],[data-buy=sniper],[data-buy=tank],[data-buy=barracks],[data-buy=supply],[data-buy=motor],[data-buy=bunker]) path {display:none}
+#tactical #actions button.locked svg {opacity:.72;filter:grayscale(.6) drop-shadow(0 2px 2px #0007)}
+#tactical #actions button.locked::after {
+ content:'';position:absolute;right:5px;top:6px;width:6px;height:5px;
+ background:#bab8a7;box-shadow:0 -3px 0 -1px #343b37,0 -4px 0 0 #bab8a7;
+}
+#tactical #queue {color:#c6cebc;letter-spacing:.02em}
+#tactical #keyline {color:#c1c6bc;letter-spacing:.015em}
+#tactical #keyline .march button {padding:5px 10px}
+#tactical #tip {z-index:2}
+@media(min-width:1011px){
+ #tactical #dock {bottom:10px}
+ #tactical #keyline,#tactical #turnNest {bottom:174px}
+ #tactical #commands {gap:5px}
+ #tactical #unit {padding:10px 12px}
+}
+@media(max-height:615px){
+ #tactical #dock {bottom:5px}
+ #tactical #keyline,#tactical #turnNest {bottom:158px}
+ #tactical #commands {gap:2px}
+ #tactical #unit {padding:6px}
+}
+@media(max-width:850px){
+ #tactical #unitSide::before {display:none}
+ #tactical #actions button.locked::after {display:none}
+ #tactical nav {gap:3px;justify-content:space-between}
+ #tactical nav button {padding-inline:2px;letter-spacing:.03em}
+}
+
+
+/* The right rail stays below match status and clear of the production dock. */
+#tactical #keyline {
+ --row:clamp(20px,calc((100vh - 415px)/12),33px);
+ inset:124px 10px auto auto;transform:none;width:134px;
+ max-height:calc(100vh - 302px);overflow-y:auto;scrollbar-width:thin;
+ padding:6px;display:block;pointer-events:auto;white-space:normal;
+}
+#tactical:has(#dock[hidden]) #keyline {max-height:calc(100vh - 134px)}
+#keyline #foldOrders,#keyline #foldDock {
+ display:flex;align-items:center;justify-content:space-between;width:100%;
+ font-size:11px;height:24px;color:#dec692;letter-spacing:.1em;font-weight:600;padding:0 5px;
+}
+#keyline #foldOrders b {font:20px Arial}
+#keyline #foldDock {letter-spacing:.03em;color:#bcc6c4;margin-top:4px}
+#tactical #keyline.folded {width:88px;padding:3px}
+#keyline.folded section,#keyline.folded #foldDock {display:none}
+#keyline .stripHead {font-size:10px;color:#c3c8bb;letter-spacing:.06em;padding:4px 2px 6px;border-top:1px solid var(--line)}
+#groups,#keyline .march {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+#keyline .march {grid-template-columns:1fr;margin-top:7px}
+#groups button,#tactical #keyline .march button {
+ display:flex;align-items:center;justify-content:flex-start;gap:5px;
+ padding:0 6px;height:var(--row);font-size:12px;border:1px solid #bfc4ae38;
+}
+#groups button {justify-content:center;padding:0;gap:3px;background:#0e181b92;color:#909e9c}
+#groups small {font-size:9px;line-height:11px}
+@media(min-height:760px){#groups button.saved {flex-direction:column;gap:0}}
+#groups button:not(.saved) small {display:none}
+#groups button.saved {color:#cbeafa;background:#233c49;border-color:#86bcd573}
+#groups button[aria-pressed=true],#keyline button[data-direct][aria-pressed=true] {background:#624625;color:#ffdfa0;border-color:#f7cf82}
+#groups button:hover,#tactical #keyline button:enabled:hover {border-color:#ecd3a6;color:white;background-color:#47564f}
+#tactical #keyline .march button:disabled {opacity:.45}
+#keyline kbd {font:600 10px Bahnschrift,Arial;letter-spacing:0;padding:2px 3px;min-width:17px;text-align:center}
+#tactical #cards .site {color:#e7cd95;border-color:#97845e;background:#413b2e}
+#tactical #cards .site.picked {border-color:#ffdb98;background:#705632;color:#fff1d6}
+#tactical #cards.large {max-height:39px;overflow-y:auto;grid-auto-rows:17px}
+#tactical #tip {bottom:180px;right:max(155px,calc((100% - 1120px)/2))}
+#tactical:has(#dock[hidden]) #turnNest {bottom:12px}
+@media(max-height:700px),(max-width:900px){
+ #tactical #keyline {width:119px;padding:4px;right:6px}
+ #keyline #foldOrders,#keyline #foldDock {height:19px}
+ #keyline .stripHead {display:none}
+ #keyline .march,#groups {gap:2px}
+ #keyline .march {margin-top:4px}
+ #tactical #keyline .march button {font-size:11px;gap:2px;padding:0 4px}
+ #tactical #keyline kbd {padding:0;border:0;color:#dac99f}
+}
+@media(max-height:650px){
+ #tactical #keyline {--row:clamp(18px,calc((100vh - 378px)/12),22px)}
+}
+
+#squad .roleStatus{margin-top:5px;color:#f7d394;max-width:315px;line-height:1.3}

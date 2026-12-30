@@ -1,10 +1,13 @@
+import {presets} from './quality.js';
+import {runningGear} from './tracks.js';
+import {cinema} from './cinema.js';
 import * as T from 'three';
 import {PI,V,group,canvas,flag,windTime,bake,makeMats,dispose,col,rock,box,cyl} from './mesh.js';
 import {Fragments} from './particles.js';
 import {Arms} from './arms.js';
 import {OPTIC} from './marksman.js';
 import {aimAngles,damp} from './combat.js';
-import {armor,soldier,weapon} from './library.js';
+import {maps,armor,soldier,weapon} from './library.js';
 import {structures,building} from './world.js';
 import {terrain,forest,undergrowth} from './land.js';
 import {detailLevels} from './figures.js';
@@ -19,20 +22,20 @@ export class View {
  constructor(el,s){
   this.el=el;
   let renderer=this.renderer=new T.WebGLRenderer({canvas:el,antialias:true,alpha:false,powerPreference:'high-performance'});
-  this.budget=new RenderBudget();renderer.shadowMap.autoUpdate=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  this.quality=presets.medium;this.budget=new RenderBudget();renderer.shadowMap.autoUpdate=false;renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
   renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.07;renderer.autoClear=false;
   const w=this.scene=new T.Scene();w.background=new T.Color(0xd8c5aa);w.fog=new T.FogExp2(0xc2bfb3,.0132);
   this.camera=new T.PerspectiveCamera(54,1,.073,900);
   this.armScene=new T.Scene();this.armCam=new T.PerspectiveCamera(60,1,.017,7);
-  let key=this.sun=new T.DirectionalLight(0xffe1bc,3.22);
+  let key=this.sun=new T.DirectionalLight(0xffd49b,4.13);
   key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.normalBias=.024;key.shadow.bias=-.000115;
   Object.assign(key.shadow.camera,{left:-50,right:50,top:50,bottom:-50,near:1,far:210});key.shadow.camera.updateProjectionMatrix();
-  w.add(new T.HemisphereLight(0xcfe2fa,0xd6c5a9,2.24),key,key.target);
+  w.add(new T.HemisphereLight(0xc7dfff,0xd8b990,2.16),key,key.target);
   let gunLight=this.keyLight=new T.DirectionalLight(0xffefd3,3.4);gunLight.position.set(-2,4,2);
   let rim=this.edgeLight=new T.DirectionalLight(0xd4e6ff,2.7);rim.position.set(3,4,-2);
   this.armScene.add(this.gunSky=new T.HemisphereLight(0xdbeafa,0xc9b498,1.77),gunLight,rim);
   makeMats();
-  this.sky=sky(w);this.maps=new Map();this.loadMap(s);
+  this.sky=sky(w,maps.cloudbank);this.maps=new Map();this.loadMap(s);
   this.objects=new Map();this.assets=new Map();this.guns={};
   for(let k of ['tank','rifle','rocket','assault','sniper']){let p=weapon(k);p.visible=false;this.armScene.add(p);this.guns[k]=p}
   this.mounted=mountedGun(this.armScene);
@@ -84,16 +87,17 @@ export class View {
     let p=bake(flag(world,i===s.sides.length?6:i,7.32));
     p.position.set(pt.x+(s.ridge&&pt.code==='B'?1.5:0),7.32+s.ground(pt.x,pt.z),pt.z);return p
    }));
-   cached={world,special,forest:trees,grass,flags};this.maps.set(s.map,cached)
+   const brush=world.getObjectByName('brambles');
+   cached={world,special,forest:trees,grass,flags,brush};this.maps.set(s.map,cached)
   }
   Object.assign(this,cached);this.scene.add(this.world);
   this.sky.material.uniforms.cloud.value=s.ridge?.84:s.map==='pass'?.6:s.map==='canal'?.39:0;
-  this.sun.intensity=s.ridge?3.29:3.84;
-  this.sun.color.set(s.map==='pass'?0xdceafe:s.map==='canal'?0xffca87:s.ridge?0xffe1bd:0xffdea6)
+  this.sun.intensity=s.ridge?3.29:s.map==='saire'?4.9:3.84;
+  this.sun.color.set(s.map==='saire'?0xffd197:s.map==='pass'?0xdceafe:s.map==='canal'?0xffca87:s.ridge?0xffe1bd:0xffdea6)
  }
  reset(){
   this.shadowSubject=null;this.shadowAge=1;
-  for(let f of this.objects.values()){f.p.removeFromParent();f.shadow.removeFromParent()}
+  for(let f of this.objects.values()){f.gear?.dispose();f.p.removeFromParent();f.shadow.removeFromParent()}
   this.objects.clear();
   for(let o of this.debris)o.mesh.removeFromParent();for(let m of this.scars)m.removeFromParent();this.debris.length=this.scars.length=0;
   for(let o of this.dust){o.mesh.removeFromParent();o.mesh.material.dispose()}
@@ -104,18 +108,30 @@ export class View {
    for(let k of [-1,1])this.puff(this.land==='ridge'?31*k:-19,this.land==='ridge'?13:1,(this.land==='ridge'?45:133)*k,0x383833,3.6,8,i*.275)
   }
  }
- performanceMode(enabled){
-  if(this.fast===enabled)return;
-  this.fast=enabled;this.resolution()
+ setGraphics(name){
+  if(this.preset===name)return;
+  this.preset=name;
+  const q=this.quality=presets[name];
+  this.fast=name==='low';this.budget=new RenderBudget();
+  this.cinema?.dispose();
+  this.cinema=q.effects&&this.renderer.extensions.has('EXT_color_buffer_float')?cinema(this):null;
+  const shadow=this.sun.shadow,size=Math.min(q.shadow,this.renderer.capabilities.maxTextureSize);
+  if(shadow.mapSize.x!==size){
+   shadow.mapSize.set(size,size);shadow.map?.dispose();shadow.map=null;
+   this.renderer.shadowMap.needsUpdate=true
+  }
+  this.resolution()
  }
  adapt(elapsed){
-  if(this.budget.sample(elapsed))this.resolution()
+  // Give cinematic presets more time per frame before dropping resolution.
+  if(this.budget.sample(elapsed*(this.quality.effects?.58:1)))this.resolution()
  }
  resolution(){
-  const w=this.width,h=this.height;
-  const ratio=Math.min(devicePixelRatio,1.35,Math.sqrt(2200000/(w*h)));
-  const scale=this.fast?Math.min(.75,this.budget.scale*.86):this.budget.scale;
-  this.renderer.setDrawingBufferSize(w,h,ratio*scale)
+  const w=this.width,h=this.height,q=this.quality;
+  const ratio=Math.min(devicePixelRatio,1.35,Math.sqrt(q.pixels/(w*h)));
+  const scale=q.scale*Math.max(q.effects?.74:.64,this.budget.scale);
+  this.renderer.setDrawingBufferSize(w,h,ratio*scale);
+  this.cinema?.resize()
  }
  resize(){
   let w=this.width=innerWidth,h=this.height=innerHeight;
@@ -146,6 +162,7 @@ export class View {
   if(u.kind==='tank'){[a.body,a.turret,a.gun]=p.children}
   else if(!u.building){a.figure=p.children[0];a.weapon=p.children[1];a.rig=[];a.figure.traverse(o=>{if(o.morphTargetInfluences)a.rig.push(o)})}
   if(!u.building)a.detail=detailLevels(p,u.kind==='tank');
+  if(u.kind==='tank')a.gear=runningGear(a.body,uniform);
   this.scene.add(p);
   let shadow=a.shadow=new T.Mesh(this.shadowGeo,this.shadowMat);shadow.scale.set(u.w?u.w*1.6:u.r*3,1,u.d?u.d*1.6:u.r*4);this.scene.add(shadow);
   this.objects.set(u,a);return a
@@ -321,7 +338,7 @@ export class View {
   cam.updateProjectionMatrix();cam.updateMatrixWorld();this.sky.position.copy(cam.position);this.sky.scale.setScalar(.71);
   let a=fp?u:title?(s.ridge?{x:-106,z:30}:{x:0,z:s.ffa?homePoint(0).z:s.HQ-22}):rts;
   this.special?.(s,a,fp||title,t);
-  const extent=fp?31:52;
+  const extent=fp?24:title?52:clamp(Math.ceil(rts.zoom/12)*12,32,108);
   if(this.sun.shadow.camera.right!==extent){
    Object.assign(this.sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
    this.sun.shadow.camera.updateProjectionMatrix()
@@ -331,20 +348,21 @@ export class View {
    const trench=s.ridge&&bay(a.x,a.z);
    const light=inside?.35:trench?.73:s.ridge?.91:1;
    ambient.value=damp(ambient.value,light,10,dt);
-   this.keyLight.position.set(-53,67,-62).applyQuaternion(cam.quaternion.clone().invert());
-   this.keyLight.intensity=ambient.value*3.6;
+   this.keyLight.position.set(-53,49,-62).applyQuaternion(cam.quaternion.clone().invert());
+   this.keyLight.intensity=ambient.value*3.85;
    this.keyLight.color.set(inside?0xffb05a:s.ridge?0xffddb2:0xffe9cc);
    this.gunSky.intensity=1.24+ambient.value*.72;
    this.edgeLight.position.set(2.6,2.9,-1.6);
-   this.edgeLight.intensity=ambient.value*1.51
+   this.edgeLight.intensity=ambient.value*1.82
   }
   this.sky.visible=fp||title;this.scene.background.set(fp||title?0xd8c5aa:0x222a25);
-  this.scene.fog.color.set(fp||title?(s.ridge?0xc1c1bc:0xcbc8ba):0x797d72);
-  this.scene.fog.density=(fp||title)?.0136*(1-(u?.kind==='sniper'&&fp&&!emplaced(s,u)?.52*f.ads:0)):.0043*Math.min(1,52/rts.zoom);
+  this.scene.fog.color.set(fp||title?(s.ridge?0xb8c2c7:s.map==='saire'?0xd8c9ae:0xc3ccd1):0x797d72);
+  this.scene.fog.density=(fp||title)? (s.map==='saire'?.0115:.0144)*(1-(u?.kind==='sniper'&&fp&&!emplaced(s,u)?.52*f.ads:0)):.0043*Math.min(1,52/rts.zoom);
   let alt=fp||title?2:rts.zoom;
   const lighter=this.fast||this.budget.level>=2;
+  if(this.brush)this.brush.visible=!lighter&&alt<60;
   this.forest(a.x,a.z,alt,lighter);this.grass(a.x,a.z,alt,lighter);
-  for(let [obj,v] of this.objects)if(obj.hp<=0){this.scene.remove(v.p,v.shadow);this.objects.delete(obj)}
+  for(let [obj,v] of this.objects)if(obj.hp<=0){v.gear?.dispose();this.scene.remove(v.p,v.shadow);this.objects.delete(obj)}
   for(let o of [...s.bases,...s.men]){
    if(o.hp<=0)continue;
    let v=this.objects.get(o)||this.add(o),p=v.p,h=this.ground(o.x,o.z)+(o.deck||0);
@@ -353,11 +371,18 @@ export class View {
     let far=(o.x-a.x)**2+(o.z-a.z)**2;
     if((alt<9&&far>165*165)||(alt>145&&o.kind!=='tank')){p.visible=false;v.shadow.visible=alt>145;continue}
     const distance=Math.sqrt(far+(!fp&&!title?alt*alt:0));
-    v.detail(distance,fp?74/cam.fov:1,lighter);
+    v.detail(distance,(fp?74/cam.fov:1)*this.quality.detail,lighter);
     v.shadow.visible=o!==u||!fp
    }
    if(o.building){p.scale.y=.12+.88*o.progress;continue}
    if(o.kind==='tank'){
+    const close=cam.position.distanceToSquared(p.position)<(lighter?22:49)**2;
+    v.gear.update(o,close,dt,this.ground);
+    if(o.hp<o.max*.48&&t>=(v.nextFume||0)){
+     const z=o.side?3.2:2.1;
+     this.puff(o.x-Math.sin(o.hull)*z,h+1.75,o.z+Math.cos(o.hull)*z,0x282625,1.25,2.3);
+     v.nextFume=t+(lighter?.42:.19)
+    }
     v.body.getObjectByName("skirts").visible=s.sides[o.side].skirts;v.body.rotation.y=-o.hull;v.turret.rotation.y=-o.angle;
     v.gun.rotation.set(o.pitch,-o.angle,0,'YXZ');v.shadow.rotation.y=-o.hull
    }else{
@@ -380,11 +405,17 @@ export class View {
     weapon.rotation.z=(o.kind==='rifle'?-.48:.37)*reload+.037*Math.sin(cycle)*move;
     weapon.position.z=(o.kind==='rocket'?-.109:-.196)+kick*.056-butt*.26+.09*prone+.082*reload;
     weapon.position.y=(o.kind==='rocket'?1.517:1.427)-.55*fade-.48*prone-.078*reload;
-    pack.rotation.x=-1.19*prone-.035*move;
+    const step=Math.cos(cycle)*move;
+    pack.rotation.x=-1.19*prone-.035*move+.019*Math.sin(cycle*2)*move;
+    pack.rotation.z=.016*step;
+    weapon.position.x=.095+.019*step;
+    weapon.rotation.y=.037*step+.065*reload;
     const cp=Math.cos(pack.rotation.x),sp=Math.sin(pack.rotation.x);
-    pack.position.set(0,1.24-.55*fade-.22*prone-1.24*cp+.2*sp,.2+.23*prone-1.24*sp-.2*cp);
+    pack.position.set(.031*step,1.24-.55*fade-.22*prone-1.24*cp+.2*sp,.2+.23*prone-1.24*sp-.2*cp);
     for(let m of v.rig){
      const weights=m.morphTargetInfluences;
+     weights[7]=Math.max(0,step)*(1-lateral);
+     weights[8]=Math.max(0,-step)*(1-lateral);
      weights[0]=Math.max(0,walk);weights[1]=Math.max(0,-walk);
      weights[2]=fade-prone;weights[3]=prone*crawl;weights[4]=prone*(1-crawl);
      weights[5]=Math.max(0,lateralStep);weights[6]=Math.max(0,-lateralStep)
@@ -408,11 +439,14 @@ export class View {
     Math.abs(a.x-this.shadowX)>4||Math.abs(a.z-this.shadowZ)>4){
    const focusX=a.x+(fp?Math.sin(u.angle)*8:0),focusZ=a.z-(fp?Math.cos(u.angle)*8:0);
    this.sun.target.position.set(Math.round(focusX),Math.round(this.ground(a.x,a.z)),Math.round(focusZ));
-   this.sun.position.copy(this.sun.target.position).add(V(-53,67,-62));
+   const direction=s.map==='saire'?V(-26,32,-68):V(-53,49,-62);
+   this.sun.position.copy(this.sun.target.position).add(direction);
+   this.sky.material.uniforms.sun.value.copy(direction).normalize();
    renderer.shadowMap.needsUpdate=true;
    this.shadowSubject=subject;this.shadowAge=0;this.shadowX=a.x;this.shadowZ=a.z
   }
-  renderer.clear();renderer.render(this.scene,cam);
+  if(this.cinema)this.cinema.render(this.sky.visible,!fp&&!title,t,s.map);
+  else{renderer.clear();renderer.render(this.scene,cam)}
   if(fp){
    const active=emplaced(s,u)&&!f.frag;
    this.arms.update(u,f,dt);

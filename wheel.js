@@ -1,3 +1,4 @@
+import {roleOrders} from './commander-orders.js';
 import {squad,orders,ranks,byId,radius,inAura} from './squad.js';
 import {dist,ground,spec,cover} from './sim.js';
 const tau=2*Math.PI;
@@ -12,17 +13,35 @@ const paths={
  cover:'M2 28V19H15V28 M17 28V19H30V28 M6 18V13H26V18 M10 10A6 6 0 0 1 22 10 M8 10H24'
 };
 const symbols=Object.fromEntries(Object.entries(paths).map(([k,d])=>[k,new Path2D(d)]));
+Object.assign(symbols,{
+ hunt:symbols.focus,armor:new Path2D('M3 18H28L31 22L27 27H6L1 22Z M8 18L11 10H20L24 18 M21 13H31'),
+ infantry:new Path2D('M16 4A5 5 0 1 1 15.99 4 M5 28Q5 17 16 17T27 28Z'),
+ capture:new Path2D('M7 29V3L26 8L7 15'),defend:symbols.hold,escort:symbols.follow,
+ retreat:new Path2D('M4 17L16 6L28 17 M4 26L16 15L28 26')
+});
 export const active=w=>w&&performance.now()-w.time>180;
 export function steer(w,x,y){
  w.x+=x;w.y+=y;
  let length=Math.hypot(w.x,w.y);
  if(length>84){w.x*=84/length;w.y*=84/length}
  let i=(Math.round(Math.atan2(w.x,-w.y)*8/tau)+8)%8;
- w.picked=length>16?orders[i]:null
+ w.picked=length>16?(w.roles?roleOrders:orders)[i]:null
+}
+const wheelScale=()=>Math.min(1.16,innerHeight/654,innerWidth/648);
+export function selectOrder(w,index){
+ const n=roleOrders.length;
+ w.index=(index+n)%n;w.picked=roleOrders[w.index];
+ const angle=w.index*tau/n;
+ w.x=Math.sin(angle)*84;w.y=-Math.cos(angle)*84
+}
+export function pointOrder(w,x,y){
+ const dx=x-innerWidth/2,dy=y-innerHeight/2,r=Math.hypot(dx,dy)/wheelScale();
+ if(r<84||r>210)return;
+ selectOrder(w,Math.round(Math.atan2(dx,-dy)*roleOrders.length/tau))
 }
 export function radial(c,s,u,w){
- let a=squad(s),n=a.length,m=w.mark,sel=w.picked;
- const scale=Math.min(1.16,innerHeight/654,innerWidth/648);
+ let a=w.roles?w.team:squad(s),n=a.length,m=w.mark,sel=w.picked;
+ const scale=wheelScale();
  c.save();c.fillStyle='#0a1114a3';c.fillRect(0,0,innerWidth,innerHeight);
  c.translate(innerWidth/2,innerHeight/2);c.scale(scale,scale);
  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';
@@ -31,9 +50,9 @@ export function radial(c,s,u,w){
  }
  const ivory='#eee9d9',gold='#f4cb81',blue='#a6d7ed',dark='#18201f';
  let target=m.target?.hp>0?spec[m.target.kind].name.toUpperCase():m.prop==='bags'?'SANDBAGS':m.prop==='wall'?'WALL':'MARK';
- title('S Q U A D   O R D E R S',-256,gold,14);
- title(n+' INFANTRY     /     '+target+'   '+Math.round(dist(u,m))+' m',-233,ivory,13);
- for(let [i,o] of orders.entries()){
+ title(w.roles?'TACTICAL ORDERS   /   '+w.label:'S Q U A D   O R D E R S',-256,gold,14);
+ title(n+(w.roles?' TROOPS':' INFANTRY')+'     /     '+target+'   '+Math.round(dist(u,m))+' m',-233,ivory,13);
+ for(let [i,o] of (w.roles?roleOrders:orders).entries()){
   let mid=i*tau/8-Math.PI/2,delta=tau/16-.012,picked=o===sel;
   let start=mid-delta,end=mid+delta,outer=picked?210:203;
   c.beginPath();c.arc(0,0,outer,start,end);c.arc(0,0,84,end,start,true);c.closePath();
@@ -46,17 +65,17 @@ export function radial(c,s,u,w){
   title(''+o.key,32,picked?'#704917':gold,12,700);c.restore()
  }
  c.beginPath();c.arc(0,0,78,0,tau);c.fillStyle='#121c1beb';c.fill();c.strokeStyle='#d6bc836b';c.stroke();
- title(sel?'RELEASE   F':'MOVE MOUSE',-17,gold,12);
+ title(w.scrollOrders?'LMB   ISSUE':sel?'RELEASE   F':'MOVE MOUSE',-17,gold,12);
  title(sel?sel.name:'Pick order',5,ivory,17,700);
  title('RMB   CANCEL',29,'#bac6bc',11);
  if(sel){
   let angle=Math.atan2(w.y,w.x);c.save();c.rotate(angle);
   c.beginPath();c.moveTo(98,0);c.lineTo(77,-9);c.lineTo(77,9);c.closePath();c.fillStyle='#fff7db';c.fill();c.restore()
  }
- let warn=!n?'No friendly infantry within 45 m':sel?.id==='focus'&&!m.target?.hp?'Aim at a visible enemy before opening orders':null;
+ let warn=!n?'No available troops':sel?.id==='focus'&&!m.target?.hp?'Aim at a visible enemy before opening orders':null;
  let solo=n===1&&['right','left'].includes(sel?.id);
  title(warn||(solo?'One soldier will flank without covering fire':sel?.hint)||'Point to an order, then release F',236,warn?'#ffb79e':ivory,17);
- title('TAP  F   FOLLOW ME       /       1 – 8   QUICK ORDERS',263,gold,12);
+ title(w.scrollOrders?'SCROLL ↕   BROWSE     /     CLICK OR PRESS 1–8   ISSUE':'SCROLL   '+(w.roles?'SQUAD':'TACTICAL')+' ORDERS     /     1 – 8   QUICK ORDERS',263,gold,12);
  c.restore()
 }
 export function description(s,u){

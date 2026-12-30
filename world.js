@@ -1,5 +1,6 @@
+import {roofDetails,railDetails,verge} from './scenery.js';
 import * as T from 'three';
-import {hedge} from './foliage.js';
+import {hedge,brambles} from './foliage.js';
 import {detailMap} from './finish.js';
 import {art,maps} from './library.js';
 import {bridgeHalf,crossings} from './theaters.js';
@@ -107,6 +108,7 @@ function house(p,o,r){
    }
   }
  }
+ if(!church)roofDetails(p,o,h,pitch);
  box(p,0,h+pitch*w/2,0,.23,.15,d+.94,roof);
  if(church){
   box(p,0,7.3,4.65,4.5,14.6,4.61,0x8d8371,'brick');box(p,0,14.4,4.65,4.8,.57,4.95,0x807b6a,'stone');
@@ -145,6 +147,12 @@ function house(p,o,r){
 export function structures(s,parent,parts){
  const ground=s.ground;
  let r=rng(8),chunks={};
+ const brush=group(parent);brush.name='brambles';
+ const thickets={};
+ function thicket(x,z){
+  const key=Math.floor(x/60)+'_'+Math.floor(z/60);
+  return thickets[key]??=group(brush)
+ }
  for(let [id,tex,f] of [['brick','bricks',3.4],['stone','render',2.2],['wood','siding',3.2],['tile','slate',1.69]]){
   let m=mats[id];m.map=maps[tex];m.color.setScalar(f);
   if(maps[tex+'N']){m.normalMap=maps[tex+'N'];m.normalScale.setScalar(.58)}
@@ -257,6 +265,9 @@ export function structures(s,parent,parts){
   }
  }
  for(let o of s.props){
+  if(s.map==='saire'&&o.kind==='tree'&&Math.abs(o.x)>4){
+   brambles(thicket(o.x,o.z),o.x,ground(o.x,o.z),o.z,Math.floor(9793+o.x*77+o.z*19))
+  }
   if(o.kind==='tree'||o.kind==='river')continue;
   if(s.ridge&&(o.y!=null||o.routeOnly||o.kind==='slit'||o.kind==='casemate'))continue;
   if(o.kind==='home'||o.kind==='debris'){
@@ -264,11 +275,27 @@ export function structures(s,parent,parts){
    let m=art[asset].clone(),turn=o.turn||0;
    m.rotation.y=turn*PI/2;m.scale.set(turn%2?o.d:o.w,o.h,turn%2?o.w:o.d);
    m.position.set(o.x,ground(o.x,o.z)-.16,o.z);parent.add(m);
+   if(o.kind==='debris'){
+    const frame=group(chunk(o.x,o.z),o.x,m.position.y,o.z);
+    for(let i=-1;i<=1;i++){
+     box(frame,i*1.34,1.08,-1,.19,.22,4.6,0x473729,'wood',.43+i*.12,.26*i);
+     box(frame,i*1.34,.54,1.7,2.8,.13,.21,0x33281f,'wood',.2,i*.45,.19)
+    }
+   }
    if(o.kind==='home')box(chunk(o.x,o.z),o.x,m.position.y-.21,o.z,o.w,.62,o.d,0x6d665b,'stone');
    continue
   }
   let p=group(o.breakId?parent:chunk(o.x,o.z),o.x,ground(o.x,o.z)-.08,o.z);
+  if(o.kind==='church'&&s.map==='saire'){
+   const chapel=art.chapel.clone();
+   chapel.scale.set(o.w/8.14,1.07,o.d/14.535);
+   chapel.position.z=5.7025*chapel.scale.z;
+   chapel.position.add(p.position);parent.add(chapel);
+   box(p,0,.03,0,o.w+.25,.36,o.d+.25,0x837d6c,'stone');
+   continue
+  }
   if(o.kind==='freight'){
+   railDetails(p);
    let paint=o.variant?0x565442:0x874331;
    box(p,0,1,0,3,.32,12.7,iron,'steel');
    for(let k of [-1,1]){
@@ -325,6 +352,10 @@ export function structures(s,parent,parts){
   }else if(o.kind==='rail'||o.kind==='wall'||o.kind==='bags'){
    let bags=o.kind==='bags',len=Math.max(o.w,o.d);
    if(o.d>o.w)p.rotation.y=PI/2;
+   if(s.map==='saire'){
+    verge(p,o);
+    if(!bags)for(const k of [-1,1])brambles(p,len*.37*k,.07,k*.62,Math.floor(9993+o.x*77+k*o.z*19))
+   }
    if(!bags){
     box(p,0,.496,0,len,1.15,.66,0x988973,'brick');box(p,0,1.09,0,len+.12,.19,.8,0xb8ae92,'stone');
     for(let k of [-1,1])box(p,k*(len/2-.16),.67,0,.66,1.49,.85,0x918473,'brick')
@@ -373,6 +404,7 @@ export function structures(s,parent,parts){
   cyl(p,0,3.63,0,.084,7.42,metal,'steel');cyl(p,0,.27,0,.33,.56,0x67614e);
   crate(p,.81,0,.95,.76);crate(p,-.1,0,.94,.6);drum(p,-.91,0,1.06,0x625d49)
  }
+ for(let p of Object.values(thickets))bake(p,false);
  for(let p of Object.values(chunks))bake(p)
 }
 

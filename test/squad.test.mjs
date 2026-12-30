@@ -43,7 +43,7 @@ test('Cover has a kneeling fallback. Hold guards the current location and move r
  let {s,team,step,mark}=field();assert.match(L.issue(s,'cover',mark).text,/Kneeling/);
  let a=team[0],at={x:a.x,z:a.z};L.issue(s,'hold',mark);step(1);assert.equal(m.dist(at,a),0);
  assert.equal(a.posture,'kneel');L.issue(s,'move',mark);step(6);
- assert.ok(m.dist(a,mark)<3);assert.equal(a.task.role,'guard');assert.equal(a.posture,'stand')
+ assert.ok(m.dist(a,mark)<3);assert.equal(a.task.role,'guard');assert.equal(a.posture,'kneel')
 });
 for(let [id,sign] of [['left',-1],['right',1]])test('Flank '+id+' splits into covering fire and a wide approach',()=>{
  let {s,team,step,mark}=field(4);let res=L.issue(s,id,mark);
@@ -118,4 +118,41 @@ test('A cancelled focus or impossible order leaves current instructions alone',(
 });
 test('An idle soldier stays upright after the hit timer ends',()=>{
  let {team,step}=field(1);team[0].hit=.16;step(15);assert.equal(team[0].hit,0)
+});
+
+test('Switching into a follower keeps the formation and restores prior orders on release',()=>{
+ const {s,u,team}=field();
+ m.order(s,u,23,30);
+ const before=u.order;
+ L.issue(s,'follow');
+ const next=team[0];
+ L.handoff(s,u,next);L.dismiss(next);s.controlled=next;
+ assert.equal(u.task.leader,next);
+ assert.equal(team[1].task.leader,next);
+ assert.equal(s.lead.last.leader,next);
+ L.releaseSquad(s,next);
+ assert.equal(u.order,before);
+ assert.equal(team[1].task,null)
+})
+test('Quick switch skips occupied, dead, remote and armored units while the wheel includes distant reserves',async()=>{
+ const {roster,nearby,steerRoster}=await import('../transfer.js');
+ const {s,u,team}=field(5);
+ team[0].pilot=2;team[1].hp=0;team[4].z=110;
+ const tank=m.spawn(s,0,'tank',0,33);
+ const list=roster(s,u);
+ assert.deepEqual(list,[tank,...team.slice(2)]);
+ assert.equal(nearby(list,u),team[2]);
+ assert.equal(nearby(list,u,[team[2].id]),team[3]);
+ assert.equal(nearby([tank,team[4]],u),undefined);
+ const w={list:[...list,...list,...list],x:0,y:0,index:8};
+ steerRoster(w,45,0);
+ assert.equal(w.index,9)
+})
+
+test('Hold Here finds a protected firing position and leaves it on Follow',()=>{
+ const {s,u,team,step,mark}=field(1),a=team[0];
+ s.props=[{kind:'wall',x:3,z:28,w:6,d:1,h:1.14}];m.refresh(s);
+ L.issue(s,'hold',mark);step(2);
+ assert.ok(a.z>28&&a.z<30);assert.equal(a.posture,'kneel');
+ L.issue(s,'follow',mark);assert.ok(!a.post);assert.equal(a.task.leader,u)
 });

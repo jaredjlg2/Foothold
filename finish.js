@@ -66,24 +66,27 @@ export function gunFinish(mesh,type,close=false){
   'vec4 grit=texture2D(detailTex,vec2(-q.z*5.1+q.y*1.5,(q.x+q.y)*6.4));',
   'vec4 streak=texture2D(detailTex,vec2(q.z*1.76,(q.y-q.x*.67)*4.86));',
   walnut?'float timber=smoothstep(1.19,1.62,(base.r+.006)/(base.g+.006))*(1.-smoothstep(.31,.59,base.g));':'float timber=0.;',
-  'float scratch=smoothstep(.76,1.,grit.g);',
-  'vec3 grain=vec3(.151,.067,.027)*(.46+streak.r*.82+grit.r*.26)*(1.0+.26*(streak.a-.5));',
+  'float scratch=smoothstep(.79,.98,grit.g);',
+  'vec3 grain=vec3(.139,.051,.018)*(.46+streak.r*.82+grit.r*.26)*(1.0+.26*(streak.a-.5));',
   'vec3 stock=mix(base*vec3(1.07,1.67,1.47),grain,.44)*( .66+.74*streak.r+.075*(grit.g-.5));',
   'vec3 steel=base*vec3(.84,.935,1.04)*(.80+.31*grit.a)+vec3(.013,.017,.021);',
-  'diffuseColor.rgb=mix(steel,stock,timber)+scratch*mix(vec3(.115),vec3(.07,.043,.025),timber);',
+  'diffuseColor.rgb=mix(steel,stock,timber)+scratch*.63*mix(vec3(.115),vec3(.07,.043,.025),timber);',
   close&&type==='rifle'?gripShadow(-.499):''
  ].join('\n'),[
   'roughnessFactor=clamp(mix(roughnessFactor*.74+.065,.435,timber)+.21*(grit.a-.5)-scratch*.13,.205,.79);',
   'metalnessFactor=mix(max(.41,metalnessFactor),.026,timber);',
-  'normal=normalize(normal+vec3(grit.g-.46,streak.r-.5,grit.b-.5)*mix(.072,.126,timber));'
+  'normal=normalize(normal+vec3(grit.g-.46,streak.r-.5,grit.b-.5)*mix(.044,.085,timber));'
  ].join('\n'),[
   // Analytic sky and ground reflection keeps polished surfaces readable in shade.
   'vec3 mir=reflect(-normalize(vViewPosition),normal);',
   'float edge=pow(1.-max(0.,dot(normalize(vViewPosition),normal)),3.);',
   'float horizon=smoothstep(-.25,.32,mir.y);',
-  'float highlight=pow(max(dot(mir,normalize(vec3(-.32,.78,-.45))),0.),10.);',
+  'float highlight=pow(max(dot(mir,normalize(vec3(-.32,.78,-.45))),0.),18.);',
+  'float strip=exp(-abs(mir.y+.15*mir.x-.54)*23.);',
+  'float patina=smoothstep(.35,.92,grit.a+.24*streak.g);',
+  'outgoingLight+=lightFactor*vec3(.34,.39,.45)*strip*(.45+.55*patina)*(.52-.41*timber);',
   'vec3 skyColor=mix(vec3(.048,.034,.02),vec3(.28,.35,.43),horizon)+highlight*vec3(.4,.37,.30);',
-  'outgoingLight+=skyColor*(.04+.10*edge+(.10+.22*edge)*(1.-timber))*(1.24-roughnessFactor)*lightFactor;'
+  'outgoingLight+=skyColor*(.04+.10*edge+(.12+.29*edge)*(1.-timber))*(1.24-roughnessFactor)*lightFactor;'
  ].join('\n'))
 }
 export function kitFinish(m,leather=false){
@@ -156,6 +159,8 @@ export function uniformFinish(mesh,side){
   'vec3 q=finishPoint;',
   'vec4 dust=texture2D(detailTex,(q.xy+q.zy*vec2(.74,.21))*2.87);',
   pigment,
+  cloth?'float weave=sin(q.y*680.)*sin((q.x+q.z)*610.);diffuseColor.rgb*=1.+.088*weave*(1.-smoothstep(.001,.004,fwidth(q.y)));':'',
+  helm?'vec2 net=fract(vec2(atan(q.x,q.z)*3.82,q.y*28.));diffuseColor.rgb*=.72+.28*smoothstep(.04,.14,min(net.x,net.y));':'',
   helm?'if(q.y>1.704&&q.y<1.729)diffuseColor.rgb*=.43;':'',
   helm?'if(q.z>.058&&abs(q.x)<.034&&q.y>1.686&&q.y<1.719)diffuseColor.rgb='+(side?'vec3(.34,.055,.029);':'vec3(.49,.45,.31);'):'',
   cloth&&side?'if(abs(q.x)>.213&&q.y>1.322&&q.y<1.416&&q.z>-.16)diffuseColor.rgb=vec3(.28,.028,.015);':'',

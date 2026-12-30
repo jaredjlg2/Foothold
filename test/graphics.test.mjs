@@ -1,3 +1,6 @@
+import {presets,savedPreset} from '../quality.js';
+import {treadPose,runningGear} from '../tracks.js';
+import {stride} from '../library.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
@@ -85,4 +88,42 @@ test('sandbags share a finite surface and normals',()=>{
  const g=bag().geometry;
  assert.equal(bag().geometry,g);
  for(const key of ['position','normal'])assert.ok(g.attributes[key].array.every(Number.isFinite))
+});
+
+
+test('legacy settings and invalid preferences select supported profiles',()=>{
+ assert.equal(savedPreset({performance:true,ultra:true}),'low');
+ assert.equal(savedPreset({ultra:false}),'medium');
+ assert.equal(savedPreset({graphics:'high'}),'high');
+ assert.equal(savedPreset({graphics:'constructor'}),'ultra');
+ assert.deepEqual(Object.keys(presets),['low','medium','high','ultra'])
+});
+
+test('tracks wrap continuously in both directions and follow the hull',()=>{
+ mats.steel=new T.MeshStandardMaterial();
+ const obj=new T.Object3D(),span=4.85,r=.5,loop=2*(span+Math.PI*r);
+ for(const s of [0,span,span+Math.PI*r,2*span+Math.PI*r,loop]){
+  const a=treadPose(s-.0001,span,r,obj).position.clone();
+  assert.ok(a.distanceTo(treadPose(s+.0001-loop,span,r,obj).position)<.0003)
+ }
+ for(const axis of [0,1]){
+  const hull=new T.Group(),gear=runningGear(hull,axis),pads=hull.children[0];
+  const u={x:0,z:0,hull:0,hp:490,max:490};
+  gear.update(u,true,.03,()=>0);
+  const atRest=pads.instanceMatrix.array.slice();
+  u.z=-.13;u.hp=110;gear.update(u,true,.03,()=>0);
+  assert.notDeepEqual(pads.instanceMatrix.array,atRest);
+  assert.ok(pads.instanceMatrix.array.every(Number.isFinite));
+  assert.ok(hull.children[1].visible);
+  gear.update(u,false,.03,()=>0);assert.equal(pads.visible,false);gear.dispose()
+ }
+});
+
+test('passing foot lifts without moving the planted boot or upper body',()=>{
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute([-.1,.02,0,.1,.02,0,.1,1.6,0],3));
+ stride(g);
+ const [left,right]=g.morphAttributes.position.slice(7);
+ assert.ok(left.getY(1)>right.getY(1)&&left.getY(0)<right.getY(0));
+ for(const pose of [left,right])assert.equal(pose.getY(2),g.attributes.position.getY(2))
 });

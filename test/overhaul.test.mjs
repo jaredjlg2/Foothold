@@ -121,3 +121,51 @@ test('multiplayer press kicks and plays a single report without awarding a hit, 
   if(oldDoc)globalThis.document=oldDoc;else delete globalThis.document
  }
 });
+
+test('local return fire needs visible teammates and respects orders, smoke and difficulty',()=>{
+ for(const level of [-2,-1,0,1,2]){
+  const {s,player,bot}=range(level);
+  const shot=()=>incoming(s,player,{x:0,y:1.5,z:0});
+  shot();assert.equal(bot.contactId,undefined);
+  const mate=spawn(s,1,'rifle',3,0);
+  const far=spawn(s,1,'rifle',16,0);
+  s.smokes.push({x:0,z:8,r:5,t:10});
+  shot();assert.equal(mate.contactId,undefined);s.smokes=[];
+  s.props=[{x:1.5,z:8,w:1,d:1,h:3,kind:'wall'}];refresh(s);
+  shot();assert.equal(mate.contactId,undefined);s.props=[];refresh(s);
+  order(s,mate,8,0,null,true);
+  shot();assert.equal(mate.contactId,undefined);
+  mate.order=null;s.controlled=null;player.pilot=3;shot();
+  assert.equal(mate.contactId,level>=1?player.id:undefined);
+  assert.equal(far.contactId,undefined);
+  if(level>=1){
+   assert.equal(bot.anchor,true);assert.equal(mate.anchor,false);
+   mate.fireAge=.04;maneuver(s,mate,player,.05);assert.ok(mate.moving);
+   order(s,mate,8,0,null,true);assert.equal(mate.shelter,null)
+  }
+ }
+})
+
+test('An isolated rifleman aims and steps between shots at every standard commander level',()=>{
+ for(const level of [0,1,2]){
+  const {s,player,bot,advance}=range(level);
+  if(level===2){s.controlled=null;player.pilot=8}
+  advance(25);
+  assert.ok(bot.duel&&Math.abs(bot.x)>.25);
+  assert.equal(bot.ammo,7);
+  assert.ok(player.hp<100);
+  advance(16);
+  assert.equal(bot.ammo,6);
+  s.smokes.push({x:0,z:8,r:6,t:5});
+  advance(45);
+  assert.equal(bot.ammo,6);assert.equal(bot.sideStep,null)
+ }
+});
+test('Visible covering troops prevent solo fire bonuses and suppression stops footwork',()=>{
+ const {s,bot,advance}=range();
+ const ally=spawn(s,1,'assault',3,0);
+ advance(2);assert.equal(bot.duel,false);
+ ally.hp=0;bot.suppressed=2;
+ advance(24);assert.equal(bot.duel,true);assert.equal(bot.x,0);
+ assert.ok(bot.cd>.45)
+});

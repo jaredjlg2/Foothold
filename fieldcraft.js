@@ -1,18 +1,45 @@
 // Short combat decisions sit on top of an existing strategic order. Do not
 // replace it, command a player-controlled unit or inspect unseen enemies.
-import {dist,heading,clamp,ground,eye,sight,cover,posture,travel,spec,grenadePath,grenade} from './sim.js';
-import {rayBox} from './navigation.js';
+import {dist,heading,clamp,ground,eye,sight,cover,posture,travel,spec,inside,hq,grenadePath,grenade} from './sim.js';
+import {rayBox,route,near} from './navigation.js';
 
 const commanded=(s,u)=>s.online?!!u.bot:u.side===1;
 const skill=(s,u)=>!s.versus&&u.side===s.assistSide?(s.level<0?0:Math.max(1,s.level)):s.level;
 const reacting=(s,u)=>u.kind!=='tank'&&!u.task&&!u.order?.move&&!u.order?.byMap;
+// Share the same close-fight skills across commanders. Keep coordinated
+// volleys on their usual cadence when a nearby ally can cover the target.
+function isolated(s,u,v){
+ if(!v||!(v.pilot||v===s.controlled)||v.kind==='tank'||u.task||
+    !['rifle','assault'].includes(u.kind))return false;
+ return !s.men.some(a=>a!==u&&a.side===u.side&&a.hp>0&&dist(a,u)<14&&
+  !a.order?.move&&dist(a,v)<=spec[a.kind].range&&sight(s,a,v))
+}
 export function react(s,u,previous){
  const v=u.aim;
+ u.duel=isolated(s,u,v);
+ if(!u.duel||v!==previous)u.sideStep=null;
  if(v===previous||!v||v.kind==='area')return;
  const offset=Math.acos(clamp(Math.cos(heading(u,v)-u.angle),-1,1));
- const base=s.level<0&&u.side===s.assistSide ? .24 : [.52,.36,.34,.19,.135][skill(s,u)+2]??.24;
+ const base=u.duel&&s.level>=0?.19:s.level<0&&u.side===s.assistSide ? .24 : [.52,.36,.34,.19,.135][skill(s,u)+2]??.24;
  u.readyAt=s.t+base+offset*.125+s.random()*.09+(u.kind==='sniper'?.65:0);
  u.burst=0
+}
+
+// A close pass alerts the local group. Each soldier must still see the shooter.
+export function returningFire(s,u,v){
+ return u.contactUntil>s.t&&u.contactId===v.id&&reacting(s,u)&&u.suppressed<=0
+}
+function alertGroup(s,near,from){
+ const group=s.men.filter(a=>a.side===near.side&&a.hp>0&&!a.pilot&&a!==s.controlled&&
+  (a.kind==='rifle'||a.kind==='assault')&&reacting(s,a)&&dist(a,near)<11&&
+  dist(a,from)<=spec[a.kind].range&&sight(s,a,from));
+ if(group.length<2)return;
+ // Keep one gun planted while the others break away from the line of fire.
+ const anchor=group.find(a=>cover(s,a))||group[0];
+ for(const a of group){
+  a.contactId=from.id;a.contactUntil=s.t+2.2;a.anchor=a===anchor;
+  if(a.aim!==from)a.scan=0
+ }
 }
 
 function open(s,u,p){
@@ -76,6 +103,31 @@ function tryFrag(s,u,v,d){
  return true
 }
 
+// Keep the muzzle on the target during a short step between shots.
+function sidestep(s,u,v,dt){
+ if(u.suppressed>0||u.reload||u.deck||u.ducking||!sight(s,u,v)){u.sideStep=null;return}
+ if(!u.sideStep&&u.fireAge<.12&&s.t>=(u.stepAgain||0)){
+  u.stepAgain=s.t+1.35+s.random()*.45;
+  const yaw=heading(u,v),side=s.random()<.5?-1:1;
+  for(const sign of [side,-side]){
+   const length=(dist(u,v)>30?2.65:1.35)+s.random()*1.35;
+   const p={x:u.x+sign*length*Math.cos(yaw),z:u.z+sign*length*Math.sin(yaw)};
+   if(open(s,u,p)&&sight(s,p,v)){
+    u.sideStep=p;u.stepUntil=s.t+.92;break
+   }
+  }
+ }
+ const p=u.sideStep;
+ if(!p)return;
+ if(s.t>=u.stepUntil||dist(u,p)<.14){
+  u.sideStep=null;
+  if(dist(u,v)>30&&sight(s,{...u,height:1.06},v))u.lowUntil=s.t+.95;
+  return
+ }
+ const angle=heading(u,p),step=Math.min(dist(u,p),spec[u.kind].speed*.94*dt);
+ u.repath=0;
+ if(travel(s,u,Math.sin(angle)*step,-Math.cos(angle)*step)<step*.5)u.sideStep=null
+}
 export function maneuver(s,u,v,dt){
  if(!reacting(s,u)){
   u.shelter=null;u.escape=null;return false
@@ -91,8 +143,20 @@ export function maneuver(s,u,v,dt){
   return false
  }
  let d=dist(u,v);
- if(d<6)return false;
+ if(d<6){if(u.ducking){posture(u,'stand');u.ducking=false}return false}
  const inCover=cover(s,u);
+ if(!inCover&&!u.duel&&returningFire(s,u,v)&&!u.burst&&u.fireAge<.16&&s.t>=(u.scatterAt||0)&&sight(s,u,v)){
+  u.scatterAt=s.t+1.05;
+  if(!u.anchor){
+   const yaw=heading(u,v),side=u.id%2?1:-1;
+   for(const sign of [side,-side]){
+    const p={x:u.x+sign*3*Math.cos(yaw),z:u.z+sign*3*Math.sin(yaw)};
+    if(!open(s,u,p)||!sight(s,{...p,deck:u.deck},v))continue;
+    posture(u,'stand');u.ducking=false;u.shelter=p;u.dashUntil=s.t+.6;u.lowUntil=s.t+1.6;return dash(s,u,p,dt)
+   }
+  }
+  u.lowUntil=s.t+1.4
+ }
  if(s.t>=(u.nextTactic||0)&&s.t>=(u.readyAt||0)){
   u.nextTactic=s.t+1.35+s.random()*.65;
   if(sight(s,u,v)){
@@ -101,7 +165,7 @@ export function maneuver(s,u,v,dt){
     u.shelter=shelter(s,u,v);
     if(u.shelter){u.dashUntil=s.t+2.3;posture(u,'stand');return true}
    }
-   if(u.kind==='assault'&&commanded(s,u)&&skill(s,u)>=0&&d>8&&d<23&&
+   if(!u.duel&&u.kind==='assault'&&commanded(s,u)&&skill(s,u)>=0&&d>8&&d<23&&
       !inCover&&!u.reload&&u.suppressed<=0&&u.fireAge<.6){
     const a=heading(u,v)+(u.id%2?1:-1)*1.07;
     let p={x:u.x+3.7*Math.sin(a),z:u.z-3.7*Math.cos(a)};
@@ -109,7 +173,11 @@ export function maneuver(s,u,v,dt){
    }
   }
  }
+ if(u.duel&&!inCover&&d<44&&(!u.order||u.kind!=='assault'||d<=13))sidestep(s,u,v,dt);
  const down=inCover&&(u.reload>.25||u.pressure>s.t&&u.cd>.23||u.suppressed>.25&&u.cd>.23);
+ if(!inCover&&u.lowUntil>s.t&&sight(s,{...u,height:1.06},v)){
+  posture(u,'kneel');u.ducking=true;return false
+ }
  if(down||u.ducking){posture(u,down?'kneel':'stand');u.ducking=down}
  return down
 }
@@ -119,11 +187,48 @@ export function maneuver(s,u,v,dt){
 export function incoming(s,from,to){
  const x=to.x-from.x,z=to.z-from.z,y=s.ground(from.x,from.z)+(from.deck||0)+eye(from),len=x*x+z*z;
  if(len<1)return;
+ const direct=s.level>=1&&(from.pilot||from===s.controlled)&&from.kind!=='tank';
+ const alerted=direct?new Set():null;
  for(let v of s.men){
   if(v.side===from.side||v.kind==='tank'||v.pilot||v===s.controlled||v.hp<=0)continue;
   let t=clamp(((v.x-from.x)*x+(v.z-from.z)*z)/len,0,1);
   if((v.x-from.x-t*x)**2+(v.z-from.z-t*z)**2>1.6**2)continue;
   if(Math.abs(y+(to.y-y)*t-s.ground(v.x,v.z)-(v.deck||0)-eye(v)*.81)>1.12)continue;
   v.pressure=s.t+.64
+  if(direct&&!alerted.has(v.side)){alertGroup(s,v,from);alerted.add(v.side)}
  }
+}
+
+// Hold the assigned area. Only a target acquired through normal sight can
+// influence which face of a wall to use. Otherwise prefer the approach side.
+export function defensePost(s,u,anchor,threat){
+ const tank=u.kind==='tank',pad=tank?u.r+.45:.84,spots=[];
+ const back=dist(u,anchor)>2?u:hq(s,u.side)||u;
+ for(const b of s.props){
+  if(!['bags','wall','rail'].includes(b.kind)||b.h<.55||b.h>=(tank?2.25:1.5))continue;
+  const wide=b.w>=b.d,len=wide?b.w:b.d;
+  if(dist(b,anchor)>len/2+12)continue;
+  const side=p=>wide?p.z-b.z:p.x-b.x;
+  const sign=(threat?-Math.sign(side(threat)):0)||Math.sign(side(back))||1;
+  const n=Math.max(1,Math.floor(len/(tank?4.4:1.55)));
+  for(let i=0;i<n;i++){
+   const offset=((i+.5)/n-.5)*len;
+   const p={x:b.x+(wide?offset:sign*(b.w/2+pad)),z:b.z+(wide?sign*(b.d/2+pad):offset)};
+   if(dist(p,anchor)>10||Math.abs(p.x)>s.X-u.r||Math.abs(p.z)>s.Z-u.r)continue;
+   if(near(s,p.x,p.z).some(o=>inside(p.x,p.z,o,u.r+.1)))continue;
+   if(s.men.some(a=>a!==u&&a.side===u.side&&a.hp>0&&
+    (dist(a,p)<a.r+u.r+.42||a.post&&dist(a.post,p)<a.r+u.r+.42)))continue;
+   if(threat&&(rayBox(p.x,p.z,threat.x-p.x,threat.z-p.z,b)>=1||
+      !sight(s,{...p,kind:u.kind,height:1.61},threat)))continue;
+   spots.push({...p,barrier:b,score:dist(u,p)+dist(anchor,p)*.4})
+  }
+ }
+ spots.sort((a,b)=>a.score-b.score);
+ for(const p of spots.slice(0,6)){
+  const path=route(s,u,p),end=path.at(-1)||u;
+  if(dist(end,p)>.4&&s.routeBlocks.some(b=>rayBox(end.x,end.z,p.x-end.x,p.z-end.z,b,u.r+.08)<1))continue;
+  if(dist(end,p)>.1)path.push({x:p.x,z:p.z});
+  return {x:p.x,z:p.z,path,barrier:p.barrier}
+ }
+ return {x:anchor.x,z:anchor.z,path:route(s,u,anchor)}
 }

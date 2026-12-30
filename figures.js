@@ -69,6 +69,18 @@ export function fieldKit(root,side,kind){
  }
  ell(p,-.199,1.011,.092,.099,.18,.142,0x646045,'cloth',-.18);
  cyl(p,-.199,1.111,.077,.028,.03,iron,'steel',10);
+ // Field equipment follows the pack and folds with the torso.
+ if(kind==='assault'){
+  box(p,0,1.265,.36,.28,.32,.09,0x454b36,'steel');
+  cyl(p,-.09,1.63,.36,.006,.47,0x302f27,'steel',5);
+  for(let i=0;i<5;i++)box(p,0,1.29+i*.019,.411,.19,.01,.012,0x24251c)
+ }else if(kind==='sniper'){
+  cyl(p,.19,1.27,.286,.051,.51,0x564838,'cloth',10);
+  for(const y of [1.12,1.41])cyl(p,.19,y,.286,.055,.037,iron,'steel',10)
+ }else if(kind==='rifle'){
+  box(p,0,1.246,.356,.048,.41,.043,0x85643f,'wood',0,0,.39);
+  box(p,.07,1.398,.357,.148,.165,.032,0x4b5140,'steel',0,0,-.39)
+ }
  if(kind==='rocket')for(let k of sides)cyl(p,k*.13,1.22,.363,.046,.63,0x65674d,'steel',10);
  bake(p);for(let m of p.children)if(!m.material.metalness)kitFinish(m);
  return p

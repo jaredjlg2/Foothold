@@ -7,7 +7,7 @@ export const orders=[
  {id:'move',name:'Move up',key:6,hint:'Push to my mark, spread out and defend it'},
  {id:'right',name:'Flank right',key:5,hint:'One team swings right under covering fire'},
  {id:'suppress',name:'Suppress',key:3,hint:'Pin infantry near my mark for 10 seconds'},
- {id:'hold',name:'Hold here',key:7,hint:'Stop in place and engage nearby enemies'},
+ {id:'hold',name:'Hold here',key:7,hint:'Guard nearby cover and fire on threats'},
  {id:'cover',name:'Take cover',key:2,hint:'Find a low wall or sandbags and get down'},
  {id:'left',name:'Flank left',key:4,hint:'One team swings left under covering fire'},
  {id:'focus',name:'Focus fire',key:8,hint:'Hunt the marked enemy until it falls'}
@@ -30,8 +30,9 @@ export function inAura(s,a){
  if(s.leads)return s.men.some(u=>u.pilot&&nearLeader(u));
  return !!nearLeader(s.controlled)
 }
-export function squad(s){
+export function squad(s,ids=s.squadIds){
  let u=s.controlled;if(!u)return [];
+ if(ids)return army(s,u.side).filter(a=>eligible(s,a)&&ids.has(a.id));
  const bound=a=>a.task?.leader===u;
  return army(s,u.side).filter(a=>eligible(s,a)&&(dist(a,u)<=45||bound(a)&&(a.task.id==='follow'||dist(a,u)<=80)))
   .sort((a,b)=>Number(bound(b))-Number(bound(a))||dist(u,a)-dist(u,b)).slice(0,6)
@@ -116,7 +117,22 @@ function march(a,p,run=true){
  a.aim=null;a.path=[];a.repath=a.scan=0
 }
 export function dismiss(a){
+ if(a.guardHere||a.post){a.guardHere=a.post=null;a.ducking=false;posture(a,'stand')}
  if(a.task){a.task=null;posture(a,'stand');march(a,null)}
+}
+// Hand off a formation only when taking over one of its members.
+export function handoff(s,prev,next){
+ if(!next||next.task?.leader!==prev||prev.hp<=0){releaseSquad(s,prev);return}
+ for(const a of s.men)if(a.task?.leader===prev)a.task.leader=next;
+ const last=leadership(s,prev.side)?.last;
+ if(last?.leader===prev){
+  last.leader=next;
+  last.team=last.team.filter(a=>a!==next)
+ }
+ if(next.task.id==='follow'&&prev.kind!=='tank'){
+  prev.task={...next.task,before:prev.order,check:0,anchor:{x:prev.x,z:prev.z}};
+  if(last?.leader===next)last.team.push(prev)
+ }
 }
 export function releaseSquad(s,u){
  for(let a of s.men)if(a.task?.leader===u&&a.task.id==='follow'){
@@ -156,10 +172,10 @@ function safeSlot(s,a,slots){
 function formation(s,u,i){
  return open(s,spot(u,u.angle,-(u.kind==='tank'?5:2.8)-Math.floor(i/2)*2.4,(i%2?1:-1)*(2.3+Math.floor(i/2)*1.2)))
 }
-export function issue(s,id,mark){
- let u=s.controlled,team=squad(s),l=leadership(s,u?.side??0);
+export function issue(s,id,mark,ids=s.squadIds){
+ let u=s.controlled,team=squad(s,ids),l=leadership(s,u?.side??0);
  const fail=text=>({ok:false,text});
- if(!u||u.hp<=0||!team.length)return fail('No infantry within 45 m');
+ if(!u||u.hp<=0||!team.length)return fail(ids?'No available squad infantry':'No infantry within 45 m');
  if(!byId[id])return fail('Unknown order');
  mark=mark||markAt(s,u.angle,u.pitch);
  if(id==='focus'&&(!(mark.target?.hp>0)||mark.target.side===u.side||obscured(s,u,mark.target)))return fail('Aim at a visible enemy for focus fire');

@@ -1,9 +1,10 @@
+import {blood} from './engine.js';
 import {emplaced,ridgeFlags,ridgeProps,ridgeGround,houseAt,levelAt,DECK,bay,trenchBays} from './ridge.js';
 import {canStep,stairsOut,feet,solid,obstacle,clearRay,breakCover,breach} from './ridge-physics.js';
 import {isTheater,theater} from './theaters.js';
 import {sixBounds,sixRadius,sixRoads,sixProps,sixGround,sectors,starts,spoke,angle,posts,facingIn} from './six.js';
 import {Scorebook} from './score.js';
-import {react,maneuver,incoming} from './fieldcraft.js';
+import {react,maneuver,incoming,returningFire,defensePost} from './fieldcraft.js';
 import {difficulty} from './difficulty.js';
 import {newLeader,leadershipTick,combatCredit,earn,dismiss,guide,pin,inLane} from './squad.js';
 import {X,Z,CAP,LIMIT,BUILD,HQ,ground,battlefield,flags,RIVER} from './front.js';
@@ -156,9 +157,11 @@ export function build(s,k,type,x,z,commander,facing=s.sides[k].facing??k*2){
  pay(s,k,type);const site=makeBase(s,k,type,x,z,false,facing);
  s.scores.assign(site,commander,k);s.sides[k].built++;return true
 }
-export function train(s,k,type,commander){
+export function train(s,k,type,commander,site){
  if(!spec[type]?.from||reason(s,k,type))return false;
- let b=ready(s,k,spec[type].from).sort((a,b)=>a.queue.length-b.queue.length)[0];pay(s,k,type);
+ const pool=ready(s,k,spec[type].from).filter(b=>b.queue.length<4);
+ const b=pool.find(b=>b.id===site)||pool.sort((a,b)=>a.queue.length-b.queue.length)[0];
+ pay(s,k,type);
  const work={kind:type,left:spec[type].time};
  s.scores.assign(work,commander,k);b.queue.push(work);return true
 }
@@ -187,6 +190,7 @@ export function message(s,k,text){
 }
 export const MAX_STOPS=12;
 function beginLeg(u,leg){
+ u.post=u.guardHere=null;
  u.shelter=u.escape=null;if(u.ducking){posture(u,'stand');u.ducking=false}
  u.order=leg;u.path=[];u.repath=0;u.scan=0;u.aim=null;u.blockedTime=0
 }
@@ -305,6 +309,7 @@ export function sight(s,u,v){
    if(s.ground(u.x+(v.x-u.x)*t,u.z+(v.z-u.z)*t)>a+(b-a)*t)return false
   }
  }
+ if(blood)return blood.clear(s,s.blocks,u,v,0,a,b-a);
  for(let o of s.blocks){
   if(o===u||o===v)continue;
   let t=rayBox(u.x,u.z,v.x-u.x,v.z-u.z,o);
@@ -336,6 +341,7 @@ function hurt(s,v,amount,k,by,head=false,hand=false,attack){
  if(s.level<0&&v.side===s.assistSide)amount*=s.rules.damage;
  const hp=v.hp;
  v.hp=Math.max(0,v.hp-amount);v.hit=.16;v.quiet=0;
+ if(!v.building)v.recovery=null;
  if(v.hp<hp)s.scores.damage(s,v,by,hp-v.hp,attack);
  if(by&&(attack?.sniperRound?attack.pilot||!s.online&&s.controlled===by:by.pilot||by===s.controlled)){
   let angle=v.kind==='tank'?Math.cos(heading(v,by)-v.hull):0;
@@ -413,7 +419,9 @@ export function spreadFor(u,ads,mg=false){
 export function trace(s,u,yaw,pitch,maxDist=185,origin=u){
  let dx=Math.sin(yaw),dz=-Math.cos(yaw),dy=Math.tan(pitch),y=origin===u?feet(s,u)+eye(u):origin.y;
  let result=null,head=false,d=maxDist;
- for(let o of s.solids){
+ if(blood&&!s.ridge){
+  [result,d]=blood.trace(s,u,origin,y,dx,dy,dz,d)
+ }else for(let o of s.solids){
   if(o===u||o.hp<=0)continue;
   if(s.ridge){
    const t=obstacle(s,o,origin.x,y,origin.z,dx,dy,dz,d);
@@ -498,7 +506,7 @@ function flight(s,dt){
  for(let i=s.rounds.length-1;i>=0;i--){
   const b=s.rounds[i],u=b.u;
   const step=Math.min(b.speed*dt,REACH-b.d);
-  const slope=b.rise+4.905*(ZERO-2*b.d-step)/(b.speed*b.speed);
+  const slope=blood?blood.slope(b.rise,ZERO,b.d,step,b.speed):b.rise+4.905*(ZERO-2*b.d-step)/(b.speed*b.speed);
   const hit=trace(s,u,Math.atan2(b.dx,-b.dz),Math.atan(slope),step,b);
   b.d+=hit.d;b.x=hit.x;b.z=hit.z;b.y=hit.y;
   if(!hit.target&&hit.d===step&&b.d<REACH-.001)continue;
@@ -542,7 +550,7 @@ export function shoot(s,u,yaw,pitch,ads=false,coax=false){
 // Both the sight preview and the visible grenade use this trajectory.
 export function grenadePoint(g,t){
  t=clamp(t,0,1);
- return {x:g.sx+(g.x-g.sx)*t,z:g.sz+(g.z-g.sz)*t,y:g.sy+(g.y-g.sy)*t+g.arc*4*t*(1-t)}
+ return {x:g.sx+(g.x-g.sx)*t,z:g.sz+(g.z-g.sz)*t,y:blood?blood.arc(g.sy,g.y,g.arc,t):g.sy+(g.y-g.sy)*t+g.arc*4*t*(1-t)}
 }
 export function grenadePath(s,u,yaw,pitch){
  const dx=Math.sin(yaw),dz=-Math.cos(yaw);
@@ -571,33 +579,64 @@ export function grenade(s,u,yaw,pitch){
  let g=grenadePath(s,u,yaw,pitch);if(dist(g,u)<.55)return false;
  s.scores.launched(s,g,u);u.grenade=u.kit==='atKit'?16:u.kit==='fragKit'?8:12;s.shells.push(g);return true
 }
+const hunting=o=>o?.mission==='armor'||o?.mission==='infantry';
+const preferred=(o,v)=>!v.building&&(v.kind==='tank')===(o.mission==='armor');
 function acquire(s,u){
  const support=u.task?.role==='support',mark=support?u.task.mark:null;
  const range=spec[u.kind].range;let best=Infinity,v=null;
  for(let o of [...s.men,...s.bases]){
-  if(o.hp<=0||o.side===u.side)continue;
+  if(o.hp<=0||o.side===u.side||o.building&&(u.post||u.order?.mission==='defend'))continue;
   let d=dist(u,o);
   if(d>range+(o.building?o.w*.32:0))continue;
   if(u.kind==='sniper'&&(o.building||o.kind==='tank'))continue;
   if(support&&(o.building||o.kind==='tank'||!inLane(u,mark,o)))continue;
   if(u.kind==='bunker'&&(Math.cos(heading(u,o)-mgAngle(u.facing??u.side*2))<MG_COS||o.kind==='tank'||o.building))continue;
+  // An explicit map target takes precedence over autonomous role scoring.
+  if(u.order?.byMap&&!hunting(u.order)&&u.order.target===o&&sight(s,u,o))return o;
   let heavy=u.kind==='rocket'||u.kind==='tank';
-  let score=d+(o.building?(o.kind==='bunker'?3:13):0)+(o.kind==='tank'?(u.kind==='rocket'?-76:heavy?-19:41):0);
-  if(u.kind==='rocket'&&!o.building&&o.kind!=='tank')score+=65;
-  if(u.kit==='atKit'&&u.grenade<=0&&o.kind==='tank'&&d<=20)score-=97;
-  if(u.order?.target===o||u.order?.focusId===o.id)score-=70;
+  let score;
+  if(blood){
+   score=blood.score(d,!!o.building,o.kind==='bunker',o.kind==='tank',u.kind==='rocket',heavy,
+    u.kit==='atKit'&&u.grenade<=0,u.order?.target===o||u.order?.focusId===o.id)
+  }else{
+   score=d+(o.building?(o.kind==='bunker'?3:13):0)+(o.kind==='tank'?(u.kind==='rocket'?-76:heavy?-19:41):0);
+   if(u.kind==='rocket'&&!o.building&&o.kind!=='tank')score+=65;
+   if(u.kit==='atKit'&&u.grenade<=0&&o.kind==='tank'&&d<=20)score-=97;
+   if(u.order?.target===o||u.order?.focusId===o.id)score-=70;
+  }
+  if(returningFire(s,u,o))score-=14;
+  // Rank visible prey ahead of opportunistic fire, then by distance.
+  if(hunting(u.order))score=preferred(u.order,o)?d-1000:d+(o.building?100:0);
   if(score>=best||!sight(s,u.crouch&&(u.task||u.ducking)?{...u,height:1.61}:u,o))continue;
   v=o;best=score
  }
  if(!v&&support&&dist(u,mark)<=range&&sight(s,u,mark))return {...mark,kind:'area',hp:1};
  return v
 }
+// Use player shot geometry for an unsupported infantryman. Tracking error
+// grows with range and movement, then settles as the shooter holds aim.
+function aimedShot(s,u,v,d){
+ const a=spec[u.kind],rifle=u.kind==='rifle';
+ const error=((rifle?.33+d*.0055:.18+d*.02)+(v.moving?.17:0)+(u.moving?.085:0))*
+  (u.crouch?.85:1)*(u.fireAge>.6?1.18:1);
+ const angle=s.random()*Math.PI*2,radius=Math.sqrt(s.random())*(error+d*spreadFor(u,true));
+ const to=trace(s,u,u.angle+Math.atan2(Math.cos(angle)*radius,d),
+  u.pitch+Math.atan2(Math.sin(angle)*radius,d),d+6);
+ u.heat=Math.min(1.8,u.heat+(rifle?.47:.36));u.fireAge=0;
+ incoming(s,u,to);
+ s.events.push({type:'shot',from:u,to,heavy:false,own:false});
+ const hit=to.target;
+ if(hit?.side!=null&&hit.side!==u.side&&!hit.building&&hit.kind!=='tank'){
+  const power=a.damage*clamp(1.61-to.d/a.range,.27,1);
+  hurt(s,hit,power*(to.head?1.65:1),u.side,u,to.head)
+ }
+}
 function autoFire(s,u,v,d){
  let a=spec[u.kind],b=u.kind==='bunker',heavy=u.kind==='tank'||u.kind==='rocket';
  const precise=u.kind==='sniper';
  if(u.cd>0||u.reload>0||u.readyAt>s.t||precise&&(v.building||v.kind==='tank'||d>a.range))return;
  // Recheck geometry at the firing instant, including a newly lowered target.
- if(!sight(s,u,v)){u.scan=0;return}
+ if((u.duel&&d>a.range)||!sight(s,u,v)){u.scan=0;return}
  if(!b&&u.grenade<=0&&d>4&&((u.kit==='atKit'&&v.kind==='tank'&&d<=20)||
     (u.kit==='fragKit'&&d>=7&&d<25&&v.kind!=='tank'&&v.kind!=='area'&&!v.building))){
   const yaw=heading(u,v),pitch=(d-18)/(d<18?28:19),path=grenadePath(s,u,yaw,pitch);
@@ -607,6 +646,9 @@ function autoFire(s,u,v,d){
  }
  if(!b){u.ammo--;if(!u.ammo)reload(u)}
  let delay=precise?2.3:b?.21:u.kind==='assault'?.165:u.kind==='rifle'?.79:1;
+ const duel=u.duel&&u.suppressed<=0&&(v.pilot||v===s.controlled);
+ if(duel&&u.kind==='rifle')delay=.34+.0007*d;
+ else if(u.kind==='rifle'&&returningFire(s,u,v))delay=s.level===2?.42:.49;
  let spirit=u.spirit||0,support=u.task?.role==='support';
  u.cd=delay*(.87+s.random()*.34)*(1-spirit*.15)*(support?.65:1);
  if(precise){
@@ -617,6 +659,7 @@ function autoFire(s,u,v,d){
   if(!u.burst)u.burst=d<11?6:d<18?4:3;
   u.cd=--u.burst?.105+s.random()*.023:(d<11?.36:d<18?.53:.68)*(1-.12*spirit)
  }
+ if(duel)return aimedShot(s,u,v,d);
  u.fireAge=0;
  if(support)pin(s,u);
  let chance=v.building?.94:v.kind==='tank'?.86:clamp((heavy?.76:b?.67:.79)-d*(heavy?.0075:.0095)-(v.moving?.095:0)-(v.posture==='prone'&&d>7?.25:v.crouch?.12:0),.16,.83);
@@ -678,31 +721,122 @@ export function vault(s,u){
  }
  return false
 }
+function pursue(s,u,o){
+ let prey=null,range=Infinity;
+ for(const v of s.men){
+  if(v.side===u.side||v.hp<=0||!preferred(o,v))continue;
+  const d=dist(u,v);
+  if(d<range){range=d;prey=v}
+ }
+ // A visible tank wins over a closer tank behind a building.
+ if(u.aim&&preferred(o,u.aim))prey=u.aim;
+ if(o.target!==prey){o.target=prey;u.path=[];u.repath=0}
+ if(!prey){o.x=u.x;o.z=u.z}
+}
+export const HQ_RADIUS=17;
+export function atBase(s,u){
+ const b=hq(s,u.side);
+ return !!b&&b.hp>0&&dist(u,b)<HQ_RADIUS
+}
+function recover(s,u,dt){
+ // Damage resolves in this tick. Count only time spent recovering after it.
+ if(u.hit>0&&u.quiet<=dt)return;
+ if(u.hp>=u.max||!atBase(s,u)){
+  u.recovery=null;
+  if(u.order?.mission!=='retreat'&&u.quiet>(u.kit==='medic'?4:7)&&u.kind!=='tank')
+   u.hp=Math.min(u.max,u.hp+dt*(u.kit==='medic'?(u.kills>=3?10:8):u.kills>=3?6.5:4.4));
+  return
+ }
+ // A continuous stay restores the missing health in one training cycle.
+ const r=u.recovery??={start:u.hp,elapsed:0};
+ r.elapsed+=dt;
+ const t=Math.min(1,r.elapsed/spec[u.kind].time);
+ u.hp=t>=1-1e-9?u.max:r.start+(u.max-r.start)*t*(.35+.65*t)
+}
+function guardArea(s,u,anchor,v,dt){
+ const threat=v?.hp>0&&!v.building&&sight(s,{...u,height:1.61},v)?v:null;
+ let p=u.post;
+ // Reconsider a compromised position without following unseen targets.
+ const flanked=threat&&p&&(p.bearing==null||Math.cos(heading(p,threat)-p.bearing)<.5);
+ if(!p||s.t>=p.check&&(flanked||p.barrier&&!s.props.includes(p.barrier))){
+  const goal=p?.anchor||{x:anchor.x,z:anchor.z};
+  p=u.post=defensePost(s,u,goal,threat);
+  p.anchor=goal;p.check=s.t+1.5;
+  if(threat)p.bearing=heading(p,threat);
+  u.path=[];u.repath=0
+ }
+ let moving=dist(u,p)>.34;
+ if(moving){
+  while(p.path.length&&dist(u,p.path[0])<.25)p.path.shift();
+  const step=p.path[0];
+  if(step){
+   const yaw=heading(u,step),l=Math.min(dist(u,step),dt*spec[u.kind].speed*(u.suppressed>0?.48:.94));
+   if(travel(s,u,l*Math.sin(yaw),-l*Math.cos(yaw))<l*.1)p.stuck=(p.stuck||0)+dt;
+   else p.stuck=0;
+   if(!threat)u.angle=yaw
+  }
+  if(!step||p.stuck>1.5){p.x=u.x;p.z=u.z;moving=false}
+ }
+ if(u.kind!=='tank'){
+  const peek=threat&&!u.reload&&u.cd<.23;
+  u.ducking=!moving&&!peek;
+  posture(u,u.ducking?'kneel':'stand')
+ }
+ return !moving
+}
 function updateBot(s,u,dt){
  if(u.swing>0||u.flinch>.1)return;
  if(u.task)guide(s,u,dt);
- const leg=u.order;
+ let leg=u.order;
+ if(leg?.mission==='retreat'&&atBase(s,u)){
+  leg.move=false;
+  if(u.hp>=u.max)nextLeg(u)
+ }else if(leg?.mission==='retreat')leg.move=true;
+ if(leg?.mission==='escort'){
+  const ally=leg.escort;
+  if(!ally||ally.hp<=0)nextLeg(u);
+  else{
+   if(dist(leg,ally)>3){u.path=[];u.repath=0}
+   leg.x=ally.x;leg.z=ally.z
+  }
+ }
+ if(hunting(leg)&&leg.target?.hp<=0){
+  if(leg.next?.length)nextLeg(u);
+  else u.scan=0
+ }
+ leg=u.order;
  // An attack-move waypoint on a flag should finish the capture, even with a fast tank.
  const securing=leg?.capture&&leg.next?.length&&leg.capture.owner!==u.side&&
   !leg.capture.contested&&!u.deck&&dist(u,leg.capture)<CAP-.2&&dist(u,leg)<2.2;
- if(leg&&!u.task&&!securing&&(leg.target?.hp<=0||!u.deck&&!leg.target&&dist(u,leg)<(leg.next?.length?2.2:.58)))nextLeg(u);
+ if(leg&&leg.mission!=='defend'&&!u.task&&!securing&&!hunting(leg)&&leg.mission!=='escort'&&leg.mission!=='retreat'&&(leg.target?.hp<=0||!u.deck&&!leg.target&&dist(u,leg)<(leg.next?.length?2.2:.58)))nextLeg(u);
  u.scan-=dt;u.repath-=dt;
  if(u.scan<=0){
   const last=u.aim;
   u.scan=.17+s.random()*.105;
   u.aim=u.order?.move&&!['wide','close','move'].includes(u.task?.role)?null:acquire(s,u);
+  if(hunting(u.order))pursue(s,u,u.order);
   react(s,u,last)
  }
  let v=u.aim;
- if(maneuver(s,u,v,dt))return;
- if(u.task?.role==='guard'&&(u.task.id==='cover'||u.task.id==='hold'))posture(u,v?.hp>0&&cover(s,u)?'stand':'kneel');
+ const defending=leg?.mission==='defend';
+ const guarding=u.task?.role==='guard'&&['hold','move','cover'].includes(u.task.id);
+ const anchor=defending?leg:guarding?u:u.guardHere;
+ const local=anchor&&!u.deck&&(!!u.post||dist(u,anchor)<=12);
+ if(local){
+  if(guardArea(s,u,anchor,v,dt)&&leg?.next?.length){nextLeg(u);return}
+ }else if(!defending&&maneuver(s,u,v,dt))return;
+ if(local&&v?.building)v=null;
  if(v&&v.hp>0&&!obscured(s,u,v)){
   let d=dist(u,v);u.angle=heading(u,v);u.pitch=Math.atan2(feet(s,v)+(v.building?1.5:eye(v)*.78)-feet(s,u)-eye(u),d);
   if(d<=1.44&&u.kind!=='tank'&&v.kind!=='tank'&&!v.building&&u.meleeWait<=0&&closeTarget(s,u,false)&&melee(s,u))return;
   autoFire(s,u,v,d);
-  if(!['follow','wide','close','move'].includes(u.task?.role)&&(!u.order||((!u.order.target||u.order.target===v)&&!(u.kind==='assault'&&d>13&&u.suppressed<=0)&&!(v.kind==='tank'&&!['tank','rocket'].includes(u.kind)&&!u.order.target))))return;
+  const closing=u.kit==='atKit'&&u.order?.target===v&&v.kind==='tank'&&d>19;
+  const trailing=u.order?.mission==='escort'&&dist(u,u.order)>8;
+  if(u.duel&&u.sideStep&&u.moving)return;
+  if(!defending&&!closing&&!trailing&&!['follow','wide','close','move'].includes(u.task?.role)&&(!u.order||((!u.order.target||u.order.target===v)&&!(u.kind==='assault'&&d>13&&u.suppressed<=0)&&!(v.kind==='tank'&&!['tank','rocket'].includes(u.kind)&&!u.order.target))))return;
  }
- let o=u.order;if(!o||securing)return;
+ let o=u.order;if(local||!o||securing)return;
+ if((o.mission==='retreat'&&!o.move)||(o.mission==='escort'&&dist(u,o)<5)||(hunting(o)&&!o.target))return;
  if(o.target?.hp<=0){nextLeg(u);return}
  if(o.target){o.x=o.target.x;o.z=o.target.z}
  if(!u.deck&&dist(u,o)<.58){nextLeg(u);return}
@@ -942,8 +1076,7 @@ export function tick(s,dt,control){
    let next=!u.reload?1:reloadPhase(u);
    for(let stage of [.16,.56,.79])if(before<stage&&next>=stage)s.events.push({type:'reload',from:u,stage})
   }
-  if(u.quiet>(u.kit==='medic'?4:7)&&u.kind!=='tank')u.hp=Math.min(u.max,u.hp+dt*(u.kit==='medic'?(u.kills>=3?10:8):u.kills>=3?6.5:4.4));
-  if(u.kind==='tank'&&dist(u,hq(s,u.side))<17&&u.quiet>5)u.hp=Math.min(u.max,u.hp+dt*10);
+  recover(s,u,dt);
   if(u.pilot||u===s.controlled){if(control)control(u,dt)}else updateBot(s,u,dt);
  }
  for(let i=0;i<s.men.length;i++)for(let j=i+1;j<s.men.length;j++){

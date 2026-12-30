@@ -12,7 +12,7 @@ const fast=!!process.env.FAST;
  let src=fs.readFileSync('main.js','utf8').replace('function lock(){','function lock(){return;').replace('function frame(t){','function frame(t){if(window.freeze)return;')+`
  window.viewTest=async(name,n,fast)=>{
   window.freeze=true;
-  const map=name.startsWith('snipe')||['front','rifle','squad','base','face'].includes(name)?'saire':'ridge';
+  const map=name.startsWith('snipe')||['front','rifle','squad','base','face','chapel','rail','armor'].includes(name)?'saire':'ridge';
   if(s.map!==map)chooseMap(map);
   reset(true,true,name==='room'||name==='street');
   if(name==='gun'||name==='room')enter(s.men[2],false);
@@ -22,6 +22,13 @@ const fast=!!process.env.FAST;
   }
   const u=s.controlled;
   const point=(o,x,z,angle=0,pitch=0)=>{Object.assign(o,{x,z,angle,pitch,deck:0,order:null});let model=v.objects.get(o);if(model)model.p.rotation.y=-angle};
+  if(name==='chapel')point(u,-113,-3,-.53,.23);
+  if(name==='rail')point(u,-6,34,-.65,.04);
+  if(name==='armor'){
+   point(u,3,131,-.45,-.11);
+   const tank=s.men.find(o=>o.kind==='tank');
+   point(tank,-1,124,2.05);tank.hull=2.05;tank.hp=tank.max*.37
+  }
   if(name==='face'){
    point(u,1,126,0,.10);point(s.men[1],1,125.525,3.142)
   }
@@ -51,7 +58,7 @@ const fast=!!process.env.FAST;
   f.messages=[];f.clock=1;f.draw=0;f.shake=f.sprint=0;
   if(name==='snipeRun'){f.sprint=.91;f.step=2.4;f.pace=.87}
   const renderer=v.renderer,gl=renderer.getContext();
-  v.performanceMode(fast);v.budget.level=0;v.resolution();renderer.info.autoReset=false;
+  v.setGraphics(fast?'low':'ultra');v.budget.level=0;v.resolution();renderer.info.autoReset=false;
   const start=u.angle;
 
   function render(t){

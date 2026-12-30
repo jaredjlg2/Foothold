@@ -1,8 +1,8 @@
 <!doctype html>
 <html lang="en">
-<head><link rel="icon" href="data:,"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Foothold • Val de Saire</title><style>/* SHEET */</style></head>
+<head><link rel="icon" href="data:,"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Foothold Ultra V5 • Val de Saire</title><style>/* SHEET */</style></head>
 <body>
-<canvas id="world"></canvas><div id="grade"></div><canvas id="overlay"></canvas><div id="film"></div>
+<output id="renderStats" hidden></output><canvas id="world"></canvas><div id="grade"></div><canvas id="overlay"></canvas><div id="film"></div>
 <div id="game" hidden>
  <div id="countdown" hidden></div><div id="clickAim" hidden>Click to take control</div>
  <div id="top">
@@ -33,7 +33,28 @@
     <div id="queue"></div>
    </section>
   </div>
-  <div id="tip" hidden></div><button id="turnNest" hidden title="Shift + R rotates counterclockwise">↻ Rotate 90° &nbsp; <kbd>R</kbd></button><div id="keyline"><div class="march"><button data-march="move" title="Ignore enemies until arrival"><kbd>G</kbd> Move</button><button data-march="attack" title="Engage enemies and secure targeted flags before continuing"><kbd>F</kbd> Attack-move</button></div><span>Right-click to order　 <b>Shift</b> Queue　 <b>X</b> Halt　 <b>H</b> HQ</span></div>
+  <div id="tip" hidden></div><button id="turnNest" hidden title="Shift + R rotates counterclockwise">↻ Rotate 90° &nbsp; <kbd>R</kbd></button>
+  <div id="keyline">
+   <button id="foldOrders" aria-expanded="true" aria-controls="controlGroups directOrders" title="O toggles orders · B toggles the bottom dock">ORDERS <b>›</b></button>
+   <section id="controlGroups" aria-label="Control groups">
+    <div class="stripHead" title="Ctrl + 1–8 forms squads. Slot 9 is a control group. Right-click to assign. Double-tap to center.">GROUPS · Ctrl 1–9</div>
+    <div id="groups"></div>
+   </section>
+   <section id="directOrders" aria-label="Tactical orders">
+    <div class="march">
+     <button data-march="move" title="Pass enemies en route"><kbd>G</kbd>Move</button>
+     <button data-march="attack" title="Attack-move and secure targeted flags"><kbd>F</kbd>Attack</button>
+     <button data-direct="capture" title="Capture the nearest neutral or hostile objective"><kbd>C</kbd>Capture</button>
+     <button data-direct="hunt" title="Anti-tank teams seek armor. Other troops seek infantry."><kbd>Q</kbd>Hunt by role</button>
+     <button data-direct="armor" title="Send tanks and anti-tank troops after the nearest enemy tank"><kbd>T</kbd>Armor</button>
+     <button data-direct="infantry" title="Each unit targets its nearest enemy soldier"><kbd>N</kbd>Infantry</button>
+     <button data-direct="focus" title="Focus fire on one enemy unit or building. Esc cancels."><kbd>Z</kbd>Focus</button>
+     <button data-direct="halt" title="Cancel orders and defend from nearby cover"><kbd>X</kbd>Halt</button>
+     <button data-direct="retreat" title="Retreat to headquarters to heal"><kbd>R</kbd>Retreat</button>
+    </div>
+   </section>
+   <button id="foldDock" aria-expanded="true" aria-controls="dock" title="Toggle bottom dock [B]">Hide dock <kbd>B</kbd></button>
+  </div>
  </div>
  <div id="first" hidden>
   <aside id="fieldmap" aria-label="First-person minimap">
@@ -54,7 +75,7 @@
     <div id="mapRoster"></div>
     <div id="mapReport" role="status"></div>
     <div class="mapactions">
-     <button data-action="here">To me <kbd>H</kbd></button><button data-action="stop">Halt <kbd>X</kbd></button><button data-action="home">HQ <kbd>R</kbd></button>
+     <button data-action="here">To me <kbd>H</kbd></button><button data-action="stop">Halt <kbd>X</kbd></button><button data-action="home">Retreat <kbd>R</kbd></button>
     </div>
     <div class="mapdest">
      <div class="maplabel">ADVANCE TO SECTOR</div>
@@ -82,14 +103,17 @@
   <h1>FOOTHOLD</h1>
   <div id="mapChoice" aria-label="Battlefield" role="group"><button data-map="saire" aria-pressed="true" disabled>Val de Saire</button><button data-map="ridge" aria-pressed="false" disabled>Operation Iron Ridge</button><button data-map="pass" aria-pressed="false" disabled>Blackpine Pass</button><button data-map="canal" aria-pressed="false" disabled>Canal Works</button></div>
   <p id="mapBrief">Lead three detachments across Normandy. Hold two sectors to drain enemy victory points. Take all three to triple the drain, or destroy the enemy HQ.</p>
-  <div class="ruleRow"><label id="difficultyLabel">ENEMY COMMANDER</label><label class="armorChoice"><input type="checkbox" id="soloTanks" checked>Allow tanks</label></div>
+  <div class="ruleRow"><label id="difficultyLabel">ENEMY COMMANDER</label><label class="armorChoice"><input type="checkbox" id="autoSwitch">Switch on death</label><label class="armorChoice"><input type="checkbox" id="soloTanks" checked>Allow tanks</label></div>
   <div id="difficulty" role="group" aria-labelledby="difficultyLabel"><button data-level="-2" class="on">Training</button><button data-level="-1">Easy</button><button data-level="0">Recruit</button><button data-level="1">Regular</button><button data-level="2">Veteran</button></div>
   <div id="difficultyHelp" aria-live="polite"></div>
   <div id="go"><button class="gold" id="deploy" disabled>PREPARING BATTLEFIELD</button><button class="outline" id="frontline" disabled title="Start under fire with your rifle squad at the freight yard">FRONTLINE <span>›</span></button><button id="village" class="outline" hidden>VILLAGE <span>›</span></button><button id="online" class="outline" hidden>MULTIPLAYER</button></div>
   <div id="startHelp"><span>Command at HQ</span><span id="centerHelp">Lead a squad at B</span><span id="villageHelp" hidden>Storm houses at A</span><span id="onlineHint" hidden>Versus &amp; co-op · 2–8</span></div>
-  <button id="manual">FIELD MANUAL &nbsp; ↗</button>
+  <div id="engineBar"><button id="manual">FIELD MANUAL &nbsp; ↗</button>
+   <div role="group" aria-label="Solo simulation"><button data-engine="v3">V3 · JS</button><button data-engine="v5">V5 · Blood</button></div>
+   <button id="compare">Compare speed ↗</button>
+  </div>
  </div>
- <div id="footline"><span><kbd>TAB</kbd> Command / first person　 <kbd>V</kbd> Sniper &amp; recon</span><span>FIELD TEST &nbsp; 1.5.3</span></div>
+ <div id="footline"><span><kbd>TAB</kbd> Command / first person　 <kbd>V</kbd> Sniper &amp; recon</span><span>ULTRA V5 &nbsp; / &nbsp; <b id="engineStatus"></b></span></div>
 </div>
 <section id="lobby" hidden aria-label="Multiplayer">
  <div class="tent">
@@ -133,24 +157,25 @@
    <label for="sensitivity">Look sensitivity <output id="lookValue" for="sensitivity">100%</output></label>
    <input id="sensitivity" type="range" min="50" max="250" value="100" step="5">
    <label><input type="checkbox" id="tapAim"> Toggle aim on other weapons</label>
-   <label><input type="checkbox" id="performanceMode"> Performance mode</label>
+   <label>Graphics <select id="graphics"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra" selected>Ultra</option></select></label>
+   <label><input type="checkbox" id="showStats"> Show FPS and resolution</label>
    <span><kbd>X</kbd> Auto-run · X, W or S to stop</span>
   </div>
   <div id="help">
    <div><h4>COMMAND <kbd>TAB</kbd></h4>
-    <p>Drag to select. Choose G to move past enemies or F to fight along the way. Right-click a destination. Shift + right-click queues up to 12 stops. Attack-move secures targeted flags before continuing. X cancels the route.</p>
-    <dl><dt>W A S D · Wheel</dt><dd>Pan · Zoom</dd><dt>Space · H</dt><dd>Select all · Go to HQ</dd><dt>4 · 5 · 6</dt><dd>Select west · center · east</dd><dt>R · X · E</dt><dd>Retreat · Halt · Smoke at cursor</dd><dt>1 · 2 · 3</dt><dd>Reinforce · Build · Support</dd><dt>Double-click</dt><dd>Enter a friendly unit</dd></dl>
+    <p>Drag over troops and buildings. Shift-click toggles one, Ctrl-click selects its type. Save with Ctrl or Alt + 1–9, or right-click a group. Shift + right-click a group clears it. Press its number to recall, double-tap to center. Shift adds to selection. Unassigned numbers keep their shortcuts.</p>
+    <dl><dt>W A S D · Wheel</dt><dd>Pan · Zoom</dd><dt>Space · H</dt><dd>Select all · Go to HQ</dd><dt>4 · 5 · 6</dt><dd>Select west · center · east</dd><dt>R · X · E</dt><dd>Retreat · Halt · Smoke at cursor</dd><dt>1 · 2 · 3</dt><dd>Reinforce · Build · Support</dd><dt>G · F</dt><dd>Move · Attack-move. Right-click to order. Shift queues up to 12 stops.</dd><dt>C · Q</dt><dd>Capture nearest objective · Hunt by role</dd><dt>T · N · Z</dt><dd>Hunt armor · Hunt infantry · Focus fire on click</dd></dl>
    </div>
    <div><h4>FIRST PERSON <kbd>TAB</kbd></h4>
     <p>Click to capture the mouse. Click for each rifle shot or hold to fire the Thompson. Shift steadies your aim. Tap G to throw or hold G to see the arc. Release to throw or right-click to cancel.</p>
-    <dl><dt>W A S D · Shift</dt><dd>Move · Sprint</dd><dt>C · Z · Space</dt><dd>Kneel · Prone / crawl · Jump / vault</dd><dt>B · Middle click</dt><dd>Quick knife</dd><dt>Mouse L / R · R</dt><dd>Fire / Aim · Reload</dd><dt>G · Q</dt><dd>Grenade / tank MG · Next unit</dd><dt>E</dt><dd>Smoke at crosshair after research</dd><dt>N · Wheel</dt><dd>Field orders · Zoom minimap</dd><dt>F · T</dt><dd>Squad orders · Rally</dd></dl>
+    <dl><dt>W A S D · Shift</dt><dd>Move · Sprint</dd><dt>C · Z · Space</dt><dd>Kneel · Prone / crawl · Jump / vault</dd><dt>B · Middle click</dt><dd>Quick knife</dd><dt>Mouse L / R · R</dt><dd>Fire / Aim · Reload</dd><dt>G · Q</dt><dd>Grenade / tank MG · Tap to switch, hold for roster</dd><dt>E</dt><dd>Smoke at crosshair after research</dd><dt>N · Wheel</dt><dd>Field orders · Wheel up switches units, wheel down cycles squad orders (Alt + wheel zooms)</dd><dt>F · T</dt><dd>Squad orders · Rally</dd></dl>
    </div>
   </div>
   <div id="logistics">
    <p><b>Close combat</b> &nbsp; Fire short Thompson bursts to control the climb. Kneel with <b>C</b> or go prone with <b>Z</b> for a steadier shot. If you still have rounds, firing just as you start to reload keeps your current magazine. A grenade warning points toward its landing spot. Get clear before the ring runs down.</p>
    <p><b>Minimap</b> &nbsp; Your white arrow faces up. The compass rotates with you. Mint dots mark squadmates, blue dots mark allies and red contacts fade when lost. Scroll to zoom. Press <b>N</b> to open Field Orders and release the mouse. Click or drag over allies, then right-click a flag or terrain. Press N to return. Online matches stay live. In solo, Training and Easy pause the fight and the other levels slow it to 20%.</p>
    <p><b>Training and Easy</b> &nbsp; On Frontline, a small patrol fights at B. The flanks wait for your orders. Press N, select West and right-click A. Select East and right-click C. Then press N to rejoin your squad.</p>
-   <p><b>Squad orders</b> &nbsp; Tap <b>F</b> to have up to six nearby infantry follow. Aim at a position, hold <b>F</b>, move the mouse toward an order and release. Right-click to cancel. Flank splits your squad into a moving team and covering fire. Press a number to skip the wheel.</p>
+   <p><b>Squad orders</b> &nbsp; Defend and Hold Here send troops to nearby cover to guard the area and fire on visible enemies. Aim and scroll down to open orders for your numbered squad, including tanks. Without a squad, orders go to nearby units and your followers. Scroll either way to browse. Click an order or press its number (1–8) to issue it. Right-click to cancel. With the wheel closed, scroll up to switch directly to the next available soldier or tank. Tap <b>F</b> to have up to six nearby infantry follow. Aim at a position, hold <b>F</b>, move the mouse toward an order and release. Right-click to cancel. Flank splits your squad into a moving team and covering fire. Hold Shift + F for tactical orders, or scroll between wheels while holding F. Pick with the mouse or press 1–8. Alt + 1–9 selects a saved group, Alt + 0 returns to nearby infantry. Double-tap F to regroup. Retreat brings troops to HQ. Each unit heals over its training time within 17 m of HQ.</p>
    <div class="quick"><span>1 Follow</span><span>2 Cover</span><span>3 Suppress</span><span>4 / 5 Flank left / right</span><span>6 Move</span><span>7 Hold</span><span>8 Focus fire</span></div>
    <p><b>Leadership</b> &nbsp; Troops within 24 m shoot faster, aim better and recover sooner from suppression. Destroy a tank to inspire them. Kills and captures earn XP. At 3 XP your reach grows to 34 m. At 6 XP press <b>T</b> to rally. At 10 XP your squad moves faster. Losing your soldier disrupts leadership for 12 seconds.</p>
    <p><b>Operation Iron Ridge</b> &nbsp; At A enter the double-door houses and follow the stairs to the upper windows. At B use the trench ramps or face the lip and press Space to vault. Stand behind a bunker MG facing downhill to mount it. Hold fire for a burst. Step away to release. C has open tank lanes between the hedges. Rockets and tank rounds can breach masonry and cover.</p>
@@ -167,5 +192,14 @@
   <div id="buttons"><button class="gold" id="resume">BACK</button><button class="outline" id="restart">RESTART</button><button class="outline" id="exit">MAIN MENU</button></div>
  </div>
 </div>
+<dialog id="comparison" aria-labelledby="comparisonTitle">
+ <div class="eyeline">VAL DE SAIRE &nbsp; / &nbsp; SOLO SIMULATION</div>
+ <h2 id="comparisonTitle">V3 vs V5</h2>
+ <p>Replay the same 60 seconds of combat with both engines. Each runs once to warm up, then four times in alternating order. Lower median time is better.</p>
+ <div id="timings" hidden><div>V3 · JavaScript<strong id="jsTime"></strong></div><div>V5 · Blood<strong id="wasmTime"></strong></div></div>
+ <p id="measurement" aria-live="polite">V5 runs pathfinding, sight checks, target scoring and grenade arcs in Blood compiled to WebAssembly.</p>
+ <p class="note">This measures simulation time only. Both versions share the same graphics. Multiplayer uses the V3 server.</p>
+ <div><button id="measure" class="gold">Run comparison</button> <button id="dismiss" class="outline">Back</button></div>
+</dialog>
 <div id="error" hidden></div>
 <script>/* SCRIPT */</script></body></html>
