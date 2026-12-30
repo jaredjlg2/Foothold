@@ -55,15 +55,24 @@ async function gameOnly(pr,get,automatic=false){
 }
 export async function select(event,data,get){
  if(data.repository?.id!==parent)return;
- if(event==='workflow_dispatch'){
+ const bot=41898282;
+ const syncId=data.inputs?.sync_run;
+ let run=data.workflow_run;
+ const automatic=event==='workflow_dispatch'&&!!syncId;
+ if(automatic){
+  if(data.sender?.id!==bot||!['main','refs/heads/main'].includes(data.ref)||!/^\d{1,16}$/.test(syncId))return;
+  run=await get(repo+'/actions/runs/'+syncId);
+  if(String(run.id)!==syncId||run.event!=='workflow_dispatch'||run.actor?.id!==bot||
+     run.repository?.id!==parent||run.status!=='completed')return;
+  console.log('Verified sync check identity for '+run.head_sha);
+ }else if(event==='workflow_dispatch'){
   if(![jason,owner].includes(data.sender?.id)||!['main','refs/heads/main'].includes(data.ref))return;
   const info=await get('jasonjbg22/Foothold');
   if(info.id!==fork||info.owner?.id!==jason)throw Error('Unexpected fork');
   const sha=(await get('jasonjbg22/Foothold/commits/main')).sha;
   if(valid(sha))return {target:'test',sha}
  }
- if(event!=='workflow_run')return;
- const run=data.workflow_run;
+ if(!automatic&&event!=='workflow_run')return;
  if(run.conclusion!=='success'||!valid(run.head_sha)||run.path?.split('@')[0]!=='.github/workflows/check.yml')return;
  const sha=run.head_sha;
  if(run.event==='pull_request'){
@@ -74,8 +83,6 @@ export async function select(event,data,get){
    return {target:'test',sha};
   return
  }
- const bot=41898282;
- const automatic=run.event==='workflow_dispatch'&&run.actor?.id===bot;
  if((!automatic&&run.event!=='push')||run.head_branch!=='main'||run.head_repository?.id!==parent)return;
  if(run.event==='push'&&run.head_commit?.message?.includes('[no deploy]'))return;
  if((await get(repo+'/commits/main')).sha!==sha)return;
@@ -101,6 +108,7 @@ export async function select(event,data,get){
       merged.parents.map(p=>p.sha).join(' ')!==match[1]+' '+full.head.sha||
       !valid(merged.tree?.sha)||merged.tree.sha!==staged.tree?.sha)continue;
    if(await gameOnly(full,get,true))return {target:'production',sha};
+   console.log('Verified automated merge with no eligible gameplay changes.');
    continue
   }
   if(reviewed(pr,reviews,sha))return {target:'production',sha};

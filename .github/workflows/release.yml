@@ -1,10 +1,15 @@
 name: Foothold releases
-run-name: ${{ github.event_name == 'workflow_dispatch' && 'Playtest Jason’s main branch' || 'Check release eligibility' }}
+run-name: ${{ inputs.sync_run && 'Verify merged sync and publish' || github.event_name == 'workflow_dispatch' && 'Playtest Jason’s main branch' || 'Check release eligibility' }}
 on:
   workflow_run:
     workflows: [Game checks]
     types: [completed]
   workflow_dispatch:
+    inputs:
+      sync_run:
+        description: 'Leave blank for playtesting. Reserved for the sync bot.'
+        required: false
+        type: string
 
 permissions: {}
 
@@ -16,6 +21,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     outputs:
       target: ${{ steps.decide.outputs.target }}
       sha: ${{ steps.decide.outputs.sha }}
@@ -76,6 +82,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

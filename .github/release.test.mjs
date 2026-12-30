@@ -122,9 +122,10 @@ test('Never merge a changed, draft, closed or substituted candidate',()=>{
 });
 test('Only an exact, tested automation merge can publish, and documentation stays offline',async()=>{
  const full={...pr,user:bot,merged_by:bot,head:{repo:repository,ref:branch,sha:head}};
- const dispatch={...run,event:'workflow_dispatch',actor:bot};
- function release({change={},actor=bot,revision=tree,filename='world.js',pull=full}={}){
-  return select('workflow_run',{repository,workflow_run:{...dispatch,actor,...change}},async path=>{
+ const dispatch={...run,id:23,status:'completed',repository,event:'workflow_dispatch',actor:bot};
+ function release({change={},actor=bot,sender=bot,revision=tree,filename='world.js',pull=full}={}){
+  return select('workflow_dispatch',{repository,sender,ref:'refs/heads/main',inputs:{sync_run:'23'}},async path=>{
+   if(path.endsWith('/actions/runs/23'))return {...dispatch,actor,...change};
    if(path.endsWith('/commits/main'))return {sha};
    if(path.endsWith('/pulls'))return [full];
    if(path.includes('/reviews?'))return [];
@@ -136,7 +137,9 @@ test('Only an exact, tested automation merge can publish, and documentation stay
   })
  }
  assert.deepEqual(await release(),{target:'production',sha});
- for(const diff of [{actor:owner},{change:{conclusion:'failure'}},{revision:head},{filename:'CONTRIBUTING.md'},
+ assert.equal(await route({...dispatch}),undefined);
+ for(const diff of [{actor:owner},{sender:owner},{change:{id:24}},{change:{repository:fork}},{change:{event:'push'}},
+  {change:{status:'queued'}},{change:{conclusion:'failure'}},{revision:head},{filename:'CONTRIBUTING.md'},
   {filename:'package.json'},{pull:{...full,merged_by:owner}},{change:{head_branch:branch}}])
   assert.equal(await release(diff),undefined);
 });

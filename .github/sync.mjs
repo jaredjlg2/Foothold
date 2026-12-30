@@ -75,7 +75,7 @@ async function checked(branch,revision){
    requireThat(current.conclusion==='success','Checks did not pass. Fix the fork or rerun '+current.html_url);
    const jobs=await api(parent+'/actions/runs/'+current.id+'/jobs');
    if(jobs.total_count===1&&jobs.jobs[0]?.status==='completed'&&jobs.jobs[0]?.conclusion==='success')
-    return report(current,jobs.jobs[0],revision,branch);
+    return {result:report(current,jobs.jobs[0],revision,branch),id:current.id};
    console.log('Waiting for the completed job record.');
   }
   await delay(10000)
@@ -121,8 +121,10 @@ export async function sync(){
  requireThat(git(['rev-parse','HEAD'])===base,'Parent changed. Retry on current main.');
  if(verify){
   // A one-time onboarding check uses only a fixed documentation change.
-  if(readFileSync('CONTRIBUTING.md','utf8').includes('## Automatic releases from Jason'))return console.log('Guide already merged.');
-  appendFileSync('CONTRIBUTING.md','\n'+readFileSync('.github/sync-guide.md','utf8'));
+  const guide=readFileSync('CONTRIBUTING.md','utf8');
+  if(guide.includes('### Confirm a synced release'))return console.log('Guide already merged.');
+  if(!guide.includes('## Automatic releases from Jason'))appendFileSync('CONTRIBUTING.md','\n'+readFileSync('.github/sync-guide.md','utf8'));
+  appendFileSync('CONTRIBUTING.md','\n### Confirm a synced release\n\nOpen **Actions → Foothold releases → Verify merged sync and publish**. A published game shows the merge commit in the run summary. Documentation-only updates leave the live version unchanged. If GitHub also shows a duplicate pull request check waiting for approval, use the linked Game checks job on the exact revision to see its result.\n');
   git(['add','--','CONTRIBUTING.md']);
   source=commit(git(['write-tree']),[base],'Document automatic game releases');
  }else{
@@ -153,7 +155,7 @@ export async function sync(){
    GIT_CONFIG_COUNT:'1',GIT_CONFIG_KEY_0:'http.https://github.com/.extraheader',GIT_CONFIG_VALUE_0:'Authorization: Basic '+auth})
  }
  console.log('Testing combined revision '+revision);
- const check=await checked(branch,revision);
+ const {result:check}=await checked(branch,revision);
  const fresh=await heads();
  if(fresh.base!==base||(!verify&&fresh.source!==source))return console.log('New commits available. Waiting for the next sync.');
  const pulls=await api(parent+'/pulls?state=all&base=main&head=jaredjlg2:'+branch);
@@ -181,8 +183,13 @@ export async function sync(){
  const result=await api(parent+'/pulls/'+pr.number+'/merge','PUT',{sha:revision,merge_method:'merge'});
  requireThat(result.merged&&sha(result.sha),'GitHub did not merge the tested version');
  console.log('Merged '+pr.html_url+' at '+result.sha);
- // A merge performed by GITHUB_TOKEN does not emit a normal push workflow.
- await api(parent+'/actions/workflows/check.yml/dispatches','POST',{ref:'main'});
+ // GitHub suppresses push and workflow_run events originating from an Actions token.
+ // Explicitly dispatch both steps. The release workflow authenticates the run again.
+ if((await heads()).base!==result.sha)return console.log('Newer main already exists.');
+ const tested=await checked('main',result.sha);
+ if((await heads()).base!==result.sha)return console.log('Newer main already exists.');
+ await api(parent+'/actions/workflows/release.yml/dispatches','POST',{ref:'main',inputs:{sync_run:String(tested.id)}});
+ console.log('Requested release verification for tested merge '+result.sha);
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  sync().catch(error=>{console.error(error.message);process.exitCode=1})

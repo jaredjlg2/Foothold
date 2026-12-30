@@ -18,7 +18,7 @@ jobs:
   sync:
     if: github.repository == 'jaredjlg2/Foothold' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 25
     permissions:
       contents: write
       actions: write
