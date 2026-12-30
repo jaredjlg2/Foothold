@@ -1,7 +1,7 @@
 import {inRange} from './transfer.js';
 import {Scorebook} from './score.js';
 import {difficulty} from './difficulty.js';
-import {equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,buildings,build,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
+import {equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,buildings,build,canPlace,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
 import {interruptReload,drive,readyHands,forwardStart,releaseUnit} from './combat.js';
 import {newLeader,handoff,dismiss,issue,orders,rally,markAt} from './squad.js';
 import {sendTeam} from './maporders.js';
@@ -122,7 +122,7 @@ export class Match{
    return train(s,k,m.kind,p.id,m.site)?spec[m.kind].name+' queued':reason(s,k,m.kind)||'Cannot queue that unit'
   }
   if(m.op==='build'&&buildings.includes(m.kind)&&validPoint(s,m)){
-   return build(s,k,m.kind,m.x,m.z,p.id,m.facing)?spec[m.kind].name+' under construction':'Site blocked or insufficient resources'
+   return build(s,k,m.kind,m.x,m.z,p.id,m.facing)?spec[m.kind].name+' under construction':canPlace(s,k,m.kind,m.x,m.z,m.facing)
   }
   if(m.op==='smoke'&&validPoint(s,m)){
    let a=army(s,k).find(a=>a.id===m.soldier&&(!a.pilot||a===u));

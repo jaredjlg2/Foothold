@@ -17,7 +17,7 @@ import {markAt,issue,rally,handoff,releaseSquad,dismiss,orders,ranks,squad} from
 import {steer,active,radial,selectOrder,pointOrder,description,waypoints} from './wheel.js';
 import {View} from './view.js';
 import {readyAssets} from './library.js';
-import {atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,canPlace,build,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
+import {atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,hasBuilder,canPlace,build,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
 import {FieldMap,chart} from './fieldmap.js';
 import {readyHands,releaseUnit,look,drive,fire,aimAngles,forwardStart} from './combat.js';
 import {Sound,flyby} from './sound.js';
@@ -910,7 +910,10 @@ function tactical(){
    if(p.contested||Math.abs(p.value)>0&&Math.abs(p.value)<1)line(c,b.x-39,b.y+10,b.x-39+78*Math.abs(p.value),b.y+10,colors[s.ffa?p.claim:p.value>0?0:1],4)
   }
  }
- if(f.place==='bunker'&&f.hover)firingArc(f.hover,0,f.facing);
+ if(f.place==='bunker'&&f.hover){
+  firingArc(f.hover,0,f.facing);
+  ring(f.hover.x,f.hover.z,NEST_RADIUS,hasBuilder(s,0,f.hover)?'#85efa9':'#ff886e',2)
+ }
  if(f.place&&f.hover){
   if(f.place==='barrage')ring(f.hover.x,f.hover.z,8,'#ffaf67',3);
   else{const base=hq(s,0);if(base)ring(base.x,base.z,BUILD,'#c4ebc4',2);for(let p of s.points)if(p.owner===0)ring(p.x,p.z,21,'#c4ebc4',2)}
@@ -941,6 +944,10 @@ function tactical(){
   }
   if(base){
    let name=(s.ffa?postName(u.side)+' ':u.side?'Enemy ':'')+(u.kind==='hq'?'HQ':spec[u.kind].name)+(u.repair?' · Repairing':'')+(u.progress<1?'  '+Math.floor(u.progress*100)+'%':'');
+   if(!u.side&&u.kind==='bunker'&&u.progress<1&&!hasBuilder(s,0,u)){
+    name+=' · Paused · Soldier needed within '+NEST_RADIUS+' m';
+    col='#ffbb83';ring(u.x,u.z,NEST_RADIUS,col,1.5)
+   }
    if(!sel&&hover!==u&&f.map.zoom>159&&u.kind!=='hq'){circle(c,x,y+9,5,col,2);continue}
    label(name,x,y,sel?'#102129':col,sel?'#b2e2ff':'#121a1aec')
   }else{
@@ -1115,7 +1122,11 @@ function updateUI(){
  html('objective','<strong>VP</strong>'+s.sides.map((side,k)=>side.empty?'':'<span style="color:'+colors[k]+'" class="'+(side.out?'out':drain&&lead!==k?'losing':'')+'">'+(s.ffa?['S','SW','NW','N','NE','SE'][((s.post||0)+k)%6]+' ':'')+(side.out?'×':Math.ceil(side.tickets))+'</span>').join('')+'<small>'+status+(s.ffa?'  ·  '+remaining+' of '+s.sides.filter(b=>!b.empty).length+' remain':'')+'</small>');
  if(f.clock>=f.downUntil)$('down').hidden=true;
  let p=s.controlled&&s.points.find(p=>dist(s.controlled,p)<CAP);
- let text=f.place?spec[f.place].name+(f.place==='bunker'?' · Facing '+['North','East','South','West'][f.facing]:'')+'  /  Left-click to place  ·  Right-click to cancel':p&&(p.owner!==0||p.contested)?p.name+(p.contested?' contested':p.value<0?'  /  Neutralizing '+Math.round((1+p.value)*100)+'%':'  /  Securing '+Math.round(p.value*100)+'%'):'';
+ let text=f.place?spec[f.place].name+'  /  Left-click to place  ·  Right-click to cancel':p&&(p.owner!==0||p.contested)?p.name+(p.contested?' contested':p.value<0?'  /  Neutralizing '+Math.round((1+p.value)*100)+'%':'  /  Securing '+Math.round(p.value*100)+'%'):'';
+ if(f.place==='bunker'){
+  const present=f.hover&&hasBuilder(s,0,f.hover);
+  text='MG nest · Facing '+['North','East','South','West'][f.facing]+'  /  '+(present?'Keep':'Move')+' a soldier within '+NEST_RADIUS+' m until built'
+ }
  if(s.arty.some(a=>a.side>0&&a.left<2.1&&(!s.controlled||dist(a,s.controlled)<12)))text='Incoming artillery';
  if(!text&&!s.ffa&&hq(s,1)?.repair)text='Enemy HQ repairing  /  Take a sector to cut supplies';
  if(!text&&hq(s,0)?.hit>0)text='Headquarters under attack';
@@ -1157,7 +1168,7 @@ function updateUI(){
   let d=kits[f.hot]||spec[f.hot],r=kits[f.hot]?kitOffer(s,0,f.selected,f.hot).error:reason(s,0,f.hot);
   html('tip','<b>'+(r||d.name+(d.time?' · '+d.time+'s':'')).toUpperCase()+'</b>'+(d.tip||d.gun+' · '+d.hp+' HP. Trained at '+spec[d.from].name+'.'))
  }
- let q=(f.sites.length?f.sites:bases(s,0)).flatMap(b=>b.progress<1?[spec[b.kind].name+' '+Math.floor(b.progress*100)+'%']:b.queue.map((o,i)=>spec[o.kind].name+(i?' queued':' '+Math.max(0,Math.ceil(o.left))+'s')));
+ let q=(f.sites.length?f.sites:bases(s,0)).flatMap(b=>b.progress<1?[spec[b.kind].name+' '+Math.floor(b.progress*100)+'%'+(b.kind==='bunker'&&!hasBuilder(s,0,b)?' · Paused':'')]:b.queue.map((o,i)=>spec[o.kind].name+(i?' queued':' '+Math.max(0,Math.ceil(o.left))+'s')));
  if(a.radio&&a.cool>0)q.push('Artillery '+Math.ceil(a.cool)+'s');
  const mission=missionStatus(s,f.selected);if(mission)q.unshift(mission);
  if(f.sites.length&&!q.length)q.push(f.sites.map(b=>spec[b.kind].name+' '+Math.ceil(b.hp)+' HP').join(' · '));
