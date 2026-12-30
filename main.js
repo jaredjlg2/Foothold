@@ -13,7 +13,7 @@ import {isTheater,theaters} from './theaters.js';
 import {MapOrders,sendTeam,mergeSelection} from './maporders.js';
 import {difficulty,planningSpeed} from './difficulty.js';
 import {markAt,issue,rally,handoff,releaseSquad,dismiss,orders,ranks,squad} from './squad.js';
-import {steer,active,radial,description,waypoints} from './wheel.js';
+import {steer,active,radial,selectOrder,pointOrder,description,waypoints} from './wheel.js';
 import {View} from './view.js';
 import {readyAssets} from './library.js';
 import {atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,canPlace,build,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
@@ -101,7 +101,7 @@ document.addEventListener('pointerlockchange',()=>{
   f.free=false;
   window.addEventListener('pointerrawupdate',rawLook,{passive:true})
  }else window.removeEventListener('pointerrawupdate',rawLook);
- if(!document.pointerLockElement&&!fieldMap.overview){clear();if(s.controlled&&f.screen==='battle'&&!f.free)pause()}
+ if(!document.pointerLockElement&&!fieldMap.overview&&!f.wheel?.scrollOrders){clear();if(s.controlled&&f.screen==='battle'&&!f.free)pause()}
 });
 function openOrders(){
  clear();board.open(s);if(f.fieldGroup!=null)board.pick(fieldTeam());unlock();sound.click()
@@ -459,10 +459,15 @@ window.addEventListener('mousemove',e=>{
  pointer.x=e.clientX;pointer.y=e.clientY;
  let u=s.controlled;
  if(fieldMap.overview)return;
+ if(u&&f.wheel?.scrollOrders){
+  const w=f.wheel,prev=w.picked;
+  pointOrder(w,e.clientX,e.clientY);
+  if(w.picked!==prev)sound.click();
+  return
+ }
  if(u&&(document.pointerLockElement===el||f.free)){
   if(f.wheel){
    let w=f.wheel,prev=w.picked;
-   if(w.scrollOrders)return
    if(w.list){steerRoster(w,e.movementX,e.movementY);return}
    steer(w,e.movementX,e.movementY);
    if(active(w)&&w.picked&&w.picked!==prev)sound.click();
@@ -480,8 +485,7 @@ el.addEventListener('wheel',e=>{
  if(s.controlled){
   if((!f.wheel||f.wheel.scrollOrders)&&!fieldMap.overview&&!f.frag&&e.deltaY&&!e.altKey){
    const u=s.controlled;
-   if(e.deltaY<0){
-    f.wheel=null;
+   if(e.deltaY<0&&!f.wheel){
     const next=nextSquadmate(switchList(s,u),u);
     if(!next)return toast('No available squadmates');
     takeUnit(u,next);return
@@ -493,11 +497,9 @@ el.addEventListener('wheel',e=>{
     if(s.client)net.input();
     f.wheel={scrollOrders:true,roles:true,time:performance.now()-200,index:-1,
      team,label:f.squadIndex>=0?'SQUAD '+(f.squadIndex+1):'NEARBY',mark:markAt(s,...aimAngles(f,u))}
+    unlock()
    }
-   const w=f.wheel;
-   w.index=(w.index+1)%roleOrders.length;w.picked=roleOrders[w.index];
-   const angle=w.index*2*Math.PI/roleOrders.length;
-   w.x=Math.sin(angle)*84;w.y=-Math.cos(angle)*84;
+   selectOrder(f.wheel,f.wheel.index+Math.sign(e.deltaY));
    sound.click();return
   }
   if(f.wheel?.scrollOrders)return;
@@ -595,6 +597,7 @@ function takeUnit(u,next){
 function finishOrder(cancel=false){
  if(f.wheel?.list){if(cancel)f.wheel=null;return}
  let w=f.wheel;f.wheel=null;
+ if(w?.scrollOrders&&s.controlled&&f.screen==='battle')lock();
  if(!w||cancel||!s.controlled||f.screen!=='battle')return;
  if(!w.picked&&performance.now()-w.started<180){
   const now=performance.now();
@@ -620,7 +623,15 @@ const movementKey=code=>/^(Key[WASD]|ShiftLeft|ShiftRight)$/.test(code);
 function keydown(e){
  if($('comparison').open)return;
  if(e.metaKey||!$('lobby').hidden)return;
- if(f.screen==='battle'&&s.controlled&&e.altKey&&/^Digit[0-9]$/.test(e.code)){
+ if(f.screen==='battle'&&f.wheel?.scrollOrders&&/^(Digit|Numpad)[1-8]$/.test(e.code)){
+  e.preventDefault();
+  if(!e.repeat){
+   selectOrder(f.wheel,Number(e.code.at(-1))-1);
+   finishOrder()
+  }
+  return
+ }
+ if(f.screen==='battle'&&s.controlled&&e.altKey&&!f.wheel?.scrollOrders&&/^Digit[0-9]$/.test(e.code)){
   e.preventDefault();if(e.repeat)return;
   const i=Number(e.code.at(-1))-1;
   f.wheel=null;

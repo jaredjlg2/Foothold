@@ -34,12 +34,22 @@ const label=()=>p.locator('#squadWheel').textContent()
 assert.equal(await label(),'By role')
 await p.waitForTimeout(2600);assert(await p.locator('body.ordering').count())
 await scroll();await p.waitForTimeout(160);assert.equal(await label(),'Hunt tanks')
+const up=async()=>{await p.mouse.wheel(0,-120);await p.waitForTimeout(180)}
+await up();assert.equal(await label(),'By role')
+await up();assert.equal(await label(),'Focus fire')
+await scroll();await p.waitForTimeout(180);assert.equal(await label(),'By role')
 await click('right')
 for(let i=0;i<5;i++){await scroll();await p.waitForTimeout(100)}
 assert.equal(await label(),'Defend')
 await click();await p.waitForTimeout(250)
 assert.match(await p.locator('#feed').innerText(),/2 assigned/)
 await scroll()
+await p.mouse.move(683,554);await p.waitForTimeout(180)
+assert.equal(await label(),'Defend')
+await click();await p.waitForTimeout(250)
+assert.match(await p.locator('#feed').innerText(),/Defending your mark/)
+await scroll();await k.press('7');await closed();await p.waitForTimeout(250)
+assert.match(await p.locator('#feed').innerText(),/Retreating to HQ/)
 for(let i=0;i<3;i++){
  await p.mouse.wheel(0,-120);await closed();await p.waitForTimeout(200)
 }

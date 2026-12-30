@@ -27,9 +27,21 @@ export function steer(w,x,y){
  let i=(Math.round(Math.atan2(w.x,-w.y)*8/tau)+8)%8;
  w.picked=length>16?(w.roles?roleOrders:orders)[i]:null
 }
+const wheelScale=()=>Math.min(1.16,innerHeight/654,innerWidth/648);
+export function selectOrder(w,index){
+ const n=roleOrders.length;
+ w.index=(index+n)%n;w.picked=roleOrders[w.index];
+ const angle=w.index*tau/n;
+ w.x=Math.sin(angle)*84;w.y=-Math.cos(angle)*84
+}
+export function pointOrder(w,x,y){
+ const dx=x-innerWidth/2,dy=y-innerHeight/2,r=Math.hypot(dx,dy)/wheelScale();
+ if(r<84||r>210)return;
+ selectOrder(w,Math.round(Math.atan2(dx,-dy)*roleOrders.length/tau))
+}
 export function radial(c,s,u,w){
  let a=w.roles?w.team:squad(s),n=a.length,m=w.mark,sel=w.picked;
- const scale=Math.min(1.16,innerHeight/654,innerWidth/648);
+ const scale=wheelScale();
  c.save();c.fillStyle='#0a1114a3';c.fillRect(0,0,innerWidth,innerHeight);
  c.translate(innerWidth/2,innerHeight/2);c.scale(scale,scale);
  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round';
@@ -63,7 +75,7 @@ export function radial(c,s,u,w){
  let warn=!n?'No available troops':sel?.id==='focus'&&!m.target?.hp?'Aim at a visible enemy before opening orders':null;
  let solo=n===1&&['right','left'].includes(sel?.id);
  title(warn||(solo?'One soldier will flank without covering fire':sel?.hint)||'Point to an order, then release F',236,warn?'#ffb79e':ivory,17);
- title(w.scrollOrders?'WHEEL DOWN   NEXT ORDER     /     WHEEL UP   SWITCH UNIT':'SCROLL   '+(w.roles?'SQUAD':'TACTICAL')+' ORDERS     /     1 – 8   QUICK ORDERS',263,gold,12);
+ title(w.scrollOrders?'SCROLL ↕   BROWSE     /     CLICK OR PRESS 1–8   ISSUE':'SCROLL   '+(w.roles?'SQUAD':'TACTICAL')+' ORDERS     /     1 – 8   QUICK ORDERS',263,gold,12);
  c.restore()
 }
 export function description(s,u){
