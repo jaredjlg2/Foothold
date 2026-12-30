@@ -15,7 +15,7 @@ export function reviewed(pr,reviews,sha){
 function delegated(pr,sha){
  return valid(sha)&&!!pr.merged_at&&pr.base?.repo?.id===parent&&pr.base.ref==='main'&&
   pr.merge_commit_sha===sha&&valid(pr.head?.sha)&&pr.head.repo?.id===fork&&
-  pr.user?.id===jason&&[owner,jason].includes(pr.merged_by?.id)
+  [owner,jason].includes(pr.user?.id)&&[owner,jason].includes(pr.merged_by?.id)
 }
 function addedTests(patch){
  if(typeof patch!=='string')return false;

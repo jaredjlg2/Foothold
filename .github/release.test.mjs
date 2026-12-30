@@ -34,6 +34,7 @@ test('Untrusted merges, stale approvals, failed checks and old merges cannot rel
 test('Jason may merge his own game-only PR without Jared’s approval',async()=>{
  assert.deepEqual(await route({},[]),{target:'production',sha});
  assert.deepEqual(await route({},[],[{...pr,merged_by:owner}]),{target:'production',sha});
+ assert.deepEqual(await route({},[],[{...pr,user:owner,merged_by:owner}]),{target:'production',sha});
  for(const p of [{...pr,user:{id:99}},{...pr,head:{...pr.head,repo:{id:99}}},{...pr,merged_by:{id:99}},{...pr,merged_by:null}])
   assert.equal(await route({},[],[p]),undefined);
  assert.equal(await route({},[{...approval,state:'CHANGES_REQUESTED'}]),undefined);
