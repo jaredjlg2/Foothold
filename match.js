@@ -105,7 +105,9 @@ export class Match{
   if(m.op==='order'&&Array.isArray(m.ids)&&m.ids.length<=30&&(validPoint(s,m)||m.halt===true)){
    const selected=available(s,k).filter(a=>m.ids.includes(a.id));
    const target=[...s.men,...s.bases].find(a=>a.id===m.target&&a.side!==k&&a.hp>0);
-   const count=sendTeam(s,selected,m,{side:k,target,fast:m.fast===true,append:m.append===true,halt:m.halt===true,contact:Number.isInteger(m.contact)?{id:m.contact}:null});
+   const mission=['armor','infantry','retreat','escort','defend'].includes(m.mission)?m.mission:null;
+   const escort=mission==='escort'?s.men.find(a=>a.side===k&&a.id===m.escort):null;
+   const count=sendTeam(s,selected,m,{side:k,target,mission,escort,fast:m.fast===true,append:m.append===true,halt:m.halt===true,contact:Number.isInteger(m.contact)?{id:m.contact}:null});
    if(count<0)return 'Route full · 12 orders';
    if(!count)return 'Select unoccupied troops first';
    for(const soldier of selected)s.scores.assign(soldier,p.id,k);

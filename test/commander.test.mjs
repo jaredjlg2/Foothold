@@ -39,7 +39,8 @@ test('role hunting and direct focus track live targets without reassigning incom
  assert.equal(rocket.order.target,rifle);assert.equal(sniper.order.target,rifle);
  issueCommand(s,[rocket,sniper],'focus',false,hq(s,0));assert.equal(rocket.order.target,rifle);
  s.men=s.men.filter(u=>u.kind!=='tank');
- issueCommand(s,[rocket],'armor');assert.equal(rocket.order.target,rifle)
+ issueCommand(s,[rocket],'armor');assert.equal(rocket.order.mission,'armor');
+ assert.equal(rocket.order.target,null)
 });
 
 test('visible focus overrides autonomous armor priority and AT grenadiers close to throwing range',()=>{
@@ -74,4 +75,58 @@ test('selected production buildings are preferred only when friendly, ready and 
  assert.ok(train(s,0,'rifle',undefined,hq(s,1).id));assert.equal(hq0.queue.length,1);
  assert.equal(hq(s,1).queue.length,0);
  other.progress=.5;assert.equal(producer([other],'rifle'),undefined)
+});
+import {spec,units,atBase} from '../sim.js';
+import {receive} from '../netstate.js';
+import {useBlood} from '../engine.js';
+
+function trainingField(){
+ const s=create();s.men=[];s.props=[];s.ground=()=>0;s.aiOrders=s.aiBuy=Infinity;refresh(s);
+ return s
+}
+function runTicks(s,n){for(let i=0;i<n;i++){tick(s,.025);s.events.length=0}}
+
+for(const blood of [false,true])test('Hunt engages other threats, switches on sight and reacquires · '+(blood?'Blood':'JS'),t=>{
+ useBlood(blood);t.after(()=>useBlood(false));
+ const s=trainingField(),hunter=spawn(s,0,'rocket',0,20),soldier=spawn(s,1,'rifle',4,9);
+ const armor=spawn(s,1,'tank',0,-14);
+ for(const u of s.men)u.cd=99;
+ s.smokes.push({x:0,z:-2,t:20,r:4});
+ assert.match(issueCommand(s,[hunter],'armor').message,/Looking for nearest tank/);
+ runTicks(s,1);assert.equal(hunter.aim,soldier);
+ s.smokes=[];runTicks(s,14);assert.equal(hunter.aim,armor);
+ armor.hp=0;runTicks(s,14);assert.equal(hunter.aim,soldier);assert.equal(hunter.order.mission,'armor');
+ const replacement=spawn(s,1,'tank',0,-8);replacement.cd=99;runTicks(s,14);
+ assert.equal(hunter.aim,replacement);assert.equal(hunter.order.target,replacement);
+ issueCommand(s,[hunter],'halt');runTicks(s,1);assert.equal(hunter.order,null)
+});
+
+for(const kind of units)test(kind+' heals slowly at first and finishes after one training cycle',()=>{
+ const s=trainingField(),u=spawn(s,0,kind,0,s.HQ-10);
+ u.hp=u.max*.3;u.quiet=50;u.kills=5;
+ const ticks=spec[kind].time*40;
+ runTicks(s,ticks/2);assert.ok(u.hp>u.max*.3&&u.hp<u.max*.65);
+ runTicks(s,ticks/2-1);assert.ok(u.hp<u.max);
+ runTicks(s,1);assert.equal(u.hp,u.max)
+});
+
+test('retreat enters HQ before healing, then resumes a queued order after recovery',()=>{
+ const s=trainingField(),u=spawn(s,0,'rifle',0,s.HQ-28);u.hp=27;u.quiet=20;
+ issueCommand(s,[u],'retreat');issueCommand(s,[u],'capture',true);
+ for(let i=0;i<300&&!atBase(s,u);i++){runTicks(s,1);assert.equal(u.hp,27)}
+ assert.ok(atBase(s,u));runTicks(s,199);assert.ok(u.hp<u.max);assert.equal(u.order.mission,'retreat');
+ runTicks(s,1);assert.equal(u.hp,u.max);assert.ok(u.order.capture);
+ u.hp=50;runTicks(s,5);u.z=s.HQ-30;runTicks(s,1);assert.equal(u.recovery,null)
+});
+
+test('the server resolves friendly escorts and shares role orders only with allies',()=>{
+ const m=new Match(1,false,[{id:1},{id:2}]),s=m.s;
+ const [a,b]=army(s,0),enemy=army(s,1)[0];
+ const order=(mission,escort)=>m.action(1,{op:'order',mission,escort,ids:[a.id],x:0,z:0});
+ order('escort',enemy.id);assert.equal(a.order,null);
+ order('escort',b.id);assert.equal(a.order.escort,b);
+ const client=create();receive(client,JSON.parse(JSON.stringify(m.frame())),1);
+ assert.equal(client.men.find(u=>u.id===a.id).order.escort.id,b.id);
+ order('retreat');assert.equal(a.order.mission,'retreat');assert.ok(a.order.move);
+ assert.ok(Math.abs(a.order.z-s.HQ)<17)
 });

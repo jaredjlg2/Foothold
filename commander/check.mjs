@@ -41,8 +41,9 @@ try{
  await page.waitForSelector('[data-direct=halt]:disabled');
  assert.equal(await page.locator('#sel').textContent(),'Headquarters');
  await press('Space');
+ await press('Control+5');
  await page.click('[data-direct=hunt]');
- await page.getByText(/Hunt · .* assigned/).first().waitFor();
+ await page.getByText(/Looking for nearest .* assigned/).first().waitFor();
  await press('z');
  await page.waitForSelector('[data-direct=focus][aria-pressed=true]');
  await press('Escape');
@@ -76,6 +77,20 @@ try{
  }
  await page.keyboard.press('Tab');
  await page.waitForSelector('#vitals');
+ await press('Alt+5');
+ await page.waitForSelector('#squad .roleStatus');
+ await page.keyboard.down('f');
+ await page.waitForFunction(()=>document.getElementById('squadWheel').textContent==='Tactical orders');
+ await screenshot('tactical-wheel');
+ await press('2');await page.keyboard.up('f');
+ await page.getByText(/Looking for nearest tank ·/).first().waitFor();
+ await screenshot('hunt-tanks');
+ await page.keyboard.down('f');await press('7');await page.keyboard.up('f');
+ await page.getByText(/Retreating to HQ to heal/).first().waitFor();
+ await press('Alt+0');
+ await page.keyboard.down('Shift');await page.keyboard.down('f');
+ await press('3');await page.keyboard.up('f');await page.keyboard.up('Shift');
+ await page.getByText(/Looking for nearest infantry/).first().waitFor();
  await page.keyboard.press('Tab');
  await page.waitForSelector('#dock');
  await press('9');

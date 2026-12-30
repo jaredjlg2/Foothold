@@ -111,9 +111,9 @@ test('An MG nest pins exposed enemies in front, never behind',()=>{
  let v=M.spawn(s,1,'rifle',16,177);advance(s,.6);assert.ok(v.suppressed<=0);
  v.z=135;advance(s,.56);assert.ok(v.suppressed>0);assert.ok(v.hp>0)
 });
-test('Three kills earn a veteran reload and infantry recover faster after retreat',()=>{
+test('Three kills earn a veteran reload and faster field recovery outside HQ',()=>{
  let s=quiet(M.create()),[rookie,vet]=s.men;s.men=[rookie,vet];vet.kills=3;
- for(let u of s.men){u.ammo=0;u.hp=30;M.reload(u)}
+ for(let u of s.men){u.z=120;u.ammo=0;u.hp=30;M.reload(u)}
  assert.ok(vet.reload<rookie.reload);advance(s,11);
  assert.ok(vet.hp>rookie.hp);assert.ok(vet.ammo===M.spec.rifle.clip)
 });

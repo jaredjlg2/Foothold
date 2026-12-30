@@ -1,4 +1,4 @@
-import {ControlGroups,issueCommand,middle,producer} from './commander-orders.js';
+import {ControlGroups,issueCommand,middle,producer,roleOrders,missionStatus} from './commander-orders.js';
 import {contact,sector} from './commander-symbols.js';
 import {engineMenu,soloEngine} from './engine-menu.js';
 import {savedPreset} from './quality.js';
@@ -11,11 +11,11 @@ import {Coop} from './coop.js';
 import {isTheater,theaters} from './theaters.js';
 import {MapOrders,sendTeam,mergeSelection} from './maporders.js';
 import {difficulty,planningSpeed} from './difficulty.js';
-import {markAt,issue,rally,releaseSquad,dismiss,orders,ranks} from './squad.js';
+import {markAt,issue,rally,releaseSquad,dismiss,orders,ranks,squad} from './squad.js';
 import {steer,active,radial,description,waypoints} from './wheel.js';
 import {View} from './view.js';
 import {readyAssets} from './library.js';
-import {armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,canPlace,build,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
+import {atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,canPlace,build,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
 import {FieldMap,chart} from './fieldmap.js';
 import {readyHands,releaseUnit,look,drive,fire,aimAngles,forwardStart} from './combat.js';
 import {Sound,flyby} from './sound.js';
@@ -103,7 +103,7 @@ document.addEventListener('pointerlockchange',()=>{
  if(!document.pointerLockElement&&!fieldMap.overview){clear();if(s.controlled&&f.screen==='battle'&&!f.free)pause()}
 });
 function openOrders(){
- clear();board.open(s);unlock();sound.click()
+ clear();board.open(s);if(f.fieldGroup!=null)board.pick(fieldTeam());unlock();sound.click()
 }
 function closeOrders(){
  if(!fieldMap.overview)return;
@@ -189,7 +189,6 @@ function direct(action,append=false,target=null){
  f.place=null;
  if(action==='focus'&&!target){f.focus=f.focus?false:{append};return}
  f.focus=false;
- if(action==='retreat'){const p=home();move(p.x,p.z,null,f.selected,append,true);return}
  const result=issueCommand(s,f.selected,action,append,target);
  if(result.marks){f.orders=result.marks;sound.click()}
  toast(result.message)
@@ -214,7 +213,7 @@ function enter(u,request=true,sync=false){
 function leave(sync=false){
  if(s.client&&!sync&&s.controlled)net.take(null);
  if(fieldMap.overview){if(board.chosen.length)select(board.chosen);board.close()}
- clear();let u=s.controlled;
+ clear();f.fieldGroup=null;f.detailTeam=[];f.lastFollow=null;let u=s.controlled;
  if(u){
   if(u.hp<=0){f.map.zoom=53;select([])}
   center(u.x,u.z);releaseSquad(s,u);releaseUnit(u);
@@ -468,7 +467,15 @@ window.addEventListener('mousemove',e=>{
 window.addEventListener('contextmenu',e=>e.preventDefault());
 el.addEventListener('wheel',e=>{
  e.preventDefault();if(f.screen!=='battle')return;
- if(s.controlled){if(!fieldMap.overview&&!f.wheel&&e.deltaY)fieldMap.zoom(e.deltaY);return}
+ if(s.controlled){
+  if(f.wheel&&e.deltaY){
+   const w=f.wheel;
+   if(!w.scrolled||performance.now()-w.scrolled>260){
+    w.roles=!w.roles;w.scrolled=performance.now();w.picked=null;w.x=w.y=0;w.time-=200;sound.click()
+   }
+  }else if(!fieldMap.overview&&e.deltaY)fieldMap.zoom(e.deltaY);
+  return
+ }
  let a=v.pick(e.clientX,e.clientY),h=f.map.zoom,l=clamp(h*Math.exp(clamp(e.deltaY,-180,180)*.00133),10,s.ffa?1120:s.large?650:340);
  if(a)center(a.x+(f.map.x-a.x)*l/h,a.z+(f.map.z-a.z)*l/h);
  f.map.zoom=l
@@ -492,9 +499,41 @@ function sendOrder(id,mark){
   sound.play('lock',.2,1.4,0,.14,2800)
  }else sound.tone(180,120,.09,.116)
 }
+function fieldTeam(){
+ return f.fieldGroup==null?squad(s):groups.resolve(s)[f.fieldGroup].filter(a=>!a.building)
+}
+function escortMark(mark){
+ const u=s.controlled;
+ let best=.055,ally=u;
+ for(const a of army(s,0)){
+  if(a===u)continue;
+  const d=dist(u,a);
+  if(d>60||d>dist(u,mark)+1)continue;
+  const yaw=Math.atan2(a.x-u.x,u.z-a.z)-mark.yaw;
+  const pitch=Math.atan2(feet(s,a)+eye(a)*.8-feet(s,u)-eye(u),d);
+  const error=Math.hypot(Math.atan2(Math.sin(yaw),Math.cos(yaw)),pitch-mark.pitch);
+  if(error<best){best=error;ally=a}
+ }
+ return ally
+}
+function fieldCommand(id,w){
+ const target=id==='escort'?(w.regroup?s.controlled:escortMark(w.mark)):id==='focus'?w.mark.target:w.mark;
+ const result=issueCommand(s,w.team,id,false,target);
+ toast(w.label+' · '+result.message);
+ if(result.marks){f.detailTeam=w.team;sound.click()}
+}
 function finishOrder(cancel=false){
  let w=f.wheel;f.wheel=null;
  if(!w||cancel||!s.controlled||f.screen!=='battle')return;
+ if(!w.picked&&performance.now()-w.started<180){
+  const now=performance.now();
+  if(f.lastFollow&&now-f.lastFollow<400){
+   const team=f.fieldGroup!=null?w.team:[...new Set([...(f.detailTeam||[]),...w.team])];
+   f.lastFollow=null;fieldCommand('escort',{...w,team,regroup:true});return
+  }
+  f.lastFollow=now
+ }
+ if(w.roles){if(w.picked)fieldCommand(w.picked.id,w);return}
  let id=!active(w)?'follow':w.picked?.id;
  if(id)sendOrder(id,w.mark)
 }
@@ -510,6 +549,17 @@ const movementKey=code=>/^(Key[WASD]|ShiftLeft|ShiftRight)$/.test(code);
 function keydown(e){
  if($('comparison').open)return;
  if(e.metaKey||!$('lobby').hidden)return;
+ if(f.screen==='battle'&&s.controlled&&e.altKey&&/^Digit[0-9]$/.test(e.code)){
+  e.preventDefault();if(e.repeat)return;
+  const i=Number(e.code.at(-1))-1;
+  f.wheel=null;
+  f.fieldGroup=i<0||f.fieldGroup===i?null:i;
+  const team=fieldTeam();
+  if(f.fieldGroup!=null&&!team.length){f.fieldGroup=null;return toast('No available troops in group '+(i+1))}
+  if(fieldMap.overview)board.pick(team);
+  toast(f.fieldGroup==null?'Local squad selected':'Group '+(i+1)+' · '+team.length+' troops · Hold F for orders');
+  return
+ }
  if(f.screen==='battle'&&!s.controlled&&/^Digit[1-9]$/.test(e.code)){
   const i=Number(e.code.at(-1))-1;
   if(e.ctrlKey||e.altKey||groups.slots[i].size){
@@ -573,10 +623,15 @@ function keydown(e){
  }
  if(u&&e.code==='KeyF'){
   f.autoRun=false;f.frag=null;
-  f.wheel={time:performance.now(),x:0,y:0,picked:null,mark:markAt(s,...aimAngles(f,u))};
+  const roles=e.shiftKey||f.fieldGroup!=null;
+  const started=performance.now();
+  f.wheel={started,time:started-(roles?200:0),roles,team:fieldTeam(),label:f.fieldGroup==null?'SQUAD':'GROUP '+(f.fieldGroup+1),x:0,y:0,picked:null,mark:markAt(s,...aimAngles(f,u))};
   f.held=f.run=false;f.trigger=0;return
  }
  if(u&&/^Digit[1-8]$/.test(e.code)){
+  if(f.wheel?.roles){
+   const w=f.wheel;f.wheel=null;fieldCommand(roleOrders.find(o=>o.key===+e.code.slice(-1)).id,w);return
+  }
   let opt=orders.find(o=>o.key===+e.code.slice(-1));
   sendOrder(opt.id,f.wheel?.mark||markAt(s,...aimAngles(f,u)));f.wheel=null;return
  }
@@ -755,7 +810,7 @@ function tactical(){
      const q=v.project(leg.x,feet(s,leg)+.3,leg.z),ink=leg.move?'#80e4ff':'#ffb06e';
      if(p.ok||q.ok){c.setLineDash([7,6]);line(c,p.x,p.y,q.x,q.y,ink,1.6);c.setLineDash([])}
      step++;
-     const action=leg.move?'MOVE':leg.target?'FOCUS · '+spec[leg.target.kind].name.toUpperCase():leg.capture?'CAPTURE '+leg.capture.code:'ATTACK';
+     const action=leg.mission?leg.mission.toUpperCase():leg.move?'MOVE':leg.target?'FOCUS · '+spec[leg.target.kind].name.toUpperCase():leg.capture?'CAPTURE '+leg.capture.code:'ATTACK';
      if(q.ok&&f.selected[0]===u)label((leg.next||step>1?step+'  ':'')+action,q.x,q.y,ink,'#101813df',11);
      p=q
     }
@@ -908,14 +963,17 @@ function field(u){
  const help=scout?'<b>RMB</b> '+(f.aim?'Lower scope':'Scope in')+'　 <b>SHIFT</b> Steady　 <b>V</b> Spot':mg?'Hold fire · Step away to release':tank?'G  Coax MG':u.grenade>0?'Grenade in '+Math.ceil(u.grenade)+'s':u.kit==='atKit'?'G  AT grenade · 20 m':u.kit==='fragKit'?'G  Heavy frag':'G  Grenade · hold to aim';
  html('vitals','<strong>+ '+Math.ceil(u.hp)+'</strong> &nbsp; <small>'+a.name.toUpperCase()+(u.kit?' · '+kits[u.kit].name.toUpperCase():'')+(u.disabledUntil>s.t?' · TRACKS HIT':'')+(u.kills>=3?' ★':'')+(u.suppressed>0?' · SUPPRESSED':'')+(cover(s,u)?' · COVER':'')+(state?' · '+state:'')+(f.autoRun?' · AUTO':'')+'</small>');
  html('weapon',mg?'<small>HILL 317  ·  MOUNTED MG</small><br><strong>MG</strong> &nbsp; HOLD TO FIRE': '<small>'+a.gun+'</small><br><strong>'+u.ammo+'</strong> &nbsp; / '+a.clip+' &nbsp; '+(u.swing>0?'KNIFE':u.reload>0?'RELOADING':!u.ammo?'EMPTY':scout&&u.cd>0&&u.fireAge<1.6?'CYCLING BOLT':'READY'));
- html('squad',description(s,u));
+ const detail=f.fieldGroup!=null?fieldTeam():(f.detailTeam||[]).filter(a=>a.hp>0&&!a.pilot&&a!==u&&s.men.includes(a));
+ const status=missionStatus(s,detail),own=u.hp<u.max&&atBase(s,u)?'Healing at HQ':'';
+ const summary=[f.fieldGroup!=null?'Group '+(f.fieldGroup+1):'',status,own].filter(Boolean).join(' · ');
+ html('squad',description(s,u)+(summary?'<div class="roleStatus">'+summary+'</div>':''));
  $('squad').style.opacity=f.ads>.6&&!active(f.wheel)?'.68':'1';
- html('fpkeys',scout?help+'　 <b>Z</b> Prone　 <b>F</b> Orders　 <b>N</b> Map　 <b>Q</b> Switch　 <b>TAB</b> Command':'<b>F</b> Follow　 <b>HOLD F</b> Orders　 <b>TAB</b> Command　 <b>Q</b> Switch　 <b>V</b> Sniper　 <b>N</b> Field orders　 <b>X</b> '+(f.autoRun?'Stop':'Auto-run')+'　 '+(tank?'':'<b>B</b> Knife　 ')+help+(!tank&&s.sides[0].smoke?(u.smoke>0?'　 Smoke in '+Math.ceil(u.smoke)+'s':'　 <b>E</b> Smoke'):'')+(ARTILLERY&&s.sides[0].radio?'　 <b>V</b> Artillery':''));
+ html('fpkeys',scout?help+'　 <b>Z</b> Prone　 <b>F</b> Orders　 <b>N</b> Map　 <b>Q</b> Switch　 <b>TAB</b> Command':'<b>F</b> Follow　 <b>Shift + F</b> Roles　 <b>TAB</b> Command　 <b>Q</b> Switch　 <b>V</b> Sniper　 <b>N</b> Field orders　 <b>X</b> '+(f.autoRun?'Stop':'Auto-run')+'　 '+(tank?'':'<b>B</b> Knife　 ')+help+(!tank&&s.sides[0].smoke?(u.smoke>0?'　 Smoke in '+Math.ceil(u.smoke)+'s':'　 <b>E</b> Smoke'):'')+(ARTILLERY&&s.sides[0].radio?'　 <b>V</b> Artillery':''));
  let showing=!!active(f.wheel);
  document.body.classList.toggle('ordering',showing);
  $('squadWheel').hidden=!showing;
  if(showing){
-  write('squadWheel',f.wheel.picked?.name||'Squad orders');
+  write('squadWheel',f.wheel.picked?.name||(f.wheel.roles?'Tactical orders':'Squad orders'));
   radial(c,s,u,f.wheel)
  }else if(f.ads<.66)waypoints(c,s,u,v);
  $('lock').hidden=s.client||!!document.pointerLockElement||f.free||showing||fieldMap.overview;
@@ -977,6 +1035,7 @@ function updateUI(){
  }
  let q=(f.sites.length?f.sites:bases(s,0)).flatMap(b=>b.progress<1?[spec[b.kind].name+' '+Math.floor(b.progress*100)+'%']:b.queue.map((o,i)=>spec[o.kind].name+(i?' queued':' '+Math.max(0,Math.ceil(o.left))+'s')));
  if(a.radio&&a.cool>0)q.push('Artillery '+Math.ceil(a.cool)+'s');
+ const mission=missionStatus(s,f.selected);if(mission)q.unshift(mission);
  if(f.sites.length&&!q.length)q.push(f.sites.map(b=>spec[b.kind].name+' '+Math.ceil(b.hp)+' HP').join(' · '));
  if(f.tab===3){write('queue','Shift-click troops · One kit per soldier · Prices cover eligible troops selected');return}
  write('queue',q.join('    /    ')||'Ready for orders   ·   '+(f.tab===1?'Build near HQ or a held sector':f.tab===2?(s.tanks?'Choose AP shells or side skirts at Tank works':'Research smoke at the barracks'):'Barracks unlocks specialist infantry'))

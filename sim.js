@@ -340,6 +340,7 @@ function hurt(s,v,amount,k,by,head=false,hand=false,attack){
  if(s.level<0&&v.side===s.assistSide)amount*=s.rules.damage;
  const hp=v.hp;
  v.hp=Math.max(0,v.hp-amount);v.hit=.16;v.quiet=0;
+ if(!v.building)v.recovery=null;
  if(v.hp<hp)s.scores.damage(s,v,by,hp-v.hp,attack);
  if(by&&(attack?.sniperRound?attack.pilot||!s.online&&s.controlled===by:by.pilot||by===s.controlled)){
   let angle=v.kind==='tank'?Math.cos(heading(v,by)-v.hull):0;
@@ -577,6 +578,8 @@ export function grenade(s,u,yaw,pitch){
  let g=grenadePath(s,u,yaw,pitch);if(dist(g,u)<.55)return false;
  s.scores.launched(s,g,u);u.grenade=u.kit==='atKit'?16:u.kit==='fragKit'?8:12;s.shells.push(g);return true
 }
+const hunting=o=>o?.mission==='armor'||o?.mission==='infantry';
+const preferred=(o,v)=>!v.building&&(v.kind==='tank')===(o.mission==='armor');
 function acquire(s,u){
  const support=u.task?.role==='support',mark=support?u.task.mark:null;
  const range=spec[u.kind].range;let best=Infinity,v=null;
@@ -588,7 +591,7 @@ function acquire(s,u){
   if(support&&(o.building||o.kind==='tank'||!inLane(u,mark,o)))continue;
   if(u.kind==='bunker'&&(Math.cos(heading(u,o)-mgAngle(u.facing??u.side*2))<MG_COS||o.kind==='tank'||o.building))continue;
   // An explicit map target takes precedence over autonomous role scoring.
-  if(u.order?.byMap&&u.order.target===o&&sight(s,u,o))return o;
+  if(u.order?.byMap&&!hunting(u.order)&&u.order.target===o&&sight(s,u,o))return o;
   let heavy=u.kind==='rocket'||u.kind==='tank';
   let score;
   if(blood){
@@ -600,6 +603,8 @@ function acquire(s,u){
    if(u.kit==='atKit'&&u.grenade<=0&&o.kind==='tank'&&d<=20)score-=97;
    if(u.order?.target===o||u.order?.focusId===o.id)score-=70;
   }
+  // Rank visible prey ahead of opportunistic fire, then by distance.
+  if(hunting(u.order))score=preferred(u.order,o)?d-1000:d+(o.building?100:0);
   if(score>=best||!sight(s,u.crouch&&(u.task||u.ducking)?{...u,height:1.61}:u,o))continue;
   v=o;best=score
  }
@@ -692,19 +697,69 @@ export function vault(s,u){
  }
  return false
 }
+function pursue(s,u,o){
+ let prey=null,range=Infinity;
+ for(const v of s.men){
+  if(v.side===u.side||v.hp<=0||!preferred(o,v))continue;
+  const d=dist(u,v);
+  if(d<range){range=d;prey=v}
+ }
+ // A visible tank wins over a closer tank behind a building.
+ if(u.aim&&preferred(o,u.aim))prey=u.aim;
+ if(o.target!==prey){o.target=prey;u.path=[];u.repath=0}
+ if(!prey){o.x=u.x;o.z=u.z}
+}
+export const HQ_RADIUS=17;
+export function atBase(s,u){
+ const b=hq(s,u.side);
+ return !!b&&b.hp>0&&dist(u,b)<HQ_RADIUS
+}
+function recover(s,u,dt){
+ // Damage resolves in this tick. Count only time spent recovering after it.
+ if(u.hit>0&&u.quiet<=dt)return;
+ if(u.hp>=u.max||!atBase(s,u)){
+  u.recovery=null;
+  if(u.order?.mission!=='retreat'&&u.quiet>(u.kit==='medic'?4:7)&&u.kind!=='tank')
+   u.hp=Math.min(u.max,u.hp+dt*(u.kit==='medic'?(u.kills>=3?10:8):u.kills>=3?6.5:4.4));
+  return
+ }
+ // A continuous stay restores the missing health in one training cycle.
+ const r=u.recovery??={start:u.hp,elapsed:0};
+ r.elapsed+=dt;
+ const t=Math.min(1,r.elapsed/spec[u.kind].time);
+ u.hp=t>=1-1e-9?u.max:r.start+(u.max-r.start)*t*(.35+.65*t)
+}
 function updateBot(s,u,dt){
  if(u.swing>0||u.flinch>.1)return;
  if(u.task)guide(s,u,dt);
- const leg=u.order;
+ let leg=u.order;
+ if(leg?.mission==='retreat'&&atBase(s,u)){
+  leg.move=false;
+  if(u.hp>=u.max)nextLeg(u)
+ }else if(leg?.mission==='retreat')leg.move=true;
+ if(leg?.mission==='escort'){
+  const ally=leg.escort;
+  if(!ally||ally.hp<=0)nextLeg(u);
+  else{
+   if(dist(leg,ally)>3){u.path=[];u.repath=0}
+   leg.x=ally.x;leg.z=ally.z
+  }
+ }
+ if(hunting(leg)&&leg.target?.hp<=0){
+  if(leg.next?.length)nextLeg(u);
+  else u.scan=0
+ }
+ leg=u.order;
  // An attack-move waypoint on a flag should finish the capture, even with a fast tank.
  const securing=leg?.capture&&leg.next?.length&&leg.capture.owner!==u.side&&
   !leg.capture.contested&&!u.deck&&dist(u,leg.capture)<CAP-.2&&dist(u,leg)<2.2;
- if(leg&&!u.task&&!securing&&(leg.target?.hp<=0||!u.deck&&!leg.target&&dist(u,leg)<(leg.next?.length?2.2:.58)))nextLeg(u);
+ if(leg&&!u.task&&!securing&&!hunting(leg)&&leg.mission!=='escort'&&leg.mission!=='retreat'&&(leg.target?.hp<=0||!u.deck&&!leg.target&&dist(u,leg)<(leg.next?.length?2.2:.58)))nextLeg(u);
  u.scan-=dt;u.repath-=dt;
  if(u.scan<=0){
   const last=u.aim;
   u.scan=.17+s.random()*.105;
   u.aim=u.order?.move&&!['wide','close','move'].includes(u.task?.role)?null:acquire(s,u);
+  if(hunting(u.order))pursue(s,u,u.order);
   react(s,u,last)
  }
  let v=u.aim;
@@ -714,10 +769,12 @@ function updateBot(s,u,dt){
   let d=dist(u,v);u.angle=heading(u,v);u.pitch=Math.atan2(feet(s,v)+(v.building?1.5:eye(v)*.78)-feet(s,u)-eye(u),d);
   if(d<=1.44&&u.kind!=='tank'&&v.kind!=='tank'&&!v.building&&u.meleeWait<=0&&closeTarget(s,u,false)&&melee(s,u))return;
   autoFire(s,u,v,d);
-  const closeForAT=u.kit==='atKit'&&u.order?.target===v&&v.kind==='tank'&&d>19;
-  if(!closeForAT&&!['follow','wide','close','move'].includes(u.task?.role)&&(!u.order||((!u.order.target||u.order.target===v)&&!(u.kind==='assault'&&d>13&&u.suppressed<=0)&&!(v.kind==='tank'&&!['tank','rocket'].includes(u.kind)&&!u.order.target))))return;
+  const closing=u.kit==='atKit'&&u.order?.target===v&&v.kind==='tank'&&d>19;
+  const trailing=u.order?.mission==='escort'&&dist(u,u.order)>8;
+  if(!closing&&!trailing&&!['follow','wide','close','move'].includes(u.task?.role)&&(!u.order||((!u.order.target||u.order.target===v)&&!(u.kind==='assault'&&d>13&&u.suppressed<=0)&&!(v.kind==='tank'&&!['tank','rocket'].includes(u.kind)&&!u.order.target))))return;
  }
  let o=u.order;if(!o||securing)return;
+ if((o.mission==='retreat'&&!o.move)||(o.mission==='escort'&&dist(u,o)<5)||(hunting(o)&&!o.target))return;
  if(o.target?.hp<=0){nextLeg(u);return}
  if(o.target){o.x=o.target.x;o.z=o.target.z}
  if(!u.deck&&dist(u,o)<.58){nextLeg(u);return}
@@ -957,8 +1014,7 @@ export function tick(s,dt,control){
    let next=!u.reload?1:reloadPhase(u);
    for(let stage of [.16,.56,.79])if(before<stage&&next>=stage)s.events.push({type:'reload',from:u,stage})
   }
-  if(u.quiet>(u.kit==='medic'?4:7)&&u.kind!=='tank')u.hp=Math.min(u.max,u.hp+dt*(u.kit==='medic'?(u.kills>=3?10:8):u.kills>=3?6.5:4.4));
-  if(u.kind==='tank'&&dist(u,hq(s,u.side))<17&&u.quiet>5)u.hp=Math.min(u.max,u.hp+dt*10);
+  recover(s,u,dt);
   if(u.pilot||u===s.controlled){if(control)control(u,dt)}else updateBot(s,u,dt);
  }
  for(let i=0;i<s.men.length;i++)for(let j=i+1;j<s.men.length;j++){

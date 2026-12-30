@@ -5,8 +5,8 @@ import {refresh} from './sim.js';
 const fields='id kind side x z hp max r angle pitch hull height lift landing vault jump walk moving posture crouch swing swingTime knife meleeWait ammo reload reloadTime emptyReload grenade smoke suppressed fireAge heat hit kills led inspired pinnedBy pilot cd bot'.split(' ');
 const fixed=x=>typeof x==='number'?Math.round(x*1000)/1000:x;
 const point=p=>p&&({x:fixed(p.x),z:fixed(p.z),target:p.target?{kind:p.target.kind,x:fixed(p.target.x),z:fixed(p.target.z)}:null});
-const encodeLeg=o=>[fixed(o.x),fixed(o.z),o.target?.id||0,o.move,o.byMap,o.focusId];
-const decodeLeg=(o,byId)=>({x:o[0],z:o[1],target:byId.get(o[2]),move:o[3],byMap:o[4],focusId:o[5]});
+const encodeLeg=o=>[fixed(o.x),fixed(o.z),o.target?.id||0,o.move,o.byMap,o.focusId,o.next?.map(encodeLeg),o.mission,o.escort?.id];
+const decodeLeg=(o,byId)=>({x:o[0],z:o[1],target:byId.get(o[2]),move:o[3],byMap:o[4],focusId:o[5],mission:o[7],escort:byId.get(o[8])});
 const agent=a=>a&&({id:a.id,x:a.x,z:a.z,kind:a.kind,angle:a.angle,height:a.height,lift:a.lift,deck:a.deck,side:a.side,building:a.building,w:a.w,d:a.d});
 function effect(e,side,relative){
  let {from,u,to,...data}=e;
@@ -50,7 +50,7 @@ export function snapshot(s,players,side=0,events=s.events.splice(0),shared=null)
    let row=shared?shared[i].slice():publicRow(a);
    row[2]=relative(a.side);
    let ally=a.side===side,o=ally&&a.order,b=ally&&a.task;
-   row.push(ally&&a.aim?.id||0,o?[...encodeLeg(o),o.next?.map(encodeLeg)]:null,
+   row.push(ally&&a.aim?.id||0,o?encodeLeg(o):null,
     b?[b.id,b.role,b.serial,b.leader.id,point(b.mark)]:null,a.kit||null,a.disabledUntil>s.t?fixed(a.disabledUntil):0);
    return row
   }),
