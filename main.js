@@ -1122,7 +1122,7 @@ function updateUI(){
  if(!text&&!s.ffa&&hq(s,1)?.repair)text='Enemy HQ repairing  /  Take a sector to cut supplies';
  if(!text&&hq(s,0)?.hit>0)text='Headquarters under attack';
 
- write('mid',f.pendingOrder?.action==='defend'?'DEFEND   /   Click a position   ·   Esc to cancel':f.pendingOrder?'FOCUS FIRE   /   Click an enemy   ·   Esc to cancel':text);
+ write('mid',f.pendingOrder?.action==='defend'?'DEFEND   /   Click a position   ·   Crouch and guard the nearest sandbags or corner':f.pendingOrder?'FOCUS FIRE   /   Click an enemy   ·   Esc to cancel':text);
  $('advance').hidden=s.versus||s.level>=2||s.advanceStarted;
  if(!$('advance').hidden)write('advance',s.rules.name+'   ·   Enemy advance in '+Math.ceil(s.aiOrders)+'s');
  c.clearRect(0,0,innerWidth,innerHeight);

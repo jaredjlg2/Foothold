@@ -200,3 +200,22 @@ test('Network Defend uses server cover and replans after destruction',()=>{
  s.props=s.props.slice(1);refresh(s);runTicks(s,140);
  assert.ok(a.z<-2&&a.z>-4);assert.equal(a.order.mission,'defend')
 });
+
+for(const blood of [false,true])test('Defend crouches at the nearest building or wall corner and fires down the open side · '+(blood?'Blood':'JS'),t=>{
+ useBlood(blood);t.after(()=>useBlood(false));
+ for(const kind of ['home','wall']){
+  const s=trainingField();
+  const corner={kind,x:0,z:0,w:8,d:kind==='home'?8:.6,h:4};
+  s.props=[{kind:'bags',x:6,z:-5,w:3,d:.6,h:1},corner];refresh(s);
+  const a=spawn(s,0,'rifle',5,10),enemy=spawn(s,1,'rifle',9,-12);
+  enemy.cd=99;enemy.hp=enemy.max=3000;
+  issueCommand(s,[a],'defend',false,{x:5,z:2});
+  runTicks(s,160);
+  assert.equal(a.post?.barrier,corner);
+  assert.ok(Math.hypot(a.x-4,a.z-corner.d/2)<1.6);
+  assert.equal(a.posture,'kneel');
+  const hp=enemy.hp;runTicks(s,100);
+  assert.ok(enemy.hp<hp);assert.equal(a.posture,'kneel');
+  assert.equal(a.post.barrier,corner)
+ }
+});

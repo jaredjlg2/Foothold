@@ -799,7 +799,7 @@ function guardArea(s,u,anchor,v,dt){
   if(!step||p.stuck>1.5){p.x=u.x;p.z=u.z;moving=false}
  }
  if(u.kind!=='tank'){
-  const peek=threat&&!u.reload&&u.cd<.23;
+  const peek=threat&&!u.reload&&u.cd<.23&&!sight(s,{...u,height:1.06},threat);
   u.ducking=!moving&&!peek;
   posture(u,u.ducking?'kneel':'stand')
  }
