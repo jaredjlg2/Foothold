@@ -1,3 +1,4 @@
+import {prepare,roomAt,roomHit,ladderNear,climbStep,touchesPanel} from './interiors.js';
 import {ruinWalls} from './ruins.js';
 import {blood} from './engine.js';
 import {emplaced,ridgeFlags,ridgeProps,ridgeGround,houseAt,levelAt,DECK,bay,trenchBays} from './ridge.js';
@@ -64,7 +65,7 @@ export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occ
  const ridge=map==='ridge',ffa=map==='six',region=isTheater(map)?theater(map):null;
  const s={tanks,X:ffa?sixBounds.X:region?.X??X,Z:ffa?sixBounds.Z:region?.Z??Z,HQ:region?.HQ??HQ,lane:region?.lane??102,large:ffa||!!region,roads:ffa?sixRoads:region?.roads,map:region?map:ffa?'six':ridge?'ridge':'saire',ffa,limit:ffa?12:LIMIT,ridge,ground:region?.ground??(ffa?sixGround:ridge?ridgeGround:ground),breaches:[],scores:new Scorebook(true),rules,assistSide,versus,lead:newLeader(),t:0,next:1,level,random:rng(seed),sides:[],men:[],bases:[],props:region?.props??(ffa?sixProps():ridge?ridgeProps():battlefield()),blocks:[],grids:{},events:[],controlled:null,over:null,arty:[],rounds:[],intel:Array.from({length:ffa?6:2},()=>[]),shells:[],think:1,aiBuy:2.5,aiOrders:rules.advance,captures:0};
  s.ruins=s.props.filter(o=>o.kind==='debris');
- s.props=s.props.flatMap(ruinWalls);
+ s.props=s.props.flatMap(ruinWalls);prepare(s);
  s.fragile=s.props.filter(o=>o.breakId);
  s.tankGates=ridge?trenchBays.filter(c=>c.ramp&&!c.step).map(c=>({x:c.x,z:c.z,w:4,d:4})):[];
  s.points=(region?region.flags:ffa?sectors:ridge?ridgeFlags:flags).map(p=>({...p,owner:-1,value:0}));s.major=s.points.filter(p=>!p.aux);s.smokes=[];
@@ -154,7 +155,7 @@ export function canPlace(s,k,type,x,z,facing=s.sides[k].facing??k*2){
  if(s.map==='canal'&&Math.abs(z)<15)return 'Keep the bridges clear';
  if(Math.abs(x)+a.w/2>s.X-1||Math.abs(z)+a.d/2>s.Z-1)return 'Outside battlefield';
  if(![hq(s,k),...s.points.filter(p=>p.owner===k)].some(p=>dist({x,z},p)<=(p.kind?BUILD:21)))return 'Build near HQ or a captured flag';
- if(s.blocks.some(o=>Math.abs(x-o.x)<(a.w+o.w)/2+1.35&&Math.abs(z-o.z)<(a.d+o.d)/2+1.35)||s.points.some(o=>dist({x,z},o)<7.6))return 'Ground obstructed';
+ if(s.rooms.some(r=>inside(x,z,r,1))||s.blocks.some(o=>Math.abs(x-o.x)<(a.w+o.w)/2+1.35&&Math.abs(z-o.z)<(a.d+o.d)/2+1.35)||s.points.some(o=>dist({x,z},o)<7.6))return 'Ground obstructed';
  if(s.men.some(u=>Math.abs(x-u.x)<a.w/2+u.r+.35&&Math.abs(z-u.z)<a.d/2+u.r+.35))return 'Unit in the way';
  if(type==='bunker'&&!hasBuilder(s,k,{x,z}))return 'Move a friendly soldier within '+NEST_RADIUS+' m of the MG nest';
  return reason(s,k,type)
@@ -232,11 +233,14 @@ export function command(s,group,x,z,target=null,move=false,append=false){
  })
 }
 export function travel(s,u,dx,dz){
+ if(u.climb)return 0;
  let ox=u.x,oz=u.z;
- const free=(x,z)=>canStep(s,u,x,z)&&!near(s,x,z).some(o=>!(u.deck>=DECK-.01&&o.kind==='partition')&&inside(x,z,o,u.r));
+ const room=u.deck>0&&roomAt(s,u);
+ const free=(x,z)=>room?inside(x,z,room,-.3-u.r):
+  (u.kind!=='tank'||!s.rooms.some(r=>inside(x,z,r,u.r)))&&canStep(s,u,x,z)&&!near(s,x,z).some(o=>!(u.deck>=DECK-.01&&o.kind==='partition')&&inside(x,z,o,u.r));
  let x=clamp(ox+dx,-s.X,s.X),z=clamp(oz+dz,-s.Z,s.Z);
  if(free(x,oz))u.x=x;if(free(u.x,z))u.z=z;
- if(s.ridge)u.deck=levelAt(u.x,u.z,u.deck);
+ if(s.ridge&&!room)u.deck=levelAt(u.x,u.z,u.deck);
  let d=dist({x:ox,z:oz},u);if(d>.00001){u.walk+=d;u.moving=true;u.hull=Math.atan2(dx,-dz)}
  return d
 }
@@ -246,9 +250,15 @@ export function posture(u,pose){
  u.posture=pose;u.crouch=pose!=='stand';return true
 }
 export function jump(s,u){
- if(!u||u.kind==='tank'||u.lift>0||u.vy>0||u.landing>0||u.vault>0||u.swing>0)return false;
+ if(!u||u.climb||u.kind==='tank'||u.lift>0||u.vy>0||u.landing>0||u.vault>0||u.swing>0)return false;
  if(u.posture==='prone')return posture(u,'kneel');
  posture(u,'stand');
+ const ladder=ladderNear(s,u);
+ if(ladder){
+  const {x,z,top}=ladder;
+  u.climb={x,z,startX:u.x,startZ:u.z,start:u.deck||0,end:u.deck?0:top,time:0,duration:top/2.4};
+  return true
+ }
  if(vault(s,u)){s.events.push({type:'vault',from:u});return true}
  u.vy=4.72;s.events.push({type:'jump',from:u});return true
 }
@@ -264,7 +274,7 @@ export function closeTarget(s,u,controlled=true){
  return target
 }
 export function melee(s,u){
- if(!u||u.hp<=0||u.kind==='tank'||u.swing>0||u.meleeWait>0||u.vault>0||s.over)return false;
+ if(!u||u.climb||u.hp<=0||u.kind==='tank'||u.swing>0||u.meleeWait>0||u.vault>0||s.over)return false;
  let own=!!u.pilot||s.controlled===u;
  s.scores.launched(s,u,u);
  u.knife=own;u.swing=u.swingTime=own?.62:.94;u.meleeWait=own?.66:1.24;u.struck=false;
@@ -308,6 +318,7 @@ export function obscured(s,u,v){
 export function sight(s,u,v){
  if(obscured(s,u,v))return false;
  let a=feet(s,u)+eye(u),b=feet(s,v)+(v.building?v.h*.45:eye(v)*.77);
+ if(roomHit(s,u,a,v.x-u.x,b-a,v.z-u.z,1,v))return false;
  if(s.ridge)return clearRay(s,u,v,a,b);
  if(s.large){
   const steps=Math.ceil(dist(u,v)/3);
@@ -316,8 +327,8 @@ export function sight(s,u,v){
    if(s.ground(u.x+(v.x-u.x)*t,u.z+(v.z-u.z)*t)>a+(b-a)*t)return false
   }
  }
- if(blood)return blood.clear(s,s.blocks,u,v,0,a,b-a);
- for(let o of s.blocks){
+ if(blood)return blood.clear(s,s.sightBlocks,u,v,0,a,b-a);
+ for(let o of s.sightBlocks){
   if(o===u||o===v)continue;
   let t=rayBox(u.x,u.z,v.x-u.x,v.z-u.z,o);
   if(t<1&&s.ground(o.x,o.z)+o.h>a+(b-a)*t)return false;
@@ -326,6 +337,7 @@ export function sight(s,u,v){
 }
 export function cover(s,u){
  if(u.building||u.kind==='tank')return false;
+ if(roomAt(s,u)&&near(s,u.x,u.z).some(o=>o.roomWall&&gap(u.x,u.z,o)<1.35))return true;
  if(s.ridge&&(bay(u.x,u.z)||houseAt(u.x,u.z)&&near(s,u.x,u.z).some(o=>o.kind==='facade'&&gap(u.x,u.z,o)<1.25)))return true;
  return near(s,u.x,u.z).some(o=>o.h>0&&o.h<1.5&&gap(u.x,u.z,o)<1.85)
 }
@@ -404,13 +416,14 @@ function blast(s,x,z,k,damage,r,by,direct,fragment=false,attack,impactY){
  for(let item of [...s.men,...s.bases]){
   if(item.hp<=0||item.side===k)continue;
   let d=item===direct?0:item.building?gap(x,z,item):Math.max(0,dist(item,{x,z})-item.r);
-  if(s.ridge&&item!==direct&&!item.building){
+  if(item!==direct&&!item.building){
    const elevation=feet(s,item)+eye(item)*.52;
-   d=Math.hypot(d,Math.max(0,Math.abs(elevation-y)-1));
-   if(d<r&&(fragment||item.deck>0||y-s.ground(x,z)>2.8)&&!clearRay(s,{x,z},item,y+.1,elevation))continue
+   if(s.ridge||item.deck||y-s.ground(x,z)>2.8)d=Math.hypot(d,Math.max(0,Math.abs(elevation-y)-1));
+   if(d<r&&roomHit(s,{x,z},y+.1,item.x-x,elevation-y-.1,item.z-z,1))continue;
+   if(s.ridge&&d<r&&(fragment||item.deck>0||y-s.ground(x,z)>2.8)&&!clearRay(s,{x,z},item,y+.1,elevation))continue
   }
   if(d>=r)continue;
-  if(!s.ridge&&fragment&&!item.building&&s.blocks.some(o=>o.h>1.6&&rayBox(x,z,item.x-x,item.z-z,o)<1))continue;
+  if(!s.ridge&&fragment&&!item.building&&s.sightBlocks.some(o=>o.h>1.6&&rayBox(x,z,item.x-x,item.z-z,o)<1))continue;
   let scale=item.building?.83:item.kind==='tank'&&d>0?.56:1;
   if(fragment&&item.kind==='tank'){
    // Full damage needs a hull hit. Ordinary grenades lose punch at range.
@@ -457,6 +470,8 @@ export function trace(s,u,yaw,pitch,maxDist=185,origin=u){
    if(top<d&&inside(origin.x+dx*top,origin.z+dz*top,o,.001)){d=top;result=o}
   }
  }
+ const wall=roomHit(s,origin,y,dx,dy,dz,d);
+ if(wall){result=wall.hit;d=wall.d}
  for(let o of s.men){
   if(o===u||o.side===u.side||o.hp<=0)continue;
   // In prone the eye stays at the origin while hips and boots trail it.
@@ -543,7 +558,7 @@ function flight(s,dt){
 }
 export function shoot(s,u,yaw,pitch,ads=false,coax=false){
  let a=spec[u.kind],mg=coax&&(u.kind==='tank'||emplaced(s,u)),heavy=!mg&&(u.kind==='rocket'||u.kind==='tank');
- if(u.hp<=0||s.over||u.swing>0||u.vault>0||(!mg&&(u.cd>0||u.reload>0||u.ammo===0))||(mg&&u.coax>0))return false;
+ if(u.climb||u.hp<=0||s.over||u.swing>0||u.vault>0||(!mg&&(u.cd>0||u.reload>0||u.ammo===0))||(mg&&u.coax>0))return false;
  if(mg)u.coax=.092+clamp(u.coax,-.019,0);
  else{u.cd=a.delay+(u.kind==='assault'&&u.fireAge<.15?clamp(u.cd,-.024,0):0);u.ammo--;if(!u.ammo)reload(u)}
  let spread=mg&&u.kind!=='tank'?(.0045+.006*u.heat)*(ads?.69:1):spreadFor(u,ads,mg);
@@ -581,13 +596,14 @@ export function grenadePath(s,u,yaw,pitch){
  // Land on the near side if the arc intersects a roof, tree, or wall.
  for(let pass=0;pass<6;pass++){
   g.x=u.x+dx*d;g.z=u.z+dz*d;g.y=s.ground(g.x,g.z)+.09;
-  if(s.ridge&&u.deck>1.8&&houseAt(g.x,g.z)===houseAt(u.x,u.z))g.y+=DECK;
+  if(u.deck&&roomAt(s,u)&&roomAt(s,g)===roomAt(s,u))g.y+=u.deck;
+  else if(s.ridge&&u.deck>1.8&&houseAt(g.x,g.z)===houseAt(u.x,u.z))g.y+=DECK;
   g.arc=.27+.164*d;g.flight=clamp(.25*Math.sqrt(d),.45,1.38);
   let stop=d;
   for(let k=1,n=Math.ceil(d/.16);k<=n;k++){
    let p=grenadePoint(g,k/n);
-   const blocked=s.ridge?s.solids.some(o=>inside(p.x,p.z,o,.07)&&solid(o,p.x,p.y-(o.y??s.ground(o.x,o.z)),p.z)):near(s,p.x,p.z).some(o=>o.h>0&&inside(p.x,p.z,o,.07)&&s.ground(o.x,o.z)+o.h>=p.y-.07);
-   if(Math.abs(p.x)>s.X||Math.abs(p.z)>s.Z||blocked||(s.large||s.ridge)&&p.y<s.ground(p.x,p.z)){
+   const blocked=s.ridge?s.solids.some(o=>inside(p.x,p.z,o,.07)&&solid(o,p.x,p.y-(o.y??s.ground(o.x,o.z)),p.z)):near(s,p.x,p.z).some(o=>!o.roomWall&&o.h>0&&inside(p.x,p.z,o,.07)&&s.ground(o.x,o.z)+o.h>=p.y-.07);
+   if(Math.abs(p.x)>s.X||Math.abs(p.z)>s.Z||blocked||touchesPanel(s,p)||(s.large||s.ridge)&&p.y<s.ground(p.x,p.z)){
     stop=Math.max(.12,(k-1)/n*d-.13);g.blocked=true;break
    }
   }
@@ -597,7 +613,7 @@ export function grenadePath(s,u,yaw,pitch){
  return g
 }
 export function grenade(s,u,yaw,pitch){
- if(u.kind==='tank'||u.grenade>0||u.hp<=0||u.swing>0||u.vault>0||u.reload>0||s.over)return false;
+ if(u.climb||u.kind==='tank'||u.grenade>0||u.hp<=0||u.swing>0||u.vault>0||u.reload>0||s.over)return false;
  let g=grenadePath(s,u,yaw,pitch);if(dist(g,u)<.55)return false;
  s.scores.launched(s,g,u);u.grenade=u.kit==='atKit'?16:u.kit==='fragKit'?8:12;s.shells.push(g);return true
 }
@@ -724,11 +740,13 @@ function autoFire(s,u,v,d){
      const j=obstacle(s,o,u.x,y,u.z,x-u.x,to.y-y,z-u.z,t);
      if(j<t){t=j;to.target=o}
     }
-   }else for(let o of s.blocks){
+   }else for(let o of s.sightBlocks){
     if(o===u||o.h<=0)continue;
     let j=rayBox(u.x,u.z,x-u.x,z-u.z,o);
     if(j<t&&y+(to.y-y)*j<=s.ground(o.x,o.z)+o.h){t=j;to.target=o}
    }
+   const wall=roomHit(s,u,y,x-u.x,to.y-y,z-u.z,t);
+   if(wall){t=wall.d;to.target=wall.hit}
    if(t<1){to.x=u.x+(x-u.x)*t;to.z=u.z+(z-u.z)*t;to.y=y+(to.y-y)*t}
   }
   incoming(s,u,to)
@@ -739,7 +757,7 @@ function autoFire(s,u,v,d){
 }
 export function vault(s,u){
  if(!u||u.kind==='tank'||u.vault>0||u.swing>0||u.lift>0||u.vy>0)return false;
- if(s.ridge&&u.deck>0)return false;
+ if(u.deck>0||u.climb)return false;
  let dx=Math.sin(u.angle),dz=-Math.cos(u.angle),d=Infinity,lip=null;
  for(let o of s.props){
   if((o.h>1.3&&o.kind!=='revet')||o.h<=0||o.air)continue;
@@ -880,7 +898,9 @@ function updateBot(s,u,dt){
  if(!u.deck&&dist(u,o)<.58){nextLeg(u);return}
  if(!u.deck&&(u.repath<=0||!u.path.length&&u.repath<.8)){u.path=route(s,u,o);u.repath=3.8+s.random();
   if(u.task&&!o.target){let last=u.path.at(-1)||u;if(dist(last,o)<2.8&&dist(last,o)>.05&&!s.blocks.some(b=>rayBox(last.x,last.z,o.x-last.x,o.z-last.z,b,u.r+.025)<1))u.path.push(o)}}
- let p=s.ridge&&u.deck>0?stairsOut(u):u.path[0];
+ const ladder=u.deck>0&&roomAt(s,u)?.ladder;
+ if(ladder&&ladderNear(s,u)){jump(s,u);return}
+ let p=ladder||(s.ridge&&u.deck>0?stairsOut(u):u.path[0]);
  if(!p){
   if(!u.task&&!o.target&&(dist(u,o)<3.5||o.next?.length&&(u.blockedTime=(u.blockedTime||0)+dt)>2))nextLeg(u);
   return
@@ -1161,7 +1181,7 @@ function economy(s,dt){
   if(b.progress<1){
    if(b.kind==='bunker'&&!hasBuilder(s,b.side,b))continue;
    let q=Math.min(1-b.progress,dt/spec[b.kind].time);b.progress+=q;b.hp=Math.min(b.max,b.hp+.78*q*b.max);
-   if(b.progress>=1){s.scores.finish(b);message(s,b.side,spec[b.kind].name+' operational')}
+   if(b.progress>=1){refresh(s);s.scores.finish(b);message(s,b.side,spec[b.kind].name+' operational')}
    continue
   }
   if(b.kind==='hq'){
@@ -1206,11 +1226,12 @@ export function tick(s,dt,control){
    for(let stage of [.16,.56,.79])if(before<stage&&next>=stage)s.events.push({type:'reload',from:u,stage})
   }
   recover(s,u,dt);
+  if(u.climb){climbStep(u,dt);continue}
   if(u.pilot||u===s.controlled){if(control)control(u,dt)}else updateBot(s,u,dt);
  }
  for(let i=0;i<s.men.length;i++)for(let j=i+1;j<s.men.length;j++){
   let a=s.men[i],b=s.men[j],d=dist(a,b),r=a.r+b.r+.21;
-  if(d<r&&(!s.ridge||Math.abs(feet(s,a)-feet(s,b))<1.7)){
+  if(d<r&&(!s.ridge&&!a.deck&&!b.deck||Math.abs(feet(s,a)-feet(s,b))<1.7)){
    let l=Math.min((r-d)*.5,dt*2.5),dx=d?(a.x-b.x)*l/d:l,dz=d?(a.z-b.z)*l/d:0;
    let ah=a.hull,bh=b.hull;
    if(!a.pilot&&a!==s.controlled)travel(s,a,dx,dz);

@@ -1,138 +1,46 @@
-import {roofDetails,railDetails,verge} from './scenery.js';
+import {layout} from './interiors.js';
+import {interiorArt,nestArt} from './interior-art.js';
+import {railDetails,verge} from './scenery.js';
 import * as T from 'three';
 import {hedge,brambles} from './foliage.js';
 import {detailMap} from './finish.js';
-import {art,maps} from './library.js';
+import {maps} from './library.js';
 import {bridgeHalf,crossings} from './theaters.js';
 import {bridges,RIVER} from './front.js';
 import {ground,rng} from './sim.js';
 import {PI,V,mats,group,box,sack,rock,cyl,bar,tri,bake,metal,coal,iron,wood,olive,canvasTan,canvas,flag,drum,crate} from './mesh.js';
-function tent(p,x,z,w,l,h,color){
- let g=group(p,x,0,z);
- box(g,0,h*.31,0,w,h*.63,l,color,'cloth');
- let rh=h*.37,len=Math.hypot(w/2,rh),angle=Math.atan2(rh,w/2);
- for(let d of [-1,1]){
-  box(g,w*d*.25,h*.81,0,len+.18,.1,l+.3,color,'cloth',0,0,-angle*d);
-  tri(g,[-w/2,h*.61,d*l/2,0,h,d*l/2,w/2,h*.61,d*l/2],color,'cloth');
-  for(let k of [-.45,0,.45]){
-   bar(g,V(d*w*.5,h*.64,l*k),V(d*(w*.5+.57),0,l*k),.024,wood);
-   cyl(g,d*w/2,h*.315,k*l,.057,h*.65,wood,'wood',6)
-  }
-  box(g,0,h*.27,d*(l*.5+.018),w*.25,h*.55,.05,coal);
-  box(g,w*.128,h*.28,d*(l*.5+.06),w*.08,h*.57,.095,0x76734f,'cloth',0,0,-.07)
- }
-}
 export function building(b){
- let p=group(),{kind,w,d,side}=b,c=side?0x716e5b:0x687052;
- box(p,0,-.04,0,w+.26,.48,d+.26,0x777362,'stone');
- if(kind==='hq'){
-  box(p,0,1.75,0,w,3.32,d,side?0x898374:0x797558,'wood');
-  for(let i=0;i<14;i++)for(let k of [-1,1])box(p,0,.3+i*.23,k*(d/2+.018),w,.042,.08,0x494536);
-  for(let i=0;i<5;i++)for(let k of [-1,1])box(p,-4.89+i*2.445,1.74,k*4.09,.14,3.4,.14,wood,'wood');
-  for(let k of [-1,1]){
-   box(p,0,4.19,2.13*k,w+.85,.27,4.66,0x54594f,'tile',k*.376);
-   tri(p,[5*k,3.25,-4,5*k,5.08,0,5*k,3.25,4],0x665941,'wood');
-   box(p,0,1.52,k*4.09,1.91,2.78,.16,0x302c22,'wood');
-   box(p,0,2.99,k*4.48,2.62,.13,1.17,c,'steel',k*.17);
-   for(let j of [-1,1]){
-    box(p,j*3.36,1.88,k*4.09,1.61,1.34,.13,0x2b3535,'steel');
-    box(p,j*3.36,1.88,k*4.18,1.73,.09,.09,0xaea28b);
-    box(p,j*3.36,1.88,k*4.18,.08,1.36,.09,0xaea28b)
-   }
+ const p=group(),{kind,w,d,side}=b;
+ box(p,0,-.16,0,w+.18,.47,d+.18,0x777362,'stone');
+ if(kind==='bunker'){nestArt(p);return bake(p)}
+ const tent=kind==='barracks'||kind==='supply',hq=kind==='hq';
+ const color=kind==='supply'?canvasTan:side?0x827766:0x697157;
+ const mat=tent?'cloth':hq?'wood':'steel';
+ const room=layout({...b,building:true,x:0,z:0});
+ for(const q of room.parts){
+  if(q.style==='crate'){crate(p,q.x,.08,q.z,1.35);continue}
+  box(p,q.x,q.y+q.h/2,q.z,q.w,q.h,q.d,color,mat)
+ }
+ const rise=b.h-2.84;
+ for(const k of [-1,1]){
+  box(p,k*w*.25,2.84+rise/2,0,Math.hypot(w/2,rise)+.41,.17,d+.5,hq?0x50584c:color,tent?'cloth':hq?'tile':'steel',0,0,-k*Math.atan2(rise,w/2));
+  tri(p,[-k*w/2,2.8,k*d/2,k*w/2,2.8,k*d/2,0,2.84+rise,k*d/2],color,mat);
+  for(const n of [-1,1])for(const a of [1.23,w/2-.12])box(p,n*a,1.4,k*(d/2-.13),.14,2.8,.39,wood,'wood');
+  box(p,0,2.62,k*d/2,2.65,.23,.36,iron,'steel');
+  box(p,0,2.62,k*(d/2+.19),1.2,.08,.04,0xffdf91,'lamp');
+  box(p,0,2.76,k*(d/2+.33),2.97,.12,.92,color,mat,k*.15)
+ }
+ if(hq){
+  for(const k of [-1,1]){
+   box(p,0,1.65,.23*k,2.94,1.48,.058,0x443e32,'wood');
+   box(p,0,1.65,.27*k,2.77,1.32,.035,0xabb29a,'cloth');
+   for(let i=0;i<4;i++)box(p,-1+i*.61,1.59+Math.sin(i)*.29,.3*k,.1,.1,.04,k>0?0x974a39:0x424d70)
   }
-  box(p,0,5.06,0,11,.14,.36,metal,'steel');box(p,2.35,4.67,1.43,.74,2.78,.8,0x906553,'brick');
   cyl(p,-3.64,5.75,.5,.078,9.5,metal,'steel');flag(p,side,10.32).position.set(-3.62,10.32,.5);
   for(let k of [-1,1])bar(p,V(-3.64,9.6,.5),V(-4.94,3.78,k*3.04),.022,coal);
-  for(let y=6;y<=8;y+=.76)box(p,-3.64,y,.5,1.62,.061,.06,metal);
-  crate(p,-1.89,.05,-4.37);crate(p,-2.92,.04,-4.32,.72);drum(p,1.68,.03,-4.32)
- }else if(kind==='barracks'){
-  tent(p,0,0,w*.91,d*.96,3.78,c);crate(p,-3,0,-3,.9);drum(p,2.83,0,-3)
- }else if(kind==='supply'){
-  tent(p,1,0,3.64,d,2.96,canvasTan);
-  for(let i=0;i<3;i++){crate(p,-1.55,0,-1.59+i*1.18);crate(p,-1.55,.77,-1.59+i*1.18,.91);drum(p,-2.53,.1,-1.59+i*1.13,i%2?metal:0x804736)}
- }else if(kind==='motor'){
-  for(let i=0;i<14;i++){
-   let a=(i+.5)*PI/14;box(p,Math.cos(a)*4.4,Math.sin(a)*4.3+.52,0,1.06,.13,8.34,0x716f62,'steel',0,0,a-PI/2)
-  }
-  for(let k of [-1,1]){
-   box(p,0,1.48,k*4,8.21,2.96,.1,0x666457,'wood');box(p,0,1.6,k*4.1,5.25,3.17,.21,0x201e19);
-   box(p,0,3.31,k*4.11,6,.28,.34,iron);box(p,0,3.55,k*4.17,1.51,.1,.1,0xfadb94,'lamp');drum(p,3.5,0,k*3.96)
-  }
- }else{
-  box(p,0,.67,0,w,1.4,d,0x858276,'stone');box(p,0,1.55,0,w-.55,.45,d-.55,coal);
-  box(p,0,2,0,w+.28,.58,d+.28,0x797a6d,'stone');
-  for(let k of [-1,1])for(let j of [-1,1])box(p,k*1.9,1.57,j*1.62,.83,.55,.74,0x888372,'stone');
-  box(p,0,1.56,1.8,w-.42,.48,.37,0x797a6d,'stone');
-  cyl(p,0,1.58,-1.95,.092,2.65,iron,'steel',12,1,PI/2);
-  cyl(p,0,1.58,-3.22,.13,.22,coal,'steel',12,1,PI/2);
-  for(const k of [-1,1])bar(p,V(k*.65,2.3,-.46),V(0,2.3,-1.29),.084,0xdcd0a6,'stone')
+  for(let y=6;y<=8;y+=.76)box(p,-3.64,y,.5,1.62,.061,.06,metal)
  }
  return bake(p)
-}
-function house(p,o,r){
- let {w,d,kind}=o,church=kind==='church',barn=kind==='shed'||kind==='cabin';
- let h=church?8:barn?o.h-1.9:o.h-2,wall=barn?0x6e4837:church?0xa3967c:[0xc7b89c,0xa97b61,0xaaa08b][o.variant||0],mode=barn?'wood':o.variant===1||church||kind==='warehouse'?'brick':'stone';
- box(p,0,.18,0,w+.16,.75,d+.18,0x726a5e,'stone');
- box(p,0,h/2,0,w,h,d,wall,mode);
- let pitch=church?.59:.48,roof=church?0x565959:o.variant===1?0x615e55:0x797166;
- for(let k of [-1,1]){
-  box(p,k*w/4,h+pitch*w/4,0,Math.hypot(w/2,pitch*w/2)+.69,.19,d+.81,roof,'tile',0,0,-k*Math.atan(pitch));
-  tri(p,[-w/2,h-.05,k*d/2,0,h+pitch*w/2,k*d/2,w/2,h-.05,k*d/2],wall,mode);
-  box(p,k*(w/2+.12),h-.09,0,.15,.18,d+.73,0x464542);
-  for(let side=0;side<2;side++){
-   let g=group(p);g.rotation.y=(k<0?PI:0)+side*PI*.5;
-   let wid=side?d:w,dep=(side?w:d)/2;
-   for(let floor=0;floor<(h>4.38&&!church?2:1);floor++)for(let j=-1;j<=1;j++){
-    let x=j*wid*.314,door=floor===0&&j===0&&!side,high=door?2.46:church?3:1.34,y=door?1.35:church?4.3:1.61+floor*(h*.495),span=door?1.62:1.03;
-    box(g,x,y,dep+.052,span+.33,high+.28,.115,0x9f927a,'stone');
-    box(g,x,y,dep+.128,span,high,.08,door?0x4e3929:0x282e2c,door?'wood':'body');
-    box(g,x,y,dep+.19,.073,high,.094,door?coal:0x8f8c7c);
-    if(!door){
-     box(g,x,y-.04,dep+.19,span,.087,.087,0x868877);
-     box(g,x,y-.75,dep+.12,1.42,.14,.38,0xb8b6a5);
-     if(!church&&!barn&&r()>.21)for(let e of [-1,1]){
-      box(g,x+e*.855,y,dep+.154,.45,1.44,.068,o.variant?0x655c46:0x586555,'wood');
-      box(g,x+e*.855,y+.43,dep+.207,.46,.072,.049,0x36382b)
-     }
-    }
-   }
-  }
- }
- if(!church)roofDetails(p,o,h,pitch);
- box(p,0,h+pitch*w/2,0,.23,.15,d+.94,roof);
- if(church){
-  box(p,0,7.3,4.65,4.5,14.6,4.61,0x8d8371,'brick');box(p,0,14.4,4.65,4.8,.57,4.95,0x807b6a,'stone');
-  for(let k of [-1,1]){box(p,0,12.6,4.65+2.34*k,1.74,2.86,.1,coal);box(p,2.29*k,12.6,4.65,.16,2.86,1.74,coal)}
-  cyl(p,0,18.2,4.65,3.86,7.4,0x4a4a47,'steel',4,.01).rotation.y=PI/4;
-  // Stone buttresses, arched doorway, rose window and louvred belfry.
-  for(let k of [-1,1]){
-   for(let j of [-.46,-.16,.16,.46]){
-    box(p,k*(w*.5+.27),3.08,j*d,.8,6.42,.81,0xaca190,'stone');
-    box(p,k*(w*.5+.27),6.41,j*d,.98,.3,.96,0x857f6d,'stone')
-   }
-   let z=k*(d*.5+.26);
-   for(let j of [-1,1]){
-    box(p,j*1.23,1.35,z,.42,2.88,.54,0xafa390,'stone');
-    box(p,j*1.23,2.82,z,.59,.24,.65,0x837968,'stone')
-   }
-   for(let j=-5;j<=5;j++){
-    let a=j*PI/11;
-    box(p,Math.sin(a)*1.24,2.86+1.24*Math.cos(a),z,.36,.45,.47,0xb4a88f,'stone',0,0,-a)
-   }
-   cyl(p,0,2.79,z,1.05,.18,wood,'wood',24,1,PI/2);
-   box(p,0,1.47,z,1.99,2.96,.24,0x524538,'wood');
-   cyl(p,0,6.58,z,1.33,.44,0xb8b19e,'stone',24,1,PI/2);
-   cyl(p,0,6.58,z+k*.21,1.05,.13,0x323935,'body',24,1,PI/2);
-   for(let i=0;i<6;i++)box(p,0,6.58,z+k*.31,.099,2.19,.16,0xb3aa94,'stone',0,0,i*PI/6);
-   for(let j=0;j<10;j++){
-    box(p,0,11.31+j*.28,4.65+2.41*k,1.76,.11,.17,metal,'wood',.35);
-    box(p,2.39*k,11.31+j*.28,4.65,.18,.11,1.76,metal,'wood')
-   }
-  }
-  box(p,0,22.24,4.65,.15,2.43,.16,iron);box(p,0,22.62,4.65,1.36,.14,.16,iron)
- }else if(!barn){
-  box(p,.21*w,h+.18*w,d*.29,.95,3.87,.74,0x774d3b,'brick');box(p,.21*w,h+.18*w+1.83,d*.29,1.1,.28,.93,0x453a32)
- }
 }
 // Broken plaster, brick courses and soot share the exact wall footprint.
 // Keep splinters and loose stones below ankle height in the openings.
@@ -317,23 +225,8 @@ export function structures(s,parent,parts){
    ruinSection(group(chunk(o.x,o.z),o.x,ground(o.x,o.z),o.z),o);
    continue
   }
-  if(o.kind==='home'){
-   let asset=['cottage','manor','villa'][o.variant];
-   let m=art[asset].clone(),turn=o.turn||0;
-   m.rotation.y=turn*PI/2;m.scale.set(turn%2?o.d:o.w,o.h,turn%2?o.w:o.d);
-   m.position.set(o.x,ground(o.x,o.z)-.16,o.z);parent.add(m);
-   box(chunk(o.x,o.z),o.x,m.position.y-.21,o.z,o.w,.62,o.d,0x6d665b,'stone');
-   continue
-  }
+  if(o.room){interiorArt(parent,chunk(o.x,o.z),o.room);continue}
   let p=group(o.breakId?parent:chunk(o.x,o.z),o.x,ground(o.x,o.z)-.08,o.z);
-  if(o.kind==='church'&&s.map==='saire'){
-   const chapel=art.chapel.clone();
-   chapel.scale.set(o.w/8.14,1.07,o.d/14.535);
-   chapel.position.z=5.7025*chapel.scale.z;
-   chapel.position.add(p.position);parent.add(chapel);
-   box(p,0,.03,0,o.w+.25,.36,o.d+.25,0x837d6c,'stone');
-   continue
-  }
   if(o.kind==='freight'){
    railDetails(p);
    let paint=o.variant?0x565442:0x874331;
@@ -356,22 +249,6 @@ export function structures(s,parent,parts){
     if(r()<.21){drum(p,dx,0,dz);continue}
     crate(p,dx,0,dz,1.22);if(r()>.32)crate(p,dx,.92,dz,1.16)
    }
-  }else if(o.kind==='tower'||o.kind==='waterTower'){
-   let water=o.kind==='waterTower',h=water?7.2:4.83;
-   for(let j=0;j<4;j++){
-    let a=group(p);a.rotation.y=j*PI/2;
-    box(a,1.66,h/2,1.66,.24,h+.4,.24,wood,'wood');
-    for(let k of [1,-1])bar(a,V(k*1.64,.6,1.66),V(-k*1.64,h-.2,1.66),.095,wood,'wood');
-    if(!water){box(a,0,h+.6,1.78,3.63,1.21,.16,olive,'wood');box(a,1.69,h+1.44,1.69,.19,2.95,.19,wood)}
-   }
-   box(p,0,h,0,4.12,.3,4.12,0x716350,'wood');
-   if(water){
-    cyl(p,0,h+1.86,0,2.35,3.66,0x867057,'wood',24);
-    for(let j of [.32,1.05,2.45,3.42])cyl(p,0,h+j,0,2.404,.123,iron,'steel',24);
-    cyl(p,0,h+4.41,0,2.73,1.52,metal,'steel',24,.05)
-   }else box(p,0,h+2.77,0,4.45,.23,4.25,metal,'steel');
-   for(let k of [-1,1])box(p,.38*k,h/2,2,.079,h+.43,.12,metal);
-   for(let y=.3;y<h;y+=.33)box(p,0,y,2,.81,.059,.081,metal)
   }else if(o.kind==='logs'){
    if(o.d>o.w)p.rotation.y=PI/2;
    for(let n=0;n<3;n++)for(let i=0;i<5-n;i++){
@@ -401,7 +278,7 @@ export function structures(s,parent,parts){
     for(let k of [-1,1])box(p,k*(len/2-.16),.67,0,.66,1.49,.85,0x918473,'brick')
    }else for(let row=0;row<4;row++)for(let i=0;i<len/.92;i++)
     sack(p,-len/2+i*.92+(row%2)*.32,.135+.247*row,0,1.13,.39,.75,r()>.58?0x918463:0x82775d,'cloth',0,r()*.18-.09,r()*.14-.07)
-  }else house(p,o,r)
+  }
   if(o.breakId)parts.set(o.breakId,[bake(p)])
  }
  if(s.map==='saire')for(let side of [-1,1]){

@@ -238,6 +238,12 @@ export function defensePost(s,u,anchor,threat){
  }
  for(const b of s.props){
   if(b.air||b.routeOnly||b.pass||b.h<.55)continue;
+  if(!tank&&b.room&&inside(anchor.x,anchor.z,b,10)){
+   for(const {side,k,y,center,sill} of b.room.windows){
+    if(y||!sill)continue;
+    consider({x:b.x+(side?k*(b.w/2-1):center),z:b.z+(side?center:k*(b.d/2-1))},b,true)
+   }
+  }
   if(b.h>=(tank?2.25:1.5)){
    if(!['wall','home','church','cabin','shed','warehouse','facade','casemate'].includes(b.kind))continue;
    if(Math.abs(b.x-anchor.x)>b.w/2+10+pad||Math.abs(b.z-anchor.z)>b.d/2+10+pad)continue;

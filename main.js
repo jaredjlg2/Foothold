@@ -1,3 +1,4 @@
+import {roomAt,ladderNear} from './interiors.js';
 import {recordHit,drawHits} from './damage-hud.js';
 import {squadmates,SWITCH_RANGE,roster as switchList,nearby,target as switchTarget,drawRoster,scrollRoster,nextSquadmate,steerRoster,hint as switchHint} from './transfer.js';
 import {ControlGroups,issueCommand,middle,producer,roleOrders,missionStatus} from './commander-orders.js';
@@ -1079,15 +1080,19 @@ function field(u){
   circle(c,x,y+42,13,'#191a18c2',4);circle(c,x,y+42,13,'#f6e4b9',3,-PI/2,-PI/2+reloadPhase(u)*PI*2)
  }
  if(!fieldMap.overview&&f.incomingHits.length)drawHits(c,f,aimAngles(f,u)[0],x,y);
- const state=tank?'':u.vault>0?'VAULT':u.lift>0?'AIRBORNE':u.posture==='prone'?(u.moving?'CRAWL':'PRONE'):u.crouch?'KNEEL':f.run?'SPRINT':'STAND';
+ const state=tank?'':u.climb?'CLIMBING':u.vault>0?'VAULT':u.lift>0?'AIRBORNE':u.posture==='prone'?(u.moving?'CRAWL':'PRONE'):u.crouch?'KNEEL':f.run?'SPRINT':'STAND';
  const mg=emplaced(s,u);
- if(s.ridge&&!tank&&f.ads<.4&&!f.frag&&!fieldMap.overview&&!active(f.wheel)){
+ if(!tank&&f.ads<.4&&!f.frag&&!fieldMap.overview&&!active(f.wheel)){
   let tip='';
-  if(!mg&&Math.abs(Math.abs(u.x)-16)<3.3&&Math.abs(Math.abs(u.z)-36)<3.1)
+  const room=roomAt(s,u);
+  if(u.climb)tip='ON LADDER';
+  else if(room)tip=ladderNear(s,u)?'SPACE   /   '+(u.deck?'Descend':'Climb ladder'):
+   (room.nest?'MG NEST':u.deck?'UPPER LEVEL':'GROUND FLOOR')+'    /    C to duck behind cover';
+  else if(s.ridge&&!mg&&Math.abs(Math.abs(u.x)-16)<3.3&&Math.abs(Math.abs(u.z)-36)<3.1)
    tip='Stand behind the MG and face downhill';
-  else if(bay(u.x,u.z)?.step)tip='FIRING STEP    /    C to duck';
-  else if(houseAt(u.x,u.z))tip=u.deck>=3.3?'UPSTAIRS    /    Z to get below the sill':u.deck>0?'STAIRS':'GROUND FLOOR';
-  if(tip)label(tip,x,79,'#f5d796')
+  else if(s.ridge&&bay(u.x,u.z)?.step)tip='FIRING STEP    /    C to duck';
+  else if(s.ridge&&houseAt(u.x,u.z))tip=u.deck>=3.3?'UPSTAIRS    /    Z to get below the sill':u.deck>0?'STAIRS':'GROUND FLOOR';
+  if(tip)label(tip,x,109,'#f5d796')
  }
  if(mg){circle(c,x,y,2.7,'#ffe3a7',0);circle(c,x,y,12+u.heat*6,'#ffe3a7ad',1.5)}
  const bomb=u.grenade>0?'Grenade in '+Math.ceil(u.grenade)+'s':u.kit==='atKit'?'G  AT grenade · 20 m':(u.kit==='fragKit'?'G  Heavy frag':'G  Grenade')+' · vs armor ≤14 m';

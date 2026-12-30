@@ -64,6 +64,7 @@ export function recoil(f,u,mg=false){
  return true
 }
 export function drive(s,f,u,keys,dt){
+ if(u.climb){f.travelX=f.travelZ=f.ads=0;return}
  const held=k=>keys.has(k),tank=u.kind==='tank',lat=+held('KeyD')-held('KeyA'),forward=+held('KeyW')-held('KeyS');
  let shift=held('ShiftLeft')||held('ShiftRight'),blocked=f.frag||u.vault>0||u.swing>0||f.throwTime>.1;
  f.run=!tank&&shift&&forward>0&&!f.aim&&!f.held&&!blocked&&!u.crouch&&!u.reload&&u.suppressed<=0&&f.trigger<=0;

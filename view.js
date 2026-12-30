@@ -1,3 +1,4 @@
+import {roomAt} from './interiors.js';
 import {presets} from './quality.js';
 import {runningGear} from './tracks.js';
 import {cinema} from './cinema.js';
@@ -339,13 +340,21 @@ export class View {
   cam.updateProjectionMatrix();cam.updateMatrixWorld();this.sky.position.copy(cam.position);this.sky.scale.setScalar(.71);
   let a=fp?u:title?(s.ridge?{x:-106,z:30}:{x:0,z:s.ffa?homePoint(0).z:s.HQ-22}):rts;
   this.special?.(s,a,fp||title,t);
+  for(const {r,high,roof} of this.world.userData.storeys||[]){
+   high.visible=roof.visible=true;
+   if(!fp&&!title)for(const m of s.men){
+    if(m.side!==(s.post||0)||Math.abs(m.x-r.x)>=r.w/2||Math.abs(m.z-r.z)>=r.d/2)continue;
+    roof.visible=false;
+    if(!m.deck){high.visible=false;break}
+   }
+  }
   const extent=fp?24:title?52:clamp(Math.ceil(rts.zoom/12)*12,32,108);
   if(this.sun.shadow.camera.right!==extent){
    Object.assign(this.sun.shadow.camera,{left:-extent,right:extent,top:extent,bottom:-extent});
    this.sun.shadow.camera.updateProjectionMatrix()
   }
   if(fp){
-   const inside=s.ridge&&(houseAt(a.x,a.z)||Math.abs(Math.abs(a.x)-16)<4&&Math.abs(Math.abs(a.z)-36)<3);
+   const inside=roomAt(s,a)||s.ridge&&(houseAt(a.x,a.z)||Math.abs(Math.abs(a.x)-16)<4&&Math.abs(Math.abs(a.z)-36)<3);
    const trench=s.ridge&&bay(a.x,a.z);
    const light=inside?.35:trench?.73:s.ridge?.91:1;
    ambient.value=damp(ambient.value,light,10,dt);

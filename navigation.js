@@ -1,3 +1,4 @@
+import {layout} from './interiors.js';
 import {blood} from './engine.js';
 // Reuse the search workspace across units. Grid coordinates are local to the active map.
 let prev=new Int32Array(),cost=new Float32Array(),closed=new Uint8Array();
@@ -10,8 +11,15 @@ export function rayBox(x,z,dx,dz,o,p=0){
  return lo<=hi?lo:Infinity
 }
 export function refresh(s){
- s.solids=s.props.concat(s.bases.filter(o=>o.hp>0));
+ s.rooms=s.props.filter(o=>o.room).map(o=>o.room);
+ s.solids=s.props.filter(o=>!o.room);
+ for(const b of s.bases)if(b.hp>0){
+  if(b.progress===1)s.rooms.push({...layout(b,s.ground(b.x,b.z)),owner:b});
+  else s.solids.push(b)
+ }
  s.blocks=s.ridge?s.solids.filter(o=>!o.air&&!o.pass&&!o.routeOnly):s.solids;
+ s.sightBlocks=s.blocks;
+ s.blocks=s.blocks.concat(s.rooms.flatMap(r=>r.blocks));
  s.routeBlocks=s.ridge?s.blocks.concat(s.props.filter(o=>o.routeOnly)):s.blocks;
  s.grids={};s.cells={};
  for(let o of s.blocks)for(let j=Math.floor((o.z-o.d/2-3)/12);j<=Math.floor((o.z+o.d/2+3)/12);j++)
@@ -23,7 +31,7 @@ export function route(s,u,dest){
  const {X,Z}=s,W=X+1,H=Z+1,N=W*H;
  const coord=i=>({x:(i%W)*2-X,z:Math.floor(i/W)*2-Z});
  let pad=u.r+.085,key=u.kind==='tank'?'armor':'foot',grid=s.grids[key];
- const barriers=s.ridge&&key==='armor'?(s.grids.gates??=s.routeBlocks.concat(s.tankGates)):s.routeBlocks;
+ const barriers=key==='armor'?(s.grids.gates??=s.routeBlocks.concat(s.tankGates||[],s.rooms)):s.routeBlocks;
  const clear=(a,b)=>blood?blood.clear(s,barriers,a,b,pad):!barriers.some(o=>rayBox(a.x,a.z,b.x-a.x,b.z-a.z,o,pad)<1);
  if(clear(u,dest))return [dest];
  if(!grid){

@@ -273,6 +273,7 @@ export function undergrowth(parent,s){
  for(let i=0;i<(s.large?114000:73500);i++){
   let x=(r()*2-1)*(s.X+7),z=(r()*2-1)*(s.Z+5);
   if(s.large?(s.map==='canal'&&Math.abs(z)<13||onRoad(x,z,-.42,s.roads)):s.ridge?(bay(x,z)||onRoad(x,z,-.4,ridgeRoads)||Math.abs(x+104)<26&&Math.abs(z)<49):Math.abs(x-RIVER)<6||Math.abs(x+13)<2.08||Math.abs(x+18)<2.1||onRoad(x,z,-.42)||Math.abs(x+105)<44&&Math.abs(z)<80)continue;
+  if(s.rooms?.some(r=>!r.tower&&Math.abs(x-r.x)<r.w/2+.3&&Math.abs(z-r.z)<r.d/2+.3))continue;
   let {p}=patch(x,z),y=ground(x,z)-.069,wheat=!s.large&&x>-84&&x<-49&&Math.abs(z)>88&&Math.abs(z)<133;
   let color=col(wheat?0xac914e:s.ridge?(r()<.55?0x93793d:0x79612e):r()<.27?0x706729:0x59632a).multiplyScalar(.5+r()*.69),h=wheat?.92:r()*.35+.17;
   p.push(x,y,z,r()*PI*2,.83+.33*r(),h,color.r,color.g,color.b)

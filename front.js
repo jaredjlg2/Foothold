@@ -114,7 +114,7 @@ export function battlefield(){
   add('wall',-65,86*k,7,.9,1.1);
  }
  for(let z of bridges)for(let side of [-1,1])add('rail',RIVER,z+side*6.88,14.8,.72,1.04);
- block('waterTower',120,-5,5,5,11);block('waterTower',-34,-48,5,5,11);
+ block('waterTower',117,-5,5,5,11);block('waterTower',-34,-45,5,5,11);
  for(let i=0;i<1900;i++){
   let x=rand()*332-166,z=rand()*386-193;
   if(x<49&&rand()<.61||Math.abs(x-RIVER)<7.8||Math.abs(z)>130&&Math.abs(x)<37||Math.abs(Math.abs(x)-102)<12&&Math.abs(z)>106||Math.abs(x+13)<3||Math.abs(x+18)<3||onRoad(x,z,1.7))continue;

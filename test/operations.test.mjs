@@ -149,3 +149,56 @@ test('infantry stagger throws at the same tank',()=>{
  for(const kind of ['rifle','assault','sniper'])M.spawn(s,0,kind,0,11);
  advance(s,1.35);assert.equal(s.shells.length,1)
 });
+
+test('doorways allow infantry, firing windows shield crouching troops and walls stop rounds',()=>{
+ const s=quiet(),lot=M.create().props.find(o=>o.kind==='home');
+ s.props=[lot];s.ground=()=>lot.room.base;refresh(s);
+ const {x,z,d}=lot,u=M.spawn(s,0,'rifle',x,z+d/2+1);
+ for(let i=0;i<20;i++)M.travel(s,u,0,-.1);
+ assert.ok(M.inside(u.x,u.z,lot));
+ const win=lot.room.windows.find(a=>a.sill&&!a.side&&a.k===1&&!a.y);
+ u.x=x+win.center;
+ const enemy=M.spawn(s,1,'rifle',u.x,z+d/2+4);
+ assert.equal(M.trace(s,u,Math.PI,0).target,enemy);
+ assert.ok(M.sight(s,u,enemy));
+ u.height=1.06;
+ assert.equal(M.trace(s,u,Math.PI,0).target.kind,'panel');
+ assert.ok(!M.sight(s,u,enemy));
+ for(let i=0;i<20;i++)M.travel(s,u,0,.1);
+ assert.ok(M.inside(u.x,u.z,lot));
+ const tank=M.spawn(s,0,'tank',x,z+d/2+3);
+ for(let i=0;i<40;i++)M.travel(s,tank,0,-.1);
+ assert.ok(!M.inside(tank.x,tank.z,lot))
+});
+test('ladder travel locks firing on every map, returns to ground and syncs online',()=>{
+ for(const map of ['saire','ridge','six','pass','canal']){
+  const s=M.create(1,79,0,false,map),r=s.rooms.find(r=>r.ladder&&!r.tower);
+  for(const lot of s.rooms.filter(a=>a.ladder)){
+   const {x,z}=lot.ladder;
+   assert.ok(!s.blocks.some(p=>M.inside(x,z,p,.42)),map+' blocked ladder '+x+', '+z)
+  }
+  s.men=[];s.aiBuy=s.aiOrders=Infinity;
+  const u=s.controlled=M.spawn(s,0,'rifle',r.ladder.x,r.ladder.z);
+  assert.ok(M.jump(s,u));advance(s,.5);
+  assert.ok(u.deck>0&&u.deck<r.top);
+  assert.equal(M.shoot(s,u,0,0),false);
+  assert.equal(M.travel(s,u,0,1),0);
+  advance(s,1);assert.equal(u.deck,r.top);
+  assert.ok(M.jump(s,u));advance(s,1.5);assert.equal(u.deck,0)
+ }
+ const m=duel(),u=m.s.men[0],c=M.create(1,79,0,true,'pass');
+ u.deck=3.2;receive(c,m.frame(0),1);assert.equal(c.men[0].deck,3.2);
+ u.deck=0;receive(c,m.frame(0),1);assert.equal(c.men[0].deck,0)
+});
+test('completed MG nests have a rear entrance and a protected firing slit in each orientation',()=>{
+ for(let facing=0;facing<4;facing++){
+  const s=quiet(),a=M.mgAngle(facing),dx=Math.sin(a),dz=-Math.cos(a);
+  const b={...M.siteSpec('bunker',facing),kind:'bunker',x:0,z:0,progress:1,facing,side:0};
+  s.bases.push(b);refresh(s);
+  const u=M.spawn(s,0,'rifle',-dx*3,-dz*3);
+  for(let i=0;i<30;i++)M.travel(s,u,.1*dx,.1*dz);
+  assert.ok(M.dist(u,b)<.1);
+  assert.ok(M.trace(s,u,a,0,6).d>5);
+  u.height=1.06;assert.equal(M.trace(s,u,a,0,6).target,b)
+ }
+});
