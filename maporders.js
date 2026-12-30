@@ -66,7 +66,7 @@ export function sendTeam(s,chosen,p,{fast=false,target=null,contact=null,halt=fa
  }
  if(s.leads)for(let a of troops){a.bot=0;a.humanOrder=true}
  if(halt){
-  for(let a of troops){dismiss(a);a.order=null;a.path=[];a.aim=null;a.scan=0}
+  for(let a of troops){dismiss(a);a.order=null;a.path=[];a.aim=null;a.scan=0;a.guardHere={x:a.x,z:a.z}}
  }else{
   // Enemy infantry orders use the last reported position. Only acquire a live target in sight.
   const flag=!mission&&!fast&&!contact&&!target&&s.points.reduce((best,a)=>

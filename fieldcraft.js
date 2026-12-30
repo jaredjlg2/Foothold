@@ -1,7 +1,7 @@
 // Short combat decisions sit on top of an existing strategic order. Do not
 // replace it, command a player-controlled unit or inspect unseen enemies.
-import {dist,heading,clamp,ground,eye,sight,cover,posture,travel,spec,grenadePath,grenade} from './sim.js';
-import {rayBox} from './navigation.js';
+import {dist,heading,clamp,ground,eye,sight,cover,posture,travel,spec,inside,hq,grenadePath,grenade} from './sim.js';
+import {rayBox,route,near} from './navigation.js';
 
 const commanded=(s,u)=>s.online?!!u.bot:u.side===1;
 const skill=(s,u)=>!s.versus&&u.side===s.assistSide?(s.level<0?0:Math.max(1,s.level)):s.level;
@@ -197,4 +197,38 @@ export function incoming(s,from,to){
   v.pressure=s.t+.64
   if(direct&&!alerted.has(v.side)){alertGroup(s,v,from);alerted.add(v.side)}
  }
+}
+
+// Hold the assigned area. Only a target acquired through normal sight can
+// influence which face of a wall to use. Otherwise prefer the approach side.
+export function defensePost(s,u,anchor,threat){
+ const tank=u.kind==='tank',pad=tank?u.r+.45:.84,spots=[];
+ const back=dist(u,anchor)>2?u:hq(s,u.side)||u;
+ for(const b of s.props){
+  if(!['bags','wall','rail'].includes(b.kind)||b.h<.55||b.h>=(tank?2.25:1.5))continue;
+  const wide=b.w>=b.d,len=wide?b.w:b.d;
+  if(dist(b,anchor)>len/2+12)continue;
+  const side=p=>wide?p.z-b.z:p.x-b.x;
+  const sign=(threat?-Math.sign(side(threat)):0)||Math.sign(side(back))||1;
+  const n=Math.max(1,Math.floor(len/(tank?4.4:1.55)));
+  for(let i=0;i<n;i++){
+   const offset=((i+.5)/n-.5)*len;
+   const p={x:b.x+(wide?offset:sign*(b.w/2+pad)),z:b.z+(wide?sign*(b.d/2+pad):offset)};
+   if(dist(p,anchor)>10||Math.abs(p.x)>s.X-u.r||Math.abs(p.z)>s.Z-u.r)continue;
+   if(near(s,p.x,p.z).some(o=>inside(p.x,p.z,o,u.r+.1)))continue;
+   if(s.men.some(a=>a!==u&&a.side===u.side&&a.hp>0&&
+    (dist(a,p)<a.r+u.r+.42||a.post&&dist(a.post,p)<a.r+u.r+.42)))continue;
+   if(threat&&(rayBox(p.x,p.z,threat.x-p.x,threat.z-p.z,b)>=1||
+      !sight(s,{...p,kind:u.kind,height:1.61},threat)))continue;
+   spots.push({...p,barrier:b,score:dist(u,p)+dist(anchor,p)*.4})
+  }
+ }
+ spots.sort((a,b)=>a.score-b.score);
+ for(const p of spots.slice(0,6)){
+  const path=route(s,u,p),end=path.at(-1)||u;
+  if(dist(end,p)>.4&&s.routeBlocks.some(b=>rayBox(end.x,end.z,p.x-end.x,p.z-end.z,b,u.r+.08)<1))continue;
+  if(dist(end,p)>.1)path.push({x:p.x,z:p.z});
+  return {x:p.x,z:p.z,path,barrier:p.barrier}
+ }
+ return {x:anchor.x,z:anchor.z,path:route(s,u,anchor)}
 }

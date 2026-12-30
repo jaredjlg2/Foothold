@@ -154,3 +154,48 @@ test('Wheel up cycles through a mixed squad, skipping occupied and dead units',a
  assert.equal(next(a),d);assert.equal(next(d),tank);assert.equal(next(tank),a);
  d.hp=tank.hp=0;assert.equal(next(a),undefined)
 });
+
+for(const blood of [false,true])test('Defend seeks separate firing positions, peeks, and keeps the post · '+(blood?'Blood':'JS'),t=>{
+ useBlood(blood);t.after(()=>useBlood(false));
+ const s=trainingField();
+ s.props=[{kind:'wall',x:0,z:1,w:11,d:1,h:1.17},{kind:'bags',x:0,z:-5,w:10,d:1,h:.98}];refresh(s);
+ const a=spawn(s,0,'rifle',-2,10),b=spawn(s,0,'assault',2,10);
+ const foe=spawn(s,1,'rifle',0,-11);foe.cd=99;foe.hp=foe.max=2000;
+ issueCommand(s,[a,b],'defend',false,{x:0,z:2});
+ runTicks(s,150);
+ for(const u of [a,b]){
+  assert.equal(u.order.mission,'defend');assert.ok(u.z>1.5&&u.z<3);
+  assert.ok(u.ammo<spec[u.kind].clip);assert.equal(u.aim,foe)
+ }
+ assert.ok(Math.abs(a.x-b.x)>1);assert.ok(foe.hp<2000);
+ const hp=foe.hp;
+ s.smokes.push({x:0,z:-4,r:4,t:9});runTicks(s,60);
+ assert.equal(foe.hp,hp);assert.equal(a.posture,'kneel');assert.equal(b.posture,'kneel');
+ s.smokes=[];foe.z=-100;runTicks(s,100);
+ assert.ok(a.z>1.5&&a.z<3);assert.ok(b.z>1.5&&b.z<3);
+ issueCommand(s,[a],'retreat');assert.ok(!a.post);assert.equal(a.posture,'stand')
+});
+test('Defend advances under fire, holds in the open and releases queued orders',()=>{
+ const s=trainingField(),a=spawn(s,0,'rifle',0,25),foe=spawn(s,1,'rifle',0,-10);
+ foe.cd=99;foe.hp=foe.max=5000;
+ issueCommand(s,[a],'defend',false,{x:0,z:0});
+ runTicks(s,320);assert.ok(Math.abs(a.z)<.6);assert.ok(foe.hp<5000);
+ issueCommand(s,[a],'defend',true,{x:12,z:0});runTicks(s,200);
+ assert.ok(a.x>11);assert.equal(a.order.mission,'defend')
+});
+test('Halt cancels a route and guards the closest available cover',()=>{
+ const s=trainingField();s.props=[{kind:'bags',x:0,z:0,w:8,d:1,h:1}];refresh(s);
+ const a=spawn(s,0,'rifle',0,5);
+ issueCommand(s,[a],'halt');runTicks(s,100);
+ assert.equal(a.order,null);assert.equal(a.posture,'kneel');assert.ok(a.z>0&&a.z<2)
+});
+
+test('Network Defend uses server cover and replans after destruction',()=>{
+ const m=new Match(1,false,[{id:1},{id:2}]),s=m.s;
+ const a=army(s,0)[0];s.men=[a];a.x=0;a.z=6;s.aiBuy=s.aiOrders=Infinity;
+ s.props=[{kind:'bags',x:0,z:0,w:8,d:1,h:1},{kind:'wall',x:0,z:-4,w:8,d:1,h:1}];refresh(s);
+ m.action(1,{op:'order',mission:'defend',ids:[a.id],x:0,z:1});
+ runTicks(s,120);assert.ok(a.z>0&&a.z<2);
+ s.props=s.props.slice(1);refresh(s);runTicks(s,140);
+ assert.ok(a.z<-2&&a.z>-4);assert.equal(a.order.mission,'defend')
+});

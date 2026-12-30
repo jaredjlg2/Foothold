@@ -43,7 +43,7 @@ test('Cover has a kneeling fallback. Hold guards the current location and move r
  let {s,team,step,mark}=field();assert.match(L.issue(s,'cover',mark).text,/Kneeling/);
  let a=team[0],at={x:a.x,z:a.z};L.issue(s,'hold',mark);step(1);assert.equal(m.dist(at,a),0);
  assert.equal(a.posture,'kneel');L.issue(s,'move',mark);step(6);
- assert.ok(m.dist(a,mark)<3);assert.equal(a.task.role,'guard');assert.equal(a.posture,'stand')
+ assert.ok(m.dist(a,mark)<3);assert.equal(a.task.role,'guard');assert.equal(a.posture,'kneel')
 });
 for(let [id,sign] of [['left',-1],['right',1]])test('Flank '+id+' splits into covering fire and a wide approach',()=>{
  let {s,team,step,mark}=field(4);let res=L.issue(s,id,mark);
@@ -148,3 +148,11 @@ test('Quick switch skips occupied, dead, remote and armored units while the whee
  steerRoster(w,45,0);
  assert.equal(w.index,9)
 })
+
+test('Hold Here finds a protected firing position and leaves it on Follow',()=>{
+ const {s,u,team,step,mark}=field(1),a=team[0];
+ s.props=[{kind:'wall',x:3,z:28,w:6,d:1,h:1.14}];m.refresh(s);
+ L.issue(s,'hold',mark);step(2);
+ assert.ok(a.z>28&&a.z<30);assert.equal(a.posture,'kneel');
+ L.issue(s,'follow',mark);assert.ok(!a.post);assert.equal(a.task.leader,u)
+});

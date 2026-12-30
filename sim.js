@@ -4,7 +4,7 @@ import {canStep,stairsOut,feet,solid,obstacle,clearRay,breakCover,breach} from '
 import {isTheater,theater} from './theaters.js';
 import {sixBounds,sixRadius,sixRoads,sixProps,sixGround,sectors,starts,spoke,angle,posts,facingIn} from './six.js';
 import {Scorebook} from './score.js';
-import {react,maneuver,incoming,returningFire} from './fieldcraft.js';
+import {react,maneuver,incoming,returningFire,defensePost} from './fieldcraft.js';
 import {difficulty} from './difficulty.js';
 import {newLeader,leadershipTick,combatCredit,earn,dismiss,guide,pin,inLane} from './squad.js';
 import {X,Z,CAP,LIMIT,BUILD,HQ,ground,battlefield,flags,RIVER} from './front.js';
@@ -190,6 +190,7 @@ export function message(s,k,text){
 }
 export const MAX_STOPS=12;
 function beginLeg(u,leg){
+ u.post=u.guardHere=null;
  u.shelter=u.escape=null;if(u.ducking){posture(u,'stand');u.ducking=false}
  u.order=leg;u.path=[];u.repath=0;u.scan=0;u.aim=null;u.blockedTime=0
 }
@@ -584,7 +585,7 @@ function acquire(s,u){
  const support=u.task?.role==='support',mark=support?u.task.mark:null;
  const range=spec[u.kind].range;let best=Infinity,v=null;
  for(let o of [...s.men,...s.bases]){
-  if(o.hp<=0||o.side===u.side)continue;
+  if(o.hp<=0||o.side===u.side||o.building&&(u.post||u.order?.mission==='defend'))continue;
   let d=dist(u,o);
   if(d>range+(o.building?o.w*.32:0))continue;
   if(u.kind==='sniper'&&(o.building||o.kind==='tank'))continue;
@@ -752,6 +753,37 @@ function recover(s,u,dt){
  const t=Math.min(1,r.elapsed/spec[u.kind].time);
  u.hp=t>=1-1e-9?u.max:r.start+(u.max-r.start)*t*(.35+.65*t)
 }
+function guardArea(s,u,anchor,v,dt){
+ const threat=v?.hp>0&&!v.building&&sight(s,{...u,height:1.61},v)?v:null;
+ let p=u.post;
+ // Reconsider a compromised position without following unseen targets.
+ const flanked=threat&&p&&(p.bearing==null||Math.cos(heading(p,threat)-p.bearing)<.5);
+ if(!p||s.t>=p.check&&(flanked||p.barrier&&!s.props.includes(p.barrier))){
+  const goal=p?.anchor||{x:anchor.x,z:anchor.z};
+  p=u.post=defensePost(s,u,goal,threat);
+  p.anchor=goal;p.check=s.t+1.5;
+  if(threat)p.bearing=heading(p,threat);
+  u.path=[];u.repath=0
+ }
+ let moving=dist(u,p)>.34;
+ if(moving){
+  while(p.path.length&&dist(u,p.path[0])<.25)p.path.shift();
+  const step=p.path[0];
+  if(step){
+   const yaw=heading(u,step),l=Math.min(dist(u,step),dt*spec[u.kind].speed*(u.suppressed>0?.48:.94));
+   if(travel(s,u,l*Math.sin(yaw),-l*Math.cos(yaw))<l*.1)p.stuck=(p.stuck||0)+dt;
+   else p.stuck=0;
+   if(!threat)u.angle=yaw
+  }
+  if(!step||p.stuck>1.5){p.x=u.x;p.z=u.z;moving=false}
+ }
+ if(u.kind!=='tank'){
+  const peek=threat&&!u.reload&&u.cd<.23;
+  u.ducking=!moving&&!peek;
+  posture(u,u.ducking?'kneel':'stand')
+ }
+ return !moving
+}
 function updateBot(s,u,dt){
  if(u.swing>0||u.flinch>.1)return;
  if(u.task)guide(s,u,dt);
@@ -776,7 +808,7 @@ function updateBot(s,u,dt){
  // An attack-move waypoint on a flag should finish the capture, even with a fast tank.
  const securing=leg?.capture&&leg.next?.length&&leg.capture.owner!==u.side&&
   !leg.capture.contested&&!u.deck&&dist(u,leg.capture)<CAP-.2&&dist(u,leg)<2.2;
- if(leg&&!u.task&&!securing&&!hunting(leg)&&leg.mission!=='escort'&&leg.mission!=='retreat'&&(leg.target?.hp<=0||!u.deck&&!leg.target&&dist(u,leg)<(leg.next?.length?2.2:.58)))nextLeg(u);
+ if(leg&&leg.mission!=='defend'&&!u.task&&!securing&&!hunting(leg)&&leg.mission!=='escort'&&leg.mission!=='retreat'&&(leg.target?.hp<=0||!u.deck&&!leg.target&&dist(u,leg)<(leg.next?.length?2.2:.58)))nextLeg(u);
  u.scan-=dt;u.repath-=dt;
  if(u.scan<=0){
   const last=u.aim;
@@ -786,8 +818,14 @@ function updateBot(s,u,dt){
   react(s,u,last)
  }
  let v=u.aim;
- if(maneuver(s,u,v,dt))return;
- if(u.task?.role==='guard'&&(u.task.id==='cover'||u.task.id==='hold'))posture(u,v?.hp>0&&cover(s,u)?'stand':'kneel');
+ const defending=leg?.mission==='defend';
+ const guarding=u.task?.role==='guard'&&['hold','move','cover'].includes(u.task.id);
+ const anchor=defending?leg:guarding?u:u.guardHere;
+ const local=anchor&&!u.deck&&(!!u.post||dist(u,anchor)<=12);
+ if(local){
+  if(guardArea(s,u,anchor,v,dt)&&leg?.next?.length){nextLeg(u);return}
+ }else if(!defending&&maneuver(s,u,v,dt))return;
+ if(local&&v?.building)v=null;
  if(v&&v.hp>0&&!obscured(s,u,v)){
   let d=dist(u,v);u.angle=heading(u,v);u.pitch=Math.atan2(feet(s,v)+(v.building?1.5:eye(v)*.78)-feet(s,u)-eye(u),d);
   if(d<=1.44&&u.kind!=='tank'&&v.kind!=='tank'&&!v.building&&u.meleeWait<=0&&closeTarget(s,u,false)&&melee(s,u))return;
@@ -795,9 +833,9 @@ function updateBot(s,u,dt){
   const closing=u.kit==='atKit'&&u.order?.target===v&&v.kind==='tank'&&d>19;
   const trailing=u.order?.mission==='escort'&&dist(u,u.order)>8;
   if(u.duel&&u.sideStep&&u.moving)return;
-  if(!closing&&!trailing&&!['follow','wide','close','move'].includes(u.task?.role)&&(!u.order||((!u.order.target||u.order.target===v)&&!(u.kind==='assault'&&d>13&&u.suppressed<=0)&&!(v.kind==='tank'&&!['tank','rocket'].includes(u.kind)&&!u.order.target))))return;
+  if(!defending&&!closing&&!trailing&&!['follow','wide','close','move'].includes(u.task?.role)&&(!u.order||((!u.order.target||u.order.target===v)&&!(u.kind==='assault'&&d>13&&u.suppressed<=0)&&!(v.kind==='tank'&&!['tank','rocket'].includes(u.kind)&&!u.order.target))))return;
  }
- let o=u.order;if(!o||securing)return;
+ let o=u.order;if(local||!o||securing)return;
  if((o.mission==='retreat'&&!o.move)||(o.mission==='escort'&&dist(u,o)<5)||(hunting(o)&&!o.target))return;
  if(o.target?.hp<=0){nextLeg(u);return}
  if(o.target){o.x=o.target.x;o.z=o.target.z}

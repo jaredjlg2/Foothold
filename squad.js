@@ -7,7 +7,7 @@ export const orders=[
  {id:'move',name:'Move up',key:6,hint:'Push to my mark, spread out and defend it'},
  {id:'right',name:'Flank right',key:5,hint:'One team swings right under covering fire'},
  {id:'suppress',name:'Suppress',key:3,hint:'Pin infantry near my mark for 10 seconds'},
- {id:'hold',name:'Hold here',key:7,hint:'Stop in place and engage nearby enemies'},
+ {id:'hold',name:'Hold here',key:7,hint:'Guard nearby cover and fire on threats'},
  {id:'cover',name:'Take cover',key:2,hint:'Find a low wall or sandbags and get down'},
  {id:'left',name:'Flank left',key:4,hint:'One team swings left under covering fire'},
  {id:'focus',name:'Focus fire',key:8,hint:'Hunt the marked enemy until it falls'}
@@ -117,6 +117,7 @@ function march(a,p,run=true){
  a.aim=null;a.path=[];a.repath=a.scan=0
 }
 export function dismiss(a){
+ if(a.guardHere||a.post){a.guardHere=a.post=null;a.ducking=false;posture(a,'stand')}
  if(a.task){a.task=null;posture(a,'stand');march(a,null)}
 }
 // Hand off a formation only when taking over one of its members.
