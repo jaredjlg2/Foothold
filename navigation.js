@@ -1,3 +1,4 @@
+import {blood} from './engine.js';
 // Reuse the search workspace across units. Grid coordinates are local to the active map.
 let prev=new Int32Array(),cost=new Float32Array(),closed=new Uint8Array();
 export function rayBox(x,z,dx,dz,o,p=0){
@@ -22,10 +23,9 @@ export function route(s,u,dest){
  const {X,Z}=s,W=X+1,H=Z+1,N=W*H;
  const coord=i=>({x:(i%W)*2-X,z:Math.floor(i/W)*2-Z});
  let pad=u.r+.085,key=u.kind==='tank'?'armor':'foot',grid=s.grids[key];
- const barriers=s.ridge&&key==='armor'?s.routeBlocks.concat(s.tankGates):s.routeBlocks;
- const clear=(a,b)=>!barriers.some(o=>rayBox(a.x,a.z,b.x-a.x,b.z-a.z,o,pad)<1);
+ const barriers=s.ridge&&key==='armor'?(s.grids.gates??=s.routeBlocks.concat(s.tankGates)):s.routeBlocks;
+ const clear=(a,b)=>blood?blood.clear(s,barriers,a,b,pad):!barriers.some(o=>rayBox(a.x,a.z,b.x-a.x,b.z-a.z,o,pad)<1);
  if(clear(u,dest))return [dest];
- if(prev.length<N){prev=new Int32Array(N);cost=new Float32Array(N);closed=new Uint8Array(N)}
  if(!grid){
   grid=s.grids[key]=new Uint8Array(N);
   for(let o of barriers){
@@ -35,6 +35,19 @@ export function route(s,u,dest){
   }
  }
  let a=Math.round((u.x+X)/2)+Math.round((u.z+Z)/2)*W,bx=Math.round((dest.x+X)/2),bz=Math.round((dest.z+Z)/2);
+ const path=blood?.search(grid,W,H,a,bx,bz,coord)??searchJS(grid,W,H,a,bx,bz,coord);
+ let result=[],from=u;
+ while(path.length){
+  let i=path.length-1;
+  for(let j=i-1;j>=0;j--){if(!clear(from,path[j]))break;i=j}
+  from=path[i];result.push(from);path.length=i
+ }
+ return result
+}
+
+function searchJS(grid,W,H,a,bx,bz,coord){
+ const N=grid.length;
+ if(prev.length<N){prev=new Int32Array(N);cost=new Float32Array(N);closed=new Uint8Array(N)}
  let open=[];
  function push(t,d){
   let i=open.length;while(i&&open[(i-1)>>1][1]>d){open[i]=open[(i-1)>>1];i=(i-1)>>1}open[i]=[t,d]
@@ -63,11 +76,5 @@ export function route(s,u,dest){
   }
  }
  let path=[];for(let t=best;t!==a&&t>=0;t=prev[t])path.push(coord(t));
- let result=[],from=u;
- while(path.length){
-  let i=path.length-1;
-  for(let j=i-1;j>=0;j--){if(!clear(from,path[j]))break;i=j}
-  from=path[i];result.push(from);path.length=i
- }
- return result
+ return path
 }

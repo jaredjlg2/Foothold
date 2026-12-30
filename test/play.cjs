@@ -14,7 +14,7 @@ const path=require('path'),url=require('url'),assert=require('assert/strict');
  for(const setting of ['low','medium','high','ultra']){
   await preset.selectOption(setting);
   await click('#resume');
-  await page.waitForFunction(value=>document.querySelector('#renderStats').textContent.toLowerCase().startsWith(value),setting);
+  await page.waitForFunction(value=>document.querySelector('#renderStats').textContent.toLowerCase().includes(value),setting);
   await click('#manual');
   assert.ok(await page.locator('#renderStats').isVisible());
   assert.match(await text('renderStats'),/FPS/);

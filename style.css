@@ -501,3 +501,26 @@ body.planning #objective,body.ordering #objective{display:none}
 
 #graphics{color:var(--paper);background:#202722;border:1px solid var(--line);padding:5px 9px;font:inherit;cursor:pointer}
 #renderStats{position:fixed;z-index:60;bottom:6px;left:50%;transform:translateX(-50%);color:#ffedbc;background:#101713de;padding:5px 9px;font:600 12px monospace;white-space:nowrap;pointer-events:none}
+
+#engineBar,#engineBar div,#timings{display:flex;align-items:center}
+#engineBar{gap:18px;flex-wrap:wrap;font:600 13px var(--face)}
+#engineBar div{border:1px solid #ddcd9d70;border-radius:4px;overflow:hidden;background:#101512b3}
+#engineBar [data-engine]{padding:8px 13px;color:#eee9dc}
+#engineBar [aria-pressed=true]{background:var(--gold);color:#141810}
+#compare,#engineStatus{color:var(--gold)}
+#comparison{width:min(92vw,510px);max-height:90vh;padding:clamp(18px,4vw,36px);border:1px solid #b19f71;background:#151e1b;color:var(--paper);box-shadow:0 30px 90px #000b}
+#comparison::backdrop{background:#040a09be}
+#comparison h2{font:500 44px Georgia;margin:14px 0}
+#comparison p{font:16px/1.5 var(--face);margin:14px 0}
+#comparison .note{font-size:14px;color:#b9bdb1}
+#comparison button{padding:10px 15px}
+#timings{gap:12px}
+#timings[hidden]{display:none}
+#timings>div{flex:1;background:#222e29;padding:14px;font-size:14px}
+#timings strong{display:block;font-size:24px;color:var(--gold);font-variant-numeric:tabular-nums}
+@media(max-width:630px){#engineBar{gap:8px}#engineBar [data-engine]{padding:6px}#engineBar,#engineBar #manual{font-size:11px}}
+
+#comparison>div:last-child{display:flex;align-items:center;gap:12px}
+@media(max-height:800px){#menu .topline{display:none}}
+@media(max-height:730px){#menu #footline{bottom:2vh}}
+@media(max-height:590px){#menu{overflow-y:auto;align-items:flex-start;padding-block:14px}}

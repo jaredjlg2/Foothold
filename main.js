@@ -1,3 +1,4 @@
+import {engineMenu,soloEngine} from './engine-menu.js';
 import {savedPreset} from './quality.js';
 import {glass,markers} from './optic.js';
 import {emplaced,houseAt,bay} from './ridge.js';
@@ -173,8 +174,9 @@ for(const b of document.querySelectorAll('[data-map]'))b.onclick=()=>{
  if(selectedMap===b.dataset.map)return;
  chooseMap(b.dataset.map);reset(false);b.blur()
 };
-function reset(play=true,front=false,town=false,occupied=null,tanks=$('soloTanks').checked){
+function reset(play=true,front=false,town=false,occupied=null,tanks=$('soloTanks').checked,online=false){
  closeScores();
+ soloEngine(play&&!online);
  board.close();fieldMap.reset();f.front=front;f.town=town;
  c.clearRect(0,0,hud.width,hud.height);
  clear();s=create(level,79,0,false,selectedMap,occupied,tanks);v.loadMap(s);v.reset();f.screen=play?'battle':'title';leave();
@@ -404,6 +406,7 @@ function throwFrag(){
 }
 const movementKey=code=>/^(Key[WASD]|ShiftLeft|ShiftRight)$/.test(code);
 function keydown(e){
+ if($('comparison').open)return;
  if(e.ctrlKey||e.altKey||e.metaKey||!$('lobby').hidden)return;
  if(e.code==='KeyL'&&f.screen==='battle'){
   e.preventDefault();
@@ -913,7 +916,7 @@ function run(dt){
 let sampleTime=0,sampleFrames=0;
 function frame(t){
  const elapsed=(t-last)/1000;
- if(f.screen==='paused'||document.hidden){last=t;requestAnimationFrame(frame);return}
+ if(f.screen==='paused'||document.hidden||$('comparison').open){last=t;requestAnimationFrame(frame);return}
  if(f.screen==='title'&&elapsed<1/25){requestAnimationFrame(frame);return}
  last=t;
  try{
@@ -922,7 +925,7 @@ function frame(t){
   if(showStats.checked){
    sampleTime+=elapsed;sampleFrames++;
    if(sampleTime>=.6){
-    renderStats.textContent=graphics.selectedOptions[0].text+' · '+Math.round(sampleFrames/sampleTime)+' FPS · '+el.width+' × '+el.height+(v.cinema?' · HDR':'');
+    renderStats.textContent=(s.client?'Online · V3':$('engineStatus').textContent)+' · '+graphics.value.toUpperCase()+' · '+Math.round(sampleFrames/sampleTime)+' FPS · '+el.width+' × '+el.height+(v.cinema?' · HDR':'');
     sampleTime=sampleFrames=0
    }
   }
@@ -934,6 +937,7 @@ function fail(e){
 }
 async function boot(){
  try{
+  engineMenu();
   let grain=document.createElement('canvas');grain.width=grain.height=160;
   let ctx=grain.getContext('2d');for(let i=0;i<25600;i++){let n=Math.floor(Math.random()*255);ctx.fillStyle='rgb('+n+','+n+','+n+')';ctx.fillRect(i%160,Math.floor(i/160),1,1)}
   $('film').style.backgroundImage='url('+grain.toDataURL()+')';
@@ -943,11 +947,12 @@ async function boot(){
   net=new Coop({
    f,keys:movement,events,toast,report:u=>sound.report(u,false,u.ammo===1),level:()=>level,map:()=>selectedMap,blocked:()=>fieldMap.overview||!!active(f.wheel),audio:()=>sound.start(),
    preview:map=>{
+    soloEngine(false);
     // Build terrain, cache models and render the lobby backdrop before the match clock starts.
     if(s.map===map)return;
     chooseMap(map);reset(false);$('menu').hidden=true;v.render(s,f,.01)
    },
-   start:(k,side,map,town,front,occupied,tanks)=>{chooseMap(map);setLevel(k);reset(true,false,town,occupied,tanks);f.messages=[];
+   start:(k,side,map,town,front,occupied,tanks)=>{chooseMap(map);setLevel(k);reset(true,false,town,occupied,tanks,true);f.messages=[];
     if(s.ffa){
      s.post=side;
      for(const obj of [...s.bases,...s.men])obj.side=(obj.side-side+6)%6;

@@ -87,9 +87,12 @@
   <div id="difficultyHelp" aria-live="polite"></div>
   <div id="go"><button class="gold" id="deploy" disabled>PREPARING BATTLEFIELD</button><button class="outline" id="frontline" disabled title="Start under fire with your rifle squad at the freight yard">FRONTLINE <span>›</span></button><button id="village" class="outline" hidden>VILLAGE <span>›</span></button><button id="online" class="outline" hidden>MULTIPLAYER</button></div>
   <div id="startHelp"><span>Command at HQ</span><span id="centerHelp">Lead a squad at B</span><span id="villageHelp" hidden>Storm houses at A</span><span id="onlineHint" hidden>Versus &amp; co-op · 2–8</span></div>
-  <button id="manual">FIELD MANUAL &nbsp; ↗</button>
+  <div id="engineBar"><button id="manual">FIELD MANUAL &nbsp; ↗</button>
+   <div role="group" aria-label="Solo simulation"><button data-engine="v3">V3 · JS</button><button data-engine="v4">V4 · Blood</button></div>
+   <button id="compare">Compare speed ↗</button>
+  </div>
  </div>
- <div id="footline"><span><kbd>TAB</kbd> Command / first person　 <kbd>V</kbd> Sniper &amp; recon</span><span>FIELD TEST &nbsp; 1.5.3</span></div>
+ <div id="footline"><span><kbd>TAB</kbd> Command / first person　 <kbd>V</kbd> Sniper &amp; recon</span><span>FIELD TEST &nbsp; 1.5.3 &nbsp; / &nbsp; <b id="engineStatus"></b></span></div>
 </div>
 <section id="lobby" hidden aria-label="Multiplayer">
  <div class="tent">
@@ -133,7 +136,7 @@
    <label for="sensitivity">Look sensitivity <output id="lookValue" for="sensitivity">100%</output></label>
    <input id="sensitivity" type="range" min="50" max="250" value="100" step="5">
    <label><input type="checkbox" id="tapAim"> Toggle aim on other weapons</label>
-   <label>Graphics <select id="graphics"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra" selected>Ultra V3</option></select></label>
+   <label>Graphics <select id="graphics"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra" selected>Ultra</option></select></label>
    <label><input type="checkbox" id="showStats"> Show FPS and resolution</label>
    <span><kbd>X</kbd> Auto-run · X, W or S to stop</span>
   </div>
@@ -168,5 +171,14 @@
   <div id="buttons"><button class="gold" id="resume">BACK</button><button class="outline" id="restart">RESTART</button><button class="outline" id="exit">MAIN MENU</button></div>
  </div>
 </div>
+<dialog id="comparison" aria-labelledby="comparisonTitle">
+ <div class="eyeline">VAL DE SAIRE &nbsp; / &nbsp; SOLO SIMULATION</div>
+ <h2 id="comparisonTitle">V3 vs V4</h2>
+ <p>Replay the same 60 seconds of combat with both engines. Each runs once to warm up, then four times in alternating order. Lower median time is better.</p>
+ <div id="timings" hidden><div>V3 · JavaScript<strong id="jsTime"></strong></div><div>V4 · Blood<strong id="wasmTime"></strong></div></div>
+ <p id="measurement" aria-live="polite">V4 runs pathfinding, sight checks, target scoring and grenade arcs in Blood compiled to WebAssembly.</p>
+ <p class="note">This measures simulation time only. Both versions share the same graphics. Multiplayer uses the V3 server.</p>
+ <div><button id="measure" class="gold">Run comparison</button> <button id="dismiss" class="outline">Back</button></div>
+</dialog>
 <div id="error" hidden></div>
 <script>/* SCRIPT */</script></body></html>

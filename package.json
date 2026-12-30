@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node --test test/sim.test.mjs test/combat.test.mjs test/squad.test.mjs test/fieldmap.test.mjs test/orders.test.mjs test/coop.test.mjs test/teams.test.mjs test/controls.test.mjs test/overhaul.test.mjs test/netmotion.test.mjs test/stats.test.mjs test/score.test.mjs test/ridge.test.mjs test/graphics.test.mjs test/sniper.test.mjs test/trios.test.mjs test/six.test.mjs test/operations.test.mjs"
+    "test": "node --test test/sim.test.mjs test/combat.test.mjs test/squad.test.mjs test/fieldmap.test.mjs test/orders.test.mjs test/coop.test.mjs test/teams.test.mjs test/controls.test.mjs test/overhaul.test.mjs test/netmotion.test.mjs test/stats.test.mjs test/score.test.mjs test/ridge.test.mjs test/graphics.test.mjs test/sniper.test.mjs test/trios.test.mjs test/six.test.mjs test/operations.test.mjs test/blood.test.mjs"
   },
   "dependencies": {
     "three": "0.180.0"

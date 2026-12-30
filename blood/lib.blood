@@ -1,0 +1,198 @@
+namespace battle
+@export("arc")
+pub fn arc(a: f64,b: f64,h: f64,t: f64) -> f64 {
+ a+(b-a)*t+h*4.0*t*(1.0-t)
+}
+
+@export("score")
+pub fn score(distance: f64, structure: bool, bunker: bool, armor: bool, rocket: bool,
+             heavy: bool, anti_tank: bool, priority: bool) -> f64 {
+    let value = distance
+    if structure { value = value + (if bunker { 3.0 } else { 13.0 }) }
+    if armor {
+        value = value + (if rocket { -76.0 } else if heavy { -19.0 } else { 41.0 })
+    }
+    if rocket && !structure && !armor { value = value + 65.0 }
+    if anti_tank && armor && distance <= 20.0 { value = value - 97.0 }
+    if priority { value = value - 70.0 }
+    value
+}
+
+@export("ray_box")
+pub fn ray_box(x: f64, z: f64, dx: f64, dz: f64, ox: f64, oz: f64, w: f64, d: f64, pad: f64) -> f64 {
+    let lo = 0.0
+    let hi = 1.0e30
+    let rx = w / 2.0 + pad
+    let rz = d / 2.0 + pad
+    if std.f64.abs(dx) < 1.0e-7 {
+        if std.f64.abs(x-ox) > rx { return -1.0 }
+    } else {
+        let t = (ox-x)/dx
+        let r = rx/std.f64.abs(dx)
+        if t-r > lo { lo = t-r }
+        if t+r < hi { hi = t+r }
+    }
+    if std.f64.abs(dz) < 1.0e-7 {
+        if std.f64.abs(z-oz) > rz { return -1.0 }
+    } else {
+        let t = (oz-z)/dz
+        let r = rz/std.f64.abs(dz)
+        if t-r > lo { lo = t-r }
+        if t+r < hi { hi = t+r }
+    }
+    if lo <= hi { lo } else { -1.0 }
+}
+
+fn distance(x: i32, z: i32) -> f64 {
+    let a = x.to_f64()
+    let b = z.to_f64()
+    std.f64.sqrt(a*a+b*b)
+}
+
+// One call tests a whole segment. Each row is x, z, width, depth, roof height.
+@export("clear")
+pub fn clear(rows: [f64], x: f64, z: f64, dx: f64, dz: f64, pad: f64,
+             sight: bool, eye: f64, rise: f64, skip_a: i32, skip_b: i32) -> bool {
+    for row in 0..(rows.len()/5) {
+        if row.to_i32() == skip_a || row.to_i32() == skip_b { continue }
+        let j = row*5
+        let t = ray_box(x,z,dx,dz,rows[j],rows[j+1],rows[j+2],rows[j+3],pad)
+        if t >= 0.0 && t < 1.0 {
+            if !sight || rows[j+4] > eye+rise*t { return false }
+        }
+    }
+    true
+}
+
+// Weighted eight-neighbor A*. Preserve V3's insertion order, float costs,
+// blocked goal cutoff and diagonal corner rule. Host owns reusable buffers.
+@export("search")
+pub fn search(grid: [u8], mut prev: [i32], mut cost: [f32], mut closed: [u8],
+              mut nodes: [i32], mut ranks: [f64], width: i32, height: i32,
+              start: i32, bx: i32, bz: i32) -> i32 {
+    let n = grid.len()
+    for i in 0..n {
+        prev[i] = -1
+        cost[i] = 1.0e20
+        closed[i] = 0
+    }
+    nodes[0] = start
+    ranks[0] = 0.0
+    cost[start.to_u64()] = 0.0
+    let count: u64 = 1
+    let best = start
+    let nearest = 1.0e30
+    for attempt in 0..12000 {
+        if count == 0 { break }
+        let cell = nodes[0]
+        count = count-1
+        if count > 0 {
+            let last = nodes[count]
+            let rank = ranks[count]
+            let pos: u64 = 0
+            loop {
+                let child = pos*2+1
+                if child >= count { break }
+                if child+1 < count && ranks[child+1] < ranks[child] { child = child+1 }
+                if ranks[child] >= rank { break }
+                nodes[pos] = nodes[child]
+                ranks[pos] = ranks[child]
+                pos = child
+            }
+            nodes[pos] = last
+            ranks[pos] = rank
+        }
+        let id = cell.to_u64()
+        if closed[id] != 0 { continue }
+        closed[id] = 1
+        let x = cell % width
+        let z = cell / width
+        let range = distance(bx-x,bz-z)
+        if range < nearest {
+            nearest = range
+            best = cell
+        }
+        if range < 0.5 { break }
+        if nearest < 6.0 && grid[(bx+bz*width).to_u64()] != 0 &&
+           (attempt+1).to_f64() > 150.0+cost[best.to_u64()].to_f64()*3.0 { break }
+        for ii in 0..3 {
+            let i = ii.to_i32()-1
+            for jj in 0..3 {
+                let j = jj.to_i32()-1
+                if x+i < 0 || x+i >= width || z+j < 0 || z+j >= height { continue }
+                let next = cell+i+j*width
+                let k = next.to_u64()
+                if closed[k] != 0 || grid[k] != 0 { continue }
+                let diagonal = i*j != 0
+                if diagonal && cell != start && (grid[(cell+i).to_u64()] != 0 || grid[(cell+j*width).to_u64()] != 0) { continue }
+                let g = cost[id].to_f64() + (if diagonal { 1.4142 } else { 1.0 })
+                if g >= cost[k].to_f64() { continue }
+                prev[k] = cell
+                cost[k] = g.to_f32()
+                let rank = g + distance(bx-x-i,bz-z-j)*1.16
+                let pos = count
+                count = count+1
+                loop {
+                    if pos == 0 { break }
+                    let parent = (pos-1)/2
+                    if ranks[parent] <= rank { break }
+                    nodes[pos] = nodes[parent]
+                    ranks[pos] = ranks[parent]
+                    pos = parent
+                }
+                nodes[pos] = next
+                ranks[pos] = rank
+            }
+        }
+    }
+    best
+}
+
+@export("slope")
+pub fn slope(rise: f64, zero: f64, travelled: f64, step: f64, speed: f64) -> f64 {
+    rise + 4.905*(zero-2.0*travelled-step)/(speed*speed)
+}
+
+// Intersect a shot with vertical faces and roofs. Keep the closest contact.
+@export("trace")
+pub fn trace(rows: [f64], x: f64, y: f64, z: f64, dx: f64, dy: f64, dz: f64,
+             limit: f64, skip: i32, mut hit: [f64]) -> i32 {
+    let best = limit
+    let found: i32 = -1
+    for row in 0..(rows.len()/6) {
+        if row.to_i32() == skip { continue }
+        let j = row*6
+        let ox = rows[j]
+        let oz = rows[j+1]
+        let w = rows[j+2]
+        let d = rows[j+3]
+        let t = ray_box(x,z,dx,dz,ox,oz,w,d,0.0)
+        if t < 0.0 || t >= best { continue }
+        let base = rows[j+4]
+        let h = rows[j+5]
+        let height = y+dy*t-base
+        if height <= h && height >= -0.28 {
+            best = t
+            found = row.to_i32()
+        } else if height > h && dy < 0.0 && h > 0.0 {
+            let top = (base+h-y)/dy
+            if top < best && std.f64.abs(x+dx*top-ox) < w/2.0+0.001 &&
+               std.f64.abs(z+dz*top-oz) < d/2.0+0.001 {
+                best = top
+                found = row.to_i32()
+            }
+        }
+    }
+    hit[0] = best
+    found
+}
+
+test "parallel slab and padded corner" {
+    assert ray_box(0.0,0.0,0.0,1.0,2.0,5.0,2.0,2.0,0.0) == -1.0
+    assert ray_box(0.0,0.0,0.0,1.0,2.0,5.0,2.0,2.0,1.0) == 3.0
+}
+
+test "grenade apex and sniper zero" {
+    assert arc(1.0,1.0,4.0,0.5) == 5.0
+    assert slope(0.0,75.0,35.0,5.0,680.0) == 0.0
+}

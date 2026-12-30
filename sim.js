@@ -1,3 +1,4 @@
+import {blood} from './engine.js';
 import {emplaced,ridgeFlags,ridgeProps,ridgeGround,houseAt,levelAt,DECK,bay,trenchBays} from './ridge.js';
 import {canStep,stairsOut,feet,solid,obstacle,clearRay,breakCover,breach} from './ridge-physics.js';
 import {isTheater,theater} from './theaters.js';
@@ -305,6 +306,7 @@ export function sight(s,u,v){
    if(s.ground(u.x+(v.x-u.x)*t,u.z+(v.z-u.z)*t)>a+(b-a)*t)return false
   }
  }
+ if(blood)return blood.clear(s,s.blocks,u,v,0,a,b-a);
  for(let o of s.blocks){
   if(o===u||o===v)continue;
   let t=rayBox(u.x,u.z,v.x-u.x,v.z-u.z,o);
@@ -413,7 +415,9 @@ export function spreadFor(u,ads,mg=false){
 export function trace(s,u,yaw,pitch,maxDist=185,origin=u){
  let dx=Math.sin(yaw),dz=-Math.cos(yaw),dy=Math.tan(pitch),y=origin===u?feet(s,u)+eye(u):origin.y;
  let result=null,head=false,d=maxDist;
- for(let o of s.solids){
+ if(blood&&!s.ridge){
+  [result,d]=blood.trace(s,u,origin,y,dx,dy,dz,d)
+ }else for(let o of s.solids){
   if(o===u||o.hp<=0)continue;
   if(s.ridge){
    const t=obstacle(s,o,origin.x,y,origin.z,dx,dy,dz,d);
@@ -498,7 +502,7 @@ function flight(s,dt){
  for(let i=s.rounds.length-1;i>=0;i--){
   const b=s.rounds[i],u=b.u;
   const step=Math.min(b.speed*dt,REACH-b.d);
-  const slope=b.rise+4.905*(ZERO-2*b.d-step)/(b.speed*b.speed);
+  const slope=blood?blood.slope(b.rise,ZERO,b.d,step,b.speed):b.rise+4.905*(ZERO-2*b.d-step)/(b.speed*b.speed);
   const hit=trace(s,u,Math.atan2(b.dx,-b.dz),Math.atan(slope),step,b);
   b.d+=hit.d;b.x=hit.x;b.z=hit.z;b.y=hit.y;
   if(!hit.target&&hit.d===step&&b.d<REACH-.001)continue;
@@ -542,7 +546,7 @@ export function shoot(s,u,yaw,pitch,ads=false,coax=false){
 // Both the sight preview and the visible grenade use this trajectory.
 export function grenadePoint(g,t){
  t=clamp(t,0,1);
- return {x:g.sx+(g.x-g.sx)*t,z:g.sz+(g.z-g.sz)*t,y:g.sy+(g.y-g.sy)*t+g.arc*4*t*(1-t)}
+ return {x:g.sx+(g.x-g.sx)*t,z:g.sz+(g.z-g.sz)*t,y:blood?blood.arc(g.sy,g.y,g.arc,t):g.sy+(g.y-g.sy)*t+g.arc*4*t*(1-t)}
 }
 export function grenadePath(s,u,yaw,pitch){
  const dx=Math.sin(yaw),dz=-Math.cos(yaw);
@@ -582,10 +586,16 @@ function acquire(s,u){
   if(support&&(o.building||o.kind==='tank'||!inLane(u,mark,o)))continue;
   if(u.kind==='bunker'&&(Math.cos(heading(u,o)-mgAngle(u.facing??u.side*2))<MG_COS||o.kind==='tank'||o.building))continue;
   let heavy=u.kind==='rocket'||u.kind==='tank';
-  let score=d+(o.building?(o.kind==='bunker'?3:13):0)+(o.kind==='tank'?(u.kind==='rocket'?-76:heavy?-19:41):0);
-  if(u.kind==='rocket'&&!o.building&&o.kind!=='tank')score+=65;
-  if(u.kit==='atKit'&&u.grenade<=0&&o.kind==='tank'&&d<=20)score-=97;
-  if(u.order?.target===o||u.order?.focusId===o.id)score-=70;
+  let score;
+  if(blood){
+   score=blood.score(d,!!o.building,o.kind==='bunker',o.kind==='tank',u.kind==='rocket',heavy,
+    u.kit==='atKit'&&u.grenade<=0,u.order?.target===o||u.order?.focusId===o.id)
+  }else{
+   score=d+(o.building?(o.kind==='bunker'?3:13):0)+(o.kind==='tank'?(u.kind==='rocket'?-76:heavy?-19:41):0);
+   if(u.kind==='rocket'&&!o.building&&o.kind!=='tank')score+=65;
+   if(u.kit==='atKit'&&u.grenade<=0&&o.kind==='tank'&&d<=20)score-=97;
+   if(u.order?.target===o||u.order?.focusId===o.id)score-=70;
+  }
   if(score>=best||!sight(s,u.crouch&&(u.task||u.ducking)?{...u,height:1.61}:u,o))continue;
   v=o;best=score
  }
