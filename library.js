@@ -55,7 +55,20 @@ export function stride(g){
   }
   return new T.BufferAttribute(a,3)
  };
- g.morphAttributes.position=[target(1),target(-1),new T.BufferAttribute(knee,3),crawl(1),crawl(-1),strafe(1),strafe(-1)]
+ // Passing foot bends behind the planted foot halfway between stride extremes.
+ const lift=sign=>{
+  const a=new Float32Array(p.count*3);
+  for(let i=0;i<p.count;i++){
+   const y=p.getY(i);
+   a[3*i]=p.getX(i);a[3*i+1]=y;a[3*i+2]=p.getZ(i);
+   if(p.getX(i)*sign<0||y>.9)continue;
+   const shin=clamp((.47-y)/.41,0,1),knee=Math.sin(PI*clamp(y/.9,0,1));
+   a[3*i+1]+=.145*shin+.045*knee;
+   a[3*i+2]+=.31*shin-.155*knee
+  }
+  return new T.BufferAttribute(a,3)
+ };
+ g.morphAttributes.position=[target(1),target(-1),new T.BufferAttribute(knee,3),crawl(1),crawl(-1),strafe(1),strafe(-1),lift(1),lift(-1)]
 }
 export async function readyAssets(){
  const source=document.getElementById('cargo'),data=JSON.parse(source.textContent);

@@ -2,7 +2,7 @@
 <html lang="en">
 <head><link rel="icon" href="data:,"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Foothold • Val de Saire</title><style>/* SHEET */</style></head>
 <body>
-<canvas id="world"></canvas><div id="grade"></div><canvas id="overlay"></canvas><div id="film"></div>
+<output id="renderStats" hidden></output><canvas id="world"></canvas><div id="grade"></div><canvas id="overlay"></canvas><div id="film"></div>
 <div id="game" hidden>
  <div id="countdown" hidden></div><div id="clickAim" hidden>Click to take control</div>
  <div id="top">
@@ -133,8 +133,8 @@
    <label for="sensitivity">Look sensitivity <output id="lookValue" for="sensitivity">100%</output></label>
    <input id="sensitivity" type="range" min="50" max="250" value="100" step="5">
    <label><input type="checkbox" id="tapAim"> Toggle aim on other weapons</label>
-   <label><input type="checkbox" id="ultraMode" checked> Ultra V2 graphics</label>
-   <label><input type="checkbox" id="performanceMode"> Performance mode</label>
+   <label>Graphics <select id="graphics"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra" selected>Ultra V3</option></select></label>
+   <label><input type="checkbox" id="showStats"> Show FPS and resolution</label>
    <span><kbd>X</kbd> Auto-run · X, W or S to stop</span>
   </div>
   <div id="help">

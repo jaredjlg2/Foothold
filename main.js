@@ -1,3 +1,4 @@
+import {savedPreset} from './quality.js';
 import {glass,markers} from './optic.js';
 import {emplaced,houseAt,bay} from './ridge.js';
 import {feet} from './ridge-physics.js';
@@ -49,25 +50,24 @@ const f={screen:'title',mode:'title',map:{x:0,z:150,zoom:53},selected:[],tab:0,c
 readyHands(f);
 let s=create(),v,level=-2,keys=new Set(),pointer={x:0,y:0},cardState='',last=performance.now();
 const movement=movementKeys(keys,f),motion=new LookInput();
-const sensitivity=$('sensitivity'),tapAim=$('tapAim'),performanceMode=$('performanceMode'),ultraMode=$('ultraMode');
+const sensitivity=$('sensitivity'),tapAim=$('tapAim'),graphics=$('graphics'),showStats=$('showStats'),renderStats=$('renderStats');
 function applyControls(){
  f.sensitivity=Number(sensitivity.value)/100;
- if(v)v.performanceMode(performanceMode.checked,ultraMode.checked);
+ renderStats.hidden=!showStats.checked;
+ if(v)v.setGraphics(graphics.value);
  write('lookValue',sensitivity.value+'%')
 }
 try{
  const prefs=JSON.parse(localStorage.getItem('foothold.controls')||'{}');
  if(Number.isFinite(prefs.look))sensitivity.value=prefs.look;
  tapAim.checked=prefs.tapAim===true;
- performanceMode.checked=prefs.performance===true;
- ultraMode.checked=!performanceMode.checked&&prefs.ultra!==false
+ graphics.value=savedPreset(prefs);
+ showStats.checked=prefs.showStats===true
 }catch{}
 applyControls();
-sensitivity.oninput=tapAim.onchange=performanceMode.onchange=ultraMode.onchange=e=>{
- if(e.target===performanceMode&&performanceMode.checked)ultraMode.checked=false;
- if(e.target===ultraMode&&ultraMode.checked)performanceMode.checked=false;
+sensitivity.oninput=tapAim.onchange=graphics.onchange=showStats.onchange=()=>{
  applyControls();
- try{localStorage.setItem('foothold.controls',JSON.stringify({look:+sensitivity.value,tapAim:tapAim.checked,performance:performanceMode.checked,ultra:ultraMode.checked}))}catch{}
+ try{localStorage.setItem('foothold.controls',JSON.stringify({look:+sensitivity.value,tapAim:tapAim.checked,graphics:graphics.value,showStats:showStats.checked}))}catch{}
 };
 let net;
 function toast(text){if(!text)return;f.messages.push({text,t:3.6});f.messages=f.messages.slice(-3)}
@@ -910,6 +910,7 @@ function run(dt){
   updateUI();f.fresh=false;if(s.over)pause()
  }
 }
+let sampleTime=0,sampleFrames=0;
 function frame(t){
  const elapsed=(t-last)/1000;
  if(f.screen==='paused'||document.hidden){last=t;requestAnimationFrame(frame);return}
@@ -917,7 +918,14 @@ function frame(t){
  last=t;
  try{
   if(f.screen==='battle'&&!fieldMap.overview)v.adapt(elapsed);
-  run(clamp(elapsed,.001,.118))
+  run(clamp(elapsed,.001,.118));
+  if(showStats.checked){
+   sampleTime+=elapsed;sampleFrames++;
+   if(sampleTime>=.6){
+    renderStats.textContent=graphics.selectedOptions[0].text+' · '+Math.round(sampleFrames/sampleTime)+' FPS · '+el.width+' × '+el.height+(v.cinema?' · HDR':'');
+    sampleTime=sampleFrames=0
+   }
+  }
  }catch(e){fail(e);return}
  requestAnimationFrame(frame)
 }
@@ -930,7 +938,7 @@ async function boot(){
   let ctx=grain.getContext('2d');for(let i=0;i<25600;i++){let n=Math.floor(Math.random()*255);ctx.fillStyle='rgb('+n+','+n+','+n+')';ctx.fillRect(i%160,Math.floor(i/160),1,1)}
   $('film').style.backgroundImage='url('+grain.toDataURL()+')';
   await readyAssets();
-  v=new View(el,s);v.performanceMode(performanceMode.checked,ultraMode.checked);resize();window.addEventListener('resize',resize);tab(0);
+  v=new View(el,s);v.setGraphics(graphics.value);resize();window.addEventListener('resize',resize);tab(0);
   run(.01);for(const b of document.querySelectorAll('[data-map]'))b.disabled=false;$('frontline').disabled=$('deploy').disabled=false;$('deploy').innerHTML='DEPLOY <span>→</span>';
   net=new Coop({
    f,keys:movement,events,toast,report:u=>sound.report(u,false,u.ammo===1),level:()=>level,map:()=>selectedMap,blocked:()=>fieldMap.overview||!!active(f.wheel),audio:()=>sound.start(),

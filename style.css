@@ -498,3 +498,6 @@ body.planning #objective,body.ordering #objective{display:none}
 
 
 
+
+#graphics{color:var(--paper);background:#202722;border:1px solid var(--line);padding:5px 9px;font:inherit;cursor:pointer}
+#renderStats{position:fixed;z-index:60;bottom:6px;left:50%;transform:translateX(-50%);color:#ffedbc;background:#101713de;padding:5px 9px;font:600 12px monospace;white-space:nowrap;pointer-events:none}

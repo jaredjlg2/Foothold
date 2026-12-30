@@ -8,14 +8,19 @@ const path=require('path'),url=require('url'),assert=require('assert/strict');
  const wait=t=>page.waitForTimeout(t),shot=async name=>page.screenshot({path:'test/'+name+'.jpg',quality:87}),press=k=>page.keyboard.press(k),click=async s=>page.locator(s).click(),text=id=>page.locator('#'+id).innerText();
  await page.goto(url.pathToFileURL(path.resolve('Foothold.html')).href);
  await click('#manual');await shot('manual');
- const ultra=page.locator('#ultraMode'),fast=page.locator('#performanceMode');
- assert.ok(await ultra.isChecked());
- await fast.check();assert.ok(!await ultra.isChecked());
+ const preset=page.locator('#graphics');
+ assert.equal(await preset.inputValue(),'ultra');
+ await page.check('#showStats');
+ for(const setting of ['low','medium','high','ultra']){
+  await preset.selectOption(setting);
+  await click('#resume');
+  await page.waitForFunction(value=>document.querySelector('#renderStats').textContent.toLowerCase().startsWith(value),setting);
+  await click('#manual');
+  assert.ok(await page.locator('#renderStats').isVisible());
+  assert.match(await text('renderStats'),/FPS/);
+ }
  await page.reload();await click('#manual');
- assert.ok(await fast.isChecked());assert.ok(!await ultra.isChecked());
- await fast.uncheck();await ultra.check();assert.ok(!await fast.isChecked());
- await page.reload();await click('#manual');
- assert.ok(await ultra.isChecked());assert.ok(!await fast.isChecked());
+ assert.equal(await preset.inputValue(),'ultra');assert.ok(await page.isChecked('#showStats'));
  await click('#resume');
  await click('#deploy');await wait(500);await press('Space');await wait(250);console.log('Selected',await text('sel'));assert.match(await text('sel'),/11 units/);
  await press('Digit3');await wait(250);assert.equal(await page.locator('[data-buy]').count(),3);await shot('support');

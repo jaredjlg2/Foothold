@@ -159,6 +159,8 @@ export function uniformFinish(mesh,side){
   'vec3 q=finishPoint;',
   'vec4 dust=texture2D(detailTex,(q.xy+q.zy*vec2(.74,.21))*2.87);',
   pigment,
+  cloth?'float weave=sin(q.y*680.)*sin((q.x+q.z)*610.);diffuseColor.rgb*=1.+.088*weave*(1.-smoothstep(.001,.004,fwidth(q.y)));':'',
+  helm?'vec2 net=fract(vec2(atan(q.x,q.z)*3.82,q.y*28.));diffuseColor.rgb*=.72+.28*smoothstep(.04,.14,min(net.x,net.y));':'',
   helm?'if(q.y>1.704&&q.y<1.729)diffuseColor.rgb*=.43;':'',
   helm?'if(q.z>.058&&abs(q.x)<.034&&q.y>1.686&&q.y<1.719)diffuseColor.rgb='+(side?'vec3(.34,.055,.029);':'vec3(.49,.45,.31);'):'',
   cloth&&side?'if(abs(q.x)>.213&&q.y>1.322&&q.y<1.416&&q.z>-.16)diffuseColor.rgb=vec3(.28,.028,.015);':'',

@@ -56,7 +56,7 @@ const {chromium}=require(process.env.PW||'playwright'),assert=require('node:asse
   await key('KeyX');await auto(true);await key('KeyQ');await auto(false);
   await key('KeyX');await auto(true);await key('KeyP');
   await page.waitForSelector('#controls:visible');await page.check('#tapAim');
-  await page.check('#performanceMode');
+  await page.selectOption('#graphics','low');
   await page.focus('#sensitivity');for(let j=0;j<10;j++)await key('ArrowRight');
   assert.equal(await page.innerText('#lookValue'),'150%');
   await page.screenshot({path:'test/padcontrols.jpg',quality:90});
@@ -75,7 +75,7 @@ const {chromium}=require(process.env.PW||'playwright'),assert=require('node:asse
   assert.ok(result.draws>=result.ticks-1);
   console.log('Auto-run, map, soldier switch, pause, toggle aim, 150% sensitivity and simulated 144 Hz verified',result);
   await page.reload();await page.waitForSelector('#frontline:enabled');await page.click('#manual');
-  assert.equal(await page.innerText('#lookValue'),'150%');assert.ok(await page.isChecked('#tapAim'));assert.ok(await page.isChecked('#performanceMode'));
+  assert.equal(await page.innerText('#lookValue'),'150%');assert.ok(await page.isChecked('#tapAim'));assert.equal(await page.inputValue('#graphics'),'low');
   assert.deepEqual(errors,[]);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1})

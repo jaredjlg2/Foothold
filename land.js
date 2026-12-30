@@ -1,6 +1,6 @@
 import {starts} from './six.js';
 import * as T from 'three';
-import {V,PI,col,canvas,group,noise} from './mesh.js';
+import {V,PI,col,canvas,group,noise,windTime} from './mesh.js';
 import {groundCover} from './foliage.js';
 import {detailMap} from './finish.js';
 import {ridgeRoads,bay,ridgeSurface} from './ridge.js';
@@ -122,7 +122,11 @@ export function terrain(parent,s){
   'float wet=dampSoil*clamp(.24+w.r+w.b*.74,0.,1.);',
   'float nearSoil=1.-smoothstep(12.,38.,vViewPosition.z);',
   'float pool=nearSoil*smoothstep(.556,.635,grain.a*.18+swatch.a*.48+texture2D(micro,world*.173).a*.34)*smoothstep(.42,.96,w.r+.65*w.b);',
-  'wet=max(wet,pool);',
+  'float wheel=abs(abs(world.x-'+span/2+'.+.062*(grain.a-.5)+.24*sin(world.y*.15))-1.16);',
+  'float rut=(1.-smoothstep(.13,.32,wheel))*w.r*nearSoil;',
+  'float tread=smoothstep(.23,.46,abs(fract(world.y*4.8+wheel*.87)-.5));',
+  'path*=1.-rut*(.28+.21*tread);',
+  'wet=max(wet,max(pool,.78*rut));',
   'path*=mix(1.,.54,wet)*(.73+.55*grain.g+.19*(swatch.b-.4));',
   'diffuseColor.rgb *= path*clamp(light*1.51,.315,1.45)*(.82+edge.r*.69);'].join('\n'));
   sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',[
@@ -218,6 +222,16 @@ export function forest(parent,s,renderer){
   let hi=[];
   src.traverse(m=>{
    if(!m.isMesh)return;
+   if(/leaf|branch/i.test(m.material.name)){
+    m.material.onBeforeCompile=sh=>{
+     sh.uniforms.treeTime=windTime;
+     sh.vertexShader='uniform float treeTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',[
+      '#include <begin_vertex>',
+      'float gust=treeTime*1.52+dot(instanceMatrix[3].xz,vec2(.23,.14));',
+      'transformed.xz+=position.y*position.y*vec2(.012*sin(gust)+.004*sin(gust*3.+position.z*34.),.007*cos(gust));'
+     ].join('\n'))
+    };m.material.needsUpdate=true
+   }
    let batch=new T.InstancedMesh(m.geometry,m.material,35);batch.castShadow=batch.receiveShadow=true;batch.frustumCulled=false;parent.add(batch);hi.push(batch)
   });
   levels.push({far,hi,crown,map,trees:trees.filter((o,j)=>+(j%6!==0)===i)})
@@ -248,6 +262,7 @@ export function forest(parent,s,renderer){
 }
 export function undergrowth(parent,s){
  const ground=s.ground;
+ const flowers=vergeFlowers(parent,s);
  const near=groundCover(parent,s,parent.userData.zones,parent.userData.span);
  let r=rng(861),chunks={};
  function patch(x,z){
@@ -282,5 +297,56 @@ export function undergrowth(parent,s){
   }
   m.receiveShadow=true;parent.add(m);out.push({x,z,m})
  }
- return (x,z,h,light=false)=>{near(x,z,h,light);for(let q of out)q.m.visible=h<65&&Math.hypot(q.x-x,q.z-z)<(light?40:63)}
+ return (x,z,h,light=false)=>{near(x,z,h,light);flowers(x,z,h,light);for(let q of out)q.m.visible=h<65&&Math.hypot(q.x-x,q.z-z)<(light?40:63)}
+}
+// Clusters share a single draw and are rebuilt only when changing ground cells.
+function vergeFlowers(parent,s){
+ const sites=s.props.filter(o=>['tree','wall','bags','freight'].includes(o.kind));
+ const vertices=[],colors=[];
+ function tri(a,b,c,r,g,blue){
+  vertices.push(...a,...b,...c);
+  for(let i=0;i<3;i++)colors.push(r,g,blue)
+ }
+ const random=rng(173);
+ for(let i=0;i<5;i++){
+  const x=random()*.42-.21,z=random()*.42-.21,h=.24+.22*random(),dx=random()*.12-.06;
+  const center=[x+dx,h,z];
+  tri([x-.006,0,z],[x+.006,0,z],center,.086,.19,.023);
+  tri([x,0,z-.005],[x,0,z+.005],center,.14,.23,.032);
+  for(let j=0;j<7;j++){
+   const a=j*2*PI/7;
+   const edge=t=>[x+dx+.039*Math.cos(t),h+.014+.014*Math.sin(t+i),z+.039*Math.sin(t)];
+   tri(center,edge(a),edge(a+.87),1,.94,.71);
+   tri(center,[x+dx+.012*Math.cos(a),h+.008,z+.012*Math.sin(a)],
+    [x+dx+.012*Math.cos(a+.91),h+.008,z+.012*Math.sin(a+.91)],.93,.48,.018)
+  }
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
+ const m=new T.InstancedMesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),420);
+ m.frustumCulled=false;m.receiveShadow=true;parent.add(m);
+ const d=new T.Object3D(),tint=new T.Color();
+ let last;
+ return (x,z,h,light)=>{
+  m.visible=!light&&h<8;
+  if(!m.visible)return;
+  const a=Math.round(x/5),b=Math.round(z/5),key=a+2048*b;
+  if(last===key)return;
+  last=key;m.count=0;
+  for(const o of sites){
+   if(Math.hypot(a*5-o.x,b*5-o.z)>25)continue;
+   const rand=rng(1+Math.abs(Math.floor(735*o.x+197*o.z)));
+   for(let j=0;j<17&&m.count<420;j++){
+    const t=rand()*PI*2;
+    const X=o.x+Math.cos(t)*(o.w*.5+.4+rand()),Z=o.z+Math.sin(t)*(o.d*.5+.4+rand());
+    if(Math.abs(X-o.x)<o.w*.5&&Math.abs(Z-o.z)<o.d*.5)continue;
+    d.position.set(X,s.ground(X,Z)-.01,Z);
+    d.scale.setScalar(.69+rand()*.7);d.rotation.y=t;d.updateMatrix();
+    m.setMatrixAt(m.count,d.matrix);
+    m.setColorAt(m.count++,tint.setHex(j%4?0xfff5db:0xd13419))
+   }
+  }
+  m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true
+ }
 }

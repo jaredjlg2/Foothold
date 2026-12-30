@@ -1,8 +1,8 @@
 import * as T from 'three';
 import {FullScreenQuad} from 'three/addons/postprocessing/Pass.js';
 
-export function cinema({renderer,camera,scene,sun}){
- const hdr=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:Math.min(4,renderer.capabilities.maxSamples)});
+export function cinema({renderer,camera,scene,sun,preset}){
+ const hdr=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,samples:Math.min(preset==='high'?0:4,renderer.capabilities.maxSamples)});
  hdr.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
  const size=new T.Vector2(),source=new T.Vector3();
  const rays=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});

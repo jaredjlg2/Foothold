@@ -72,7 +72,7 @@ export function groundCover(parent,s,soil,span=512){
  const pos=[],colors=[];
  for(let k=0;k<21;k++){
   const a=r()*2*PI,h=.128+.32*r(),lean=h*(.19+r()*.83),x=(r()-.5)*.56,z=(r()-.5)*.56;
-  const width=.0038+r()*.0109,dx=Math.cos(a)*lean,dz=Math.sin(a)*lean;
+  const width=.0058+r()*.0145,dx=Math.cos(a)*lean,dz=Math.sin(a)*lean;
   const ux=Math.sin(a)*width,uz=-Math.cos(a)*width;
   const bottom=[x-ux,0,z-uz],edge=[x+ux,0,z+uz],mid=[x+.31*dx-ux*.58,.64*h,z+.31*dz-uz*.58],mid2=[mid[0]+ux*1.16,mid[1],mid[2]+uz*1.16],tip=[x+dx,h,z+dz];
   pos.push(...bottom,...edge,...mid,...mid,...edge,...mid2,...mid,...mid2,...tip);
@@ -134,7 +134,7 @@ export function groundCover(parent,s,soil,span=512){
     if(s.ridge&&houseAt(X,Z))continue;
     if(s.ridge&&bay(X,Z))continue;
     if(!road&&size<.69){
-     const plant=(.37+.72*rand())*(wooded?.77:1);
+     const plant=(.43+.84*rand())*(wooded?.77:1);
      const tint=s.ridge?(k===1?0x9c824a:0x816f3a):k===1?0xb09a52:k===2?0x6e812d:0x626c37;
      stamp(grass,X,y-.022,Z,plant*1.33,plant,plant*1.33,a,tint,.74+rand()*.55)
     }else if(size>.61){
@@ -153,5 +153,19 @@ export function groundCover(parent,s,soil,span=512){
   for(const m of [grass,gravel,fallen]){
    m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true
   }
+ }
+}
+
+// Small bramble clusters only around existing cover, batched into its static mesh.
+export function brambles(p,x,y,z,seed){
+ leafMaterial();
+ const rand=rng(seed);
+ for(let i=0;i<9;i++){
+  const theta=i*2.4,size=.43+.46*rand();
+  const m=new T.Mesh(spray,mats.twig);
+  m.userData={kind:'twig',tint:[0x819343,0x738b43,0xb0a651][i%3]};
+  m.position.set(x+.27*Math.cos(theta),y+size*.34,z+.27*Math.sin(theta));
+  m.rotation.set(-.68+rand()*.4,theta,rand()*2);
+  m.scale.setScalar(size);p.add(m)
  }
 }
