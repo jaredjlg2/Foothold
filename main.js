@@ -1,3 +1,4 @@
+import {recordHit,drawHits} from './damage-hud.js';
 import {squadmates,SWITCH_RANGE,roster as switchList,nearby,target as switchTarget,drawRoster,scrollRoster,nextSquadmate,steerRoster,hint as switchHint} from './transfer.js';
 import {ControlGroups,issueCommand,middle,producer,roleOrders,missionStatus} from './commander-orders.js';
 import {contact,sector} from './commander-symbols.js';
@@ -50,7 +51,7 @@ function icon(name){return '<svg viewBox="0 0 32 25" fill="currentColor" aria-hi
 const write=(id,str)=>{if($(id).textContent!==String(str))$(id).textContent=str};
 const html=(id,str)=>{if($(id)._html!==str){$(id).innerHTML=str;$(id)._html=str}};
 const fmt=n=>Math.floor(n/60).toString().padStart(2,'0')+':'+Math.floor(n%60).toString().padStart(2,'0');
-const f={screen:'title',mode:'title',map:{x:0,z:150,zoom:53},selected:[],sites:[],focus:0,pendingOrder:false,tab:0,clock:0,ads:0,kick:0,shake:0,run:false,held:false,aim:false,hover:null,place:null,hot:null,flash:0,hurt:0,hit:0,killed:false,drag:null,orders:[],messages:[],marker:null,free:false};
+const f={screen:'title',mode:'title',map:{x:0,z:150,zoom:53},selected:[],sites:[],focus:0,pendingOrder:false,tab:0,clock:0,ads:0,kick:0,shake:0,run:false,held:false,aim:false,hover:null,place:null,hot:null,flash:0,hurt:0,hit:0,killed:false,drag:null,orders:[],messages:[],incomingHits:[],free:false};
 readyHands(f);
 let s=create(),v,level=1,keys=new Set(),pointer={x:0,y:0},cardState='',last=performance.now();
 const movement=movementKeys(keys,f),motion=new LookInput();
@@ -279,7 +280,7 @@ function reset(play=true,front=false,town=false,occupied=null,tanks=$('soloTanks
  clear();groups=new ControlGroups();lastGroup=-1;s=create(level,79,0,false,selectedMap,occupied,tanks);v.loadMap(s);v.reset();f.screen=play?'battle':'title';leave();
  write('unitSide','ABLE COMPANY');
  $('menu').hidden=play;$('game').hidden=!play;$('modal').hidden=true;
- f.messages=[];f.orders=[];f.map={x:0,z:s.HQ-11,zoom:53};$('down').hidden=true;setMarch(false);f.snap=null;f.drag=null;f.marker=null;f.free=false;
+ f.messages=[];f.orders=[];f.map={x:0,z:s.HQ-11,zoom:53};$('down').hidden=true;setMarch(false);f.snap=null;f.drag=null;f.incomingHits=[];f.free=false;
  select([s.men[0]]);tab(0);
  if(play&&front){sound.start();enter(forwardStart(s,town));toast(s.ridge?(town?'A   /   Clear the ground floor. Stairs on your right.':'B   /   Left bend to the flag. F calls your squad. Space vaults the lip.'):level<0?'N   /   Send West to A and East to C. Take B with your squad.':'F   /   Follow or hold for orders       N   /   Field orders')}
  else if(play){toast('4  West     /     5  Center     /     6  East      ·      Right-click the minimap to advance');sound.start()}
@@ -1061,10 +1062,7 @@ function field(u){
  if(u.reload>0&&!u.swing){
   circle(c,x,y+42,13,'#191a18c2',4);circle(c,x,y+42,13,'#f6e4b9',3,-PI/2,-PI/2+reloadPhase(u)*PI*2)
  }
- if(f.marker){
-  let a=f.marker-u.angle;
-  c.save();c.translate(x,y);c.rotate(a);line(c,-21,-116,0,-125,'#ec5234',5);line(c,0,-125,21,-116,'#ec5234',5);c.restore()
- }
+ if(!fieldMap.overview&&f.incomingHits.length)drawHits(c,f,aimAngles(f,u)[0],x,y);
  const state=tank?'':u.vault>0?'VAULT':u.lift>0?'AIRBORNE':u.posture==='prone'?(u.moving?'CRAWL':'PRONE'):u.crouch?'KNEEL':f.run?'SPRINT':'STAND';
  const mg=emplaced(s,u);
  if(s.ridge&&!tank&&f.ads<.4&&!f.frag&&!fieldMap.overview&&!active(f.wheel)){
@@ -1184,7 +1182,10 @@ function events(){
   }
   if(e.type!=='msg'&&e.type!=='hit')sound.event(e,s,f);
   if(e.type==='hit'){f.hit=e.range?(e.kill?.84:.43):e.kill?.39:.185;f.hitText=e.hand&&e.kill?'KNIFE KILL':e.kill&&e.head?'HEADSHOT':e.kill?'KILL':e.head?'HEADSHOT':e.flank||'';if(e.range)f.hitText=(f.hitText||'HIT')+'   /   '+e.range+' m';f.head=e.head;f.killed=e.kill;sound.hit(e.kill)}
-  if(e.type==='hurt'){f.hurt=.87;if(e.from)f.marker=Math.atan2(e.from.x-at.x,at.z-e.from.z)}
+  if(e.type==='hurt'&&s.controlled&&(!e.victim||e.victim===s.controlled.id)){
+   f.hurt=.87;
+   recordHit(f,e.bearing??(e.from?Math.atan2(e.from.x-at.x,at.z-e.from.z):null))
+  }
   if(e.type==='blast'||e.type==='dead'&&e.heavy){
    let d=dist(e,at);if(s.controlled&&d<25){let q=1-d/25;f.shake=Math.max(f.shake,q*.059);f.shock=Math.max(f.shock,q);f.ringing=Math.max(f.ringing,q)}
   }
@@ -1213,7 +1214,6 @@ function run(dt){
  f.clock+=dt;
  if(f.screen==='battle'){
   for(let tag of ['flash','hit','hurt'])if(tag!=='flash'||!f.fresh)f[tag]=Math.max(0,f[tag]-dt*(tag==='hurt'?1.7:1));
-  if(!f.hurt)f.marker=null;
   if(!f.fresh)f.kick*=Math.exp(-dt*15);f.shake*=Math.exp(-dt*12);
   if(!s.controlled){
    let r=Math.max(50,f.map.zoom)*dt*(keys.has('ShiftLeft')?1.75:.86),dx=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft')),dz=Number(keys.has('KeyS')||keys.has('ArrowDown'))-Number(keys.has('KeyW')||keys.has('ArrowUp'));

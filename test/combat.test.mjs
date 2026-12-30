@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {recordHit,drawHits} from '../damage-hud.js';
 import * as m from '../sim.js';
 import {readyHands,aimAngles,forwardStart,fire,drive} from '../combat.js';
 import {useBlood} from '../engine.js';
@@ -128,4 +129,25 @@ test('Grenades clear low cover but cannot fly or damage infantry through buildin
  assert.ok(s.shells[0].z>5.75);
  let enemy=m.spawn(s,1,'rifle',0,3.9);enemy.cd=30;advance(1.6);
  assert.equal(enemy.hp,enemy.max)
+});
+
+test('incoming shots record the bearing at impact, including due north',()=>{
+ for(const [x,z,angle] of [[0,-6,0],[6,0,Math.PI/2],[0,6,Math.PI],[-6,0,-Math.PI/2]]){
+  const {s,u}=range();
+  const enemy=m.spawn(s,1,'rifle',u.x+x,u.z+z);enemy.cd=0;s.ground=()=>0;
+  assert.ok(m.shoot(s,enemy,angle+Math.PI,-.06,true));
+  enemy.x+=12;
+  const hit=s.events.find(e=>e.type==='hurt');
+  assert.equal(hit?.victim,u.id);assert.equal(hit.bearing,angle)
+ }
+});
+test('damage indicators turn with the camera, merge bursts, fade and clear on transfer',()=>{
+ const f={clock:0};readyHands(f);
+ const rotations=[],c=new Proxy({rotate:a=>rotations.push(a)},{get:(o,k)=>o[k]||(()=>{})});
+ recordHit(f,0);recordHit(f,null);recordHit(f,Math.PI);recordHit(f,-Math.PI+.01);
+ drawHits(c,f,Math.PI/2,640,360);
+ assert.equal(rotations.length,2);assert.equal(rotations[0],-Math.PI/2);
+ f.clock=1.4;drawHits(c,f,0,640,360);assert.ok(c.globalAlpha>0&&c.globalAlpha<1);
+ f.clock=1.7;drawHits(c,f,0,640,360);assert.equal(f.incomingHits.length,0);
+ recordHit(f,1);readyHands(f);assert.equal(f.incomingHits.length,0)
 });

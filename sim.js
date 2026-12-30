@@ -355,7 +355,12 @@ function hurt(s,v,amount,k,by,head=false,hand=false,attack){
   s.events.push({type:'hit',team:by.side,audience:attack?.sniperRound?attack.pilot:by.pilot,range:attack?.sniperRound?Math.round(attack.d):undefined,kill:v.hp===0,head,flank,hand,x:v.x,z:v.z})
  }
  if(!v.building&&v.kind!=='tank'&&by&&v.hp<=0)v.fall=heading(by,v);
- if(v.pilot||v===s.controlled)s.events.push({type:'hurt',team:v.side,audience:v.pilot,from:by});
+ if(v.pilot||v===s.controlled){
+  // Freeze the incoming bearing before either unit moves or a network frame is built.
+  const bearing=attack?.sniperRound?Math.atan2(-attack.dx,attack.dz):
+   attack?.sx!=null?heading(v,{x:attack.sx,z:attack.sz}):by?heading(v,by):null;
+  s.events.push({type:'hurt',team:v.side,audience:v.pilot,victim:v.id,bearing})
+ }
  if(!v.hp){
   for(const pins of s.intel)for(let i=pins.length-1;i>=0;i--)if(!pins[i].shot&&pins[i].targetId===v.id)pins.splice(i,1);
   if(v.pilot||v===s.controlled){
