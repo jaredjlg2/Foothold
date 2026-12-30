@@ -16,8 +16,31 @@ await p.click('[data-level="0"]')
 await p.click('#deploy')
 const k=p.keyboard
 
+// Recruit starts at HQ. Box the left assault soldier, then issue a move.
+const drag=async(x,y,toX,toY)=>{
+ await p.mouse.move(x,y);await p.mouse.down()
+ await p.mouse.move(toX,toY,{steps:5});await p.mouse.up()
+ await p.waitForTimeout(200)
+}
+await drag(586,248,624,318)
+assert.equal(await p.locator('#sel').innerText(),'Assault')
+assert.equal(await p.locator('#cards .picked').count(),1)
+await p.mouse.click(545,260,{button:'right'})
+await p.waitForSelector('#dock:visible')
+// Drag back to the starting point on the rifleman. It must not become a click.
+await p.mouse.move(638,300);await p.mouse.down()
+await p.mouse.move(565,240);await p.mouse.move(638,300);await p.mouse.up()
+await p.waitForTimeout(180);assert(await p.locator('#dock').isVisible())
+await p.mouse.click(683,497);await p.waitForTimeout(200)
+assert(await p.locator('#cards .site.picked').count())
+await k.down('Control');await p.mouse.click(638,300);await k.up('Control');await p.waitForTimeout(180)
+assert(await p.locator('#cards .picked').count()>1)
+await p.mouse.click(714,269);await p.waitForSelector('#vitals:visible')
+assert.match(await p.locator('#weapon').innerText(),/Sherman|75 mm/i)
+await k.press('Tab');await p.waitForSelector('#dock:visible')
 const troops=p.locator('#cards button:not(.site)')
-await troops.nth(0).click()
+await troops.nth(0).click();await p.waitForSelector('#vitals')
+await k.press('Tab');await p.waitForSelector('#dock')
 await troops.nth(1).click({modifiers:['Shift']})
 await p.locator('#cards button[title^="Medium tank"]').first().click({modifiers:['Shift']})
 await k.press('Control+8')
