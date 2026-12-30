@@ -16,7 +16,7 @@ On every map, each side starts with **720 victory points**. Holding two uncontes
 
 In command view or on the **N** field map, choose **G** for Move or **F** for Attack-move. Right-click a destination. Hold **Shift** and right-click more destinations to queue up to 12 stops. You can change modes between stops. Blue legs pass enemies without engaging. Orange legs fight along the way. Target an uncontested flag with Attack-move to finish capturing it before continuing. Press **X** to clear the route. Without Shift, a new destination replaces the route.
 
-Shift-click infantry cards in command view and open **Kits**. The price covers eligible soldiers in the selection. Each can carry one kit for the rest of that soldier’s life. Grenadier and AT grenades work on rifle and assault troops, HEAT rockets on bazooka teams, and field dressings on all infantry. After a first-person death the camera returns to command view. The brief report identifies the attacker, weapon or unit type, and distance when available.
+Shift-click infantry cards in command view and open **Kits**. The price covers eligible soldiers in the selection. Each can carry one kit for the rest of that soldier’s life. Grenadier and AT grenades work on rifle and assault troops, HEAT rockets on bazooka teams, and field dressings on all infantry. After a first-person death the camera returns to command view by default. Enable Switch on death in solo setup to take over the nearest free infantry within 45 m. The brief report identifies the attacker, weapon or unit type, and distance when available.
 
 ## Six Roads and rotating MG nests
 
@@ -281,7 +281,7 @@ Listen for nearby shots, impacts, footsteps, reload clicks and the Garand's last
 | F, hold F | Follow me, open the squad wheel |
 | 1–8 | Issue squad orders directly |
 | T | Rally at 6 XP |
-| Q | Cycle through living units |
+| Q | Tap to take a visible friendly under the crosshair (75 m) or cycle infantry within 45 m. Hold to choose a unit with the mouse, scroll through all units including tanks, then release. Right-click cancels. |
 | E | Deploy smoke after kit research |
 | Tab | Return to command and resume existing orders |
 | P or Esc, M | Pause or release the mouse, toggle effects |

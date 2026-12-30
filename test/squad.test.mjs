@@ -119,3 +119,32 @@ test('A cancelled focus or impossible order leaves current instructions alone',(
 test('An idle soldier stays upright after the hit timer ends',()=>{
  let {team,step}=field(1);team[0].hit=.16;step(15);assert.equal(team[0].hit,0)
 });
+
+test('Switching into a follower keeps the formation and restores prior orders on release',()=>{
+ const {s,u,team}=field();
+ m.order(s,u,23,30);
+ const before=u.order;
+ L.issue(s,'follow');
+ const next=team[0];
+ L.handoff(s,u,next);L.dismiss(next);s.controlled=next;
+ assert.equal(u.task.leader,next);
+ assert.equal(team[1].task.leader,next);
+ assert.equal(s.lead.last.leader,next);
+ L.releaseSquad(s,next);
+ assert.equal(u.order,before);
+ assert.equal(team[1].task,null)
+})
+test('Quick switch skips occupied, dead, remote and armored units while the wheel includes distant reserves',async()=>{
+ const {roster,nearby,steerRoster}=await import('../transfer.js');
+ const {s,u,team}=field(5);
+ team[0].pilot=2;team[1].hp=0;team[4].z=110;
+ const tank=m.spawn(s,0,'tank',0,33);
+ const list=roster(s,u);
+ assert.deepEqual(list,[tank,...team.slice(2)]);
+ assert.equal(nearby(list,u),team[2]);
+ assert.equal(nearby(list,u,[team[2].id]),team[3]);
+ assert.equal(nearby([tank,team[4]],u),undefined);
+ const w={list:[...list,...list,...list],x:0,y:0,index:8};
+ steerRoster(w,45,0);
+ assert.equal(w.index,9)
+})

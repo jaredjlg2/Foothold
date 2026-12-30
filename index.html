@@ -103,7 +103,7 @@
   <h1>FOOTHOLD</h1>
   <div id="mapChoice" aria-label="Battlefield" role="group"><button data-map="saire" aria-pressed="true" disabled>Val de Saire</button><button data-map="ridge" aria-pressed="false" disabled>Operation Iron Ridge</button><button data-map="pass" aria-pressed="false" disabled>Blackpine Pass</button><button data-map="canal" aria-pressed="false" disabled>Canal Works</button></div>
   <p id="mapBrief">Lead three detachments across Normandy. Hold two sectors to drain enemy victory points. Take all three to triple the drain, or destroy the enemy HQ.</p>
-  <div class="ruleRow"><label id="difficultyLabel">ENEMY COMMANDER</label><label class="armorChoice"><input type="checkbox" id="soloTanks" checked>Allow tanks</label></div>
+  <div class="ruleRow"><label id="difficultyLabel">ENEMY COMMANDER</label><label class="armorChoice"><input type="checkbox" id="autoSwitch">Switch on death</label><label class="armorChoice"><input type="checkbox" id="soloTanks" checked>Allow tanks</label></div>
   <div id="difficulty" role="group" aria-labelledby="difficultyLabel"><button data-level="-2" class="on">Training</button><button data-level="-1">Easy</button><button data-level="0">Recruit</button><button data-level="1">Regular</button><button data-level="2">Veteran</button></div>
   <div id="difficultyHelp" aria-live="polite"></div>
   <div id="go"><button class="gold" id="deploy" disabled>PREPARING BATTLEFIELD</button><button class="outline" id="frontline" disabled title="Start under fire with your rifle squad at the freight yard">FRONTLINE <span>›</span></button><button id="village" class="outline" hidden>VILLAGE <span>›</span></button><button id="online" class="outline" hidden>MULTIPLAYER</button></div>
@@ -168,7 +168,7 @@
    </div>
    <div><h4>FIRST PERSON <kbd>TAB</kbd></h4>
     <p>Click to capture the mouse. Click for each rifle shot or hold to fire the Thompson. Shift steadies your aim. Tap G to throw or hold G to see the arc. Release to throw or right-click to cancel.</p>
-    <dl><dt>W A S D · Shift</dt><dd>Move · Sprint</dd><dt>C · Z · Space</dt><dd>Kneel · Prone / crawl · Jump / vault</dd><dt>B · Middle click</dt><dd>Quick knife</dd><dt>Mouse L / R · R</dt><dd>Fire / Aim · Reload</dd><dt>G · Q</dt><dd>Grenade / tank MG · Next unit</dd><dt>E</dt><dd>Smoke at crosshair after research</dd><dt>N · Wheel</dt><dd>Field orders · Zoom minimap</dd><dt>F · T</dt><dd>Squad orders · Rally</dd></dl>
+    <dl><dt>W A S D · Shift</dt><dd>Move · Sprint</dd><dt>C · Z · Space</dt><dd>Kneel · Prone / crawl · Jump / vault</dd><dt>B · Middle click</dt><dd>Quick knife</dd><dt>Mouse L / R · R</dt><dd>Fire / Aim · Reload</dd><dt>G · Q</dt><dd>Grenade / tank MG · Tap to switch, hold for roster</dd><dt>E</dt><dd>Smoke at crosshair after research</dd><dt>N · Wheel</dt><dd>Field orders · Zoom minimap</dd><dt>F · T</dt><dd>Squad orders · Rally</dd></dl>
    </div>
   </div>
   <div id="logistics">

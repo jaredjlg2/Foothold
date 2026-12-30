@@ -118,6 +118,20 @@ function march(a,p,run=true){
 export function dismiss(a){
  if(a.task){a.task=null;posture(a,'stand');march(a,null)}
 }
+// Hand off a formation only when taking over one of its members.
+export function handoff(s,prev,next){
+ if(!next||next.task?.leader!==prev||prev.hp<=0){releaseSquad(s,prev);return}
+ for(const a of s.men)if(a.task?.leader===prev)a.task.leader=next;
+ const last=leadership(s,prev.side)?.last;
+ if(last?.leader===prev){
+  last.leader=next;
+  last.team=last.team.filter(a=>a!==next)
+ }
+ if(next.task.id==='follow'&&prev.kind!=='tank'){
+  prev.task={...next.task,before:prev.order,check:0,anchor:{x:prev.x,z:prev.z}};
+  if(last?.leader===next)last.team.push(prev)
+ }
+}
 export function releaseSquad(s,u){
  for(let a of s.men)if(a.task?.leader===u&&a.task.id==='follow'){
   let prev=a.task.before;dismiss(a);a.order=prev

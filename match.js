@@ -2,7 +2,7 @@ import {Scorebook} from './score.js';
 import {difficulty} from './difficulty.js';
 import {equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,buildings,build,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
 import {interruptReload,drive,readyHands,forwardStart,releaseUnit} from './combat.js';
-import {newLeader,releaseSquad,dismiss,issue,orders,rally,markAt} from './squad.js';
+import {newLeader,handoff,dismiss,issue,orders,rally,markAt} from './squad.js';
 import {sendTeam} from './maporders.js';
 import {publicRows,snapshot} from './netstate.js';
 
@@ -82,7 +82,7 @@ export class Match{
  }
  claim(p,u){
   if(p.unit){
-   releaseSquad(this.s,p.unit);releaseUnit(p.unit);p.unit.pilot=0
+   handoff(this.s,p.unit,u);releaseUnit(p.unit);p.unit.pilot=0
   }
   p.last=null;p.ack=0;p.unit=u;p.keys.clear();p.hands={};readyHands(p.hands);
   if(u){
