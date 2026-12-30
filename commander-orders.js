@@ -9,7 +9,13 @@ export function middle(list){
 // Groups are local to the player, keyed by match IDs so snapshots can replace objects.
 export class ControlGroups {
  slots=Array.from({length:9},()=>new Set());
+ preferred=-1;
+ squadIndex(unit){
+  if(this.preferred>=0&&this.preferred<8&&this.slots[this.preferred].has(unit.id))return this.preferred;
+  return this.slots.findIndex((slot,i)=>i<8&&slot.has(unit.id))
+ }
  assign(i,items,add=false){
+  this.preferred=i;
   const slot=this.slots[i];
   if(!add)slot.clear();
   for(const u of items)if(!u.side&&u.hp>0&&!u.pilot)slot.add(u.id)

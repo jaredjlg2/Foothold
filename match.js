@@ -152,7 +152,8 @@ export class Match{
    s.controlled=u;s.leads[k].last=p.last;
    try{
     if(m.op==='rally')return rally(s);
-    let response=issue(s,m.order,markAt(s,m.angle,m.pitch));
+    const ids=Array.isArray(m.ids)&&m.ids.length<=s.limit?new Set(m.ids):undefined;
+    let response=issue(s,m.order,markAt(s,m.angle,m.pitch),ids);
     if(response.ok){
      p.last=response.cmd;
      for(let a of response.cmd.team){a.bot=0;s.scores.assign(a,p.id,k)}

@@ -30,8 +30,9 @@ export function inAura(s,a){
  if(s.leads)return s.men.some(u=>u.pilot&&nearLeader(u));
  return !!nearLeader(s.controlled)
 }
-export function squad(s){
+export function squad(s,ids=s.squadIds){
  let u=s.controlled;if(!u)return [];
+ if(ids)return army(s,u.side).filter(a=>eligible(s,a)&&ids.has(a.id));
  const bound=a=>a.task?.leader===u;
  return army(s,u.side).filter(a=>eligible(s,a)&&(dist(a,u)<=45||bound(a)&&(a.task.id==='follow'||dist(a,u)<=80)))
   .sort((a,b)=>Number(bound(b))-Number(bound(a))||dist(u,a)-dist(u,b)).slice(0,6)
@@ -170,10 +171,10 @@ function safeSlot(s,a,slots){
 function formation(s,u,i){
  return open(s,spot(u,u.angle,-(u.kind==='tank'?5:2.8)-Math.floor(i/2)*2.4,(i%2?1:-1)*(2.3+Math.floor(i/2)*1.2)))
 }
-export function issue(s,id,mark){
- let u=s.controlled,team=squad(s),l=leadership(s,u?.side??0);
+export function issue(s,id,mark,ids=s.squadIds){
+ let u=s.controlled,team=squad(s,ids),l=leadership(s,u?.side??0);
  const fail=text=>({ok:false,text});
- if(!u||u.hp<=0||!team.length)return fail('No infantry within 45 m');
+ if(!u||u.hp<=0||!team.length)return fail(ids?'No available squad infantry':'No infantry within 45 m');
  if(!byId[id])return fail('Unknown order');
  mark=mark||markAt(s,u.angle,u.pitch);
  if(id==='focus'&&(!(mark.target?.hp>0)||mark.target.side===u.side||obscured(s,u,mark.target)))return fail('Aim at a visible enemy for focus fire');

@@ -130,3 +130,30 @@ test('the server resolves friendly escorts and shares role orders only with alli
  order('retreat');assert.equal(a.order.mission,'retreat');assert.ok(a.order.move);
  assert.ok(Math.abs(a.order.z-s.HQ)<17)
 });
+
+test('Squad slots 1-8 scope possession and infantry orders, leaving slot 9 for command',async()=>{
+ const {roster}=await import('../transfer.js'),{issue}=await import('../squad.js');
+ const s=create(),g=new ControlGroups(),[a,b,c]=army(s,0).filter(u=>u.kind==='rifle');
+ g.assign(8,[a,b]);assert.equal(g.squadIndex(a),-1);
+ g.assign(0,[a,b]);g.assign(7,[a,c,hq(s,0)]);
+ assert.equal(g.squadIndex(a),7);
+ s.controlled=a;s.squadIds=g.slots[g.squadIndex(a)];
+ c.z=a.z-90;
+ assert.deepEqual(roster(s,a),[c]);
+ assert.deepEqual(issue(s,'follow').cmd.team,[c]);
+ assert(!b.task);
+ c.pilot=9;assert.deepEqual(roster(s,a),[]);
+ c.pilot=0;c.hp=0;assert.deepEqual(roster(s,a),[])
+});
+test('Scroll picker wraps, renews its two-second deadline and recognizes clicks off the ring',async()=>{
+ const {scrollRoster,hoverRoster}=await import('../transfer.js');
+ const w={list:[1,2,3],index:-1,scrollOnly:true};
+ scrollRoster(w,-1,50);assert.equal(w.index,2);assert.equal(w.until,2050);
+ scrollRoster(w,1,1800);assert.equal(w.index,0);assert.equal(w.until,3800);
+ globalThis.innerWidth=710;globalThis.innerHeight=665;
+ try{
+  hoverRoster(w,0,216);assert(w.outside);
+  hoverRoster(w,0,-216);assert(!w.outside);
+  hoverRoster(w,0,-108);assert(w.outside)
+ }finally{delete globalThis.innerWidth;delete globalThis.innerHeight}
+});

@@ -1,4 +1,4 @@
-import {roster as switchList,nearby,target as switchTarget,drawRoster,steerRoster,hint as switchHint} from './transfer.js';
+import {roster as switchList,nearby,target as switchTarget,drawRoster,scrollRoster,hoverRoster,steerRoster,hint as switchHint} from './transfer.js';
 import {ControlGroups,issueCommand,middle,producer,roleOrders,missionStatus} from './commander-orders.js';
 import {contact,sector} from './commander-symbols.js';
 import {engineMenu,soloEngine} from './engine-menu.js';
@@ -144,14 +144,14 @@ function frameSelection(list){
 function groupSlot(i,assign,shift,erase=false){
  if(s.controlled||f.screen!=='battle')return;
  const members=groups.resolve(s)[i],slot=groups.slots[i],now=performance.now();
- const label='Group '+(i+1);
+ const label=(i<8?'Squad ':'Group ')+(i+1);
  if(erase||assign){
   if(!erase&&!selection().length)return toast('Select troops or buildings first');
   groups.assign(i,erase?[]:selection(),shift&&!erase);
   toast(label+(erase?' cleared':' saved · '+slot.size));lastGroup=-1
  }else{
   if(!members.length)return toast(slot.size?'Group occupied by teammates':'Right-click a slot to assign your selection');
-  f.place=null;
+  groups.preferred=i;f.place=null;
   select(mergeSelection(selection(),members,shift,false));
   if(i===lastGroup&&now-lastTap<420)frameSelection(members);
   lastGroup=i;lastTap=now;
@@ -176,7 +176,7 @@ function drawGroups(){
   if(b._state===key)return;
   b._state=key;b.lastElementChild.textContent=label;
   b.classList.toggle('saved',!!total);b.setAttribute('aria-pressed',String(picked));
-  b.title='Group '+(i+1)+' · '+(total?(members.length-sites)+' units / '+sites+' buildings':'Empty')+' · Right-click to assign · Shift + right-click clears · Double-tap to center'
+  b.title=(i<8?'Squad ':'Group ')+(i+1)+' · '+(total?(members.length-sites)+' units / '+sites+' buildings':'Empty')+' · Right-click to assign · Shift + right-click clears · Double-tap to center'
  });
  for(const b of document.querySelectorAll('[data-direct]')){
   b.disabled=!f.selected.length;
@@ -212,6 +212,8 @@ function enter(u,request=true,sync=false){
  dismiss(u);
  readyHands(f);
  if(u.kind==='sniper')toast('M43   /   Right-click toggles 4×   ·   Hold Shift to steady   ·   V to spot');
+ if(!prev||!s.squadIds?.has(u.id))f.squadIndex=groups.squadIndex(u);
+ s.squadIds=groups.slots[f.squadIndex];
  s.controlled=u;$('down').hidden=true;select([u]);f.place=null;f.hot=null;f.flash=f.kick=f.hit=f.ads=0;
  u.pitch=clamp(u.pitch,-.18,.18);f.mode='fp';$('tactical').hidden=true;$('first').hidden=false;
  document.body.classList.add('infp');if(request)lock();sound.click()
@@ -219,7 +221,7 @@ function enter(u,request=true,sync=false){
 function leave(sync=false){
  if(s.client&&!sync&&s.controlled)net.take(null);
  if(fieldMap.overview){if(board.chosen.length)select(board.chosen);board.close()}
- clear();f.fieldGroup=null;f.detailTeam=[];f.lastFollow=null;let u=s.controlled;
+ clear();s.squadIds=undefined;f.squadIndex=-1;f.fieldGroup=null;f.detailTeam=[];f.lastFollow=null;let u=s.controlled;
  if(u){
   if(u.hp<=0){f.map.zoom=53;select([])}
   center(u.x,u.z);releaseSquad(s,u);releaseUnit(u);
@@ -385,6 +387,12 @@ function onDown(e){
    if(e.button===1)knife(s.controlled);
    e.preventDefault();return
   }
+  if(f.wheel?.scrollOnly){
+   e.preventDefault();
+   if(e.button===0&&!f.wheel.outside&&performance.now()<f.wheel.until)finishSwitch();
+   else f.wheel=null;
+   return
+  }
   if(f.wheel){e.preventDefault();if(e.button===2||e.button===0&&active(f.wheel))finishOrder(e.button===2);return}
   if(!document.pointerLockElement){
    const retry=f.free;lock();
@@ -460,6 +468,7 @@ window.addEventListener('mousemove',e=>{
  if(u&&(document.pointerLockElement===el||f.free)){
   if(f.wheel){
    let w=f.wheel,prev=w.picked;
+   if(w.scrollOnly){hoverRoster(w,e.movementX,e.movementY);return}
    if(w.list){steerRoster(w,e.movementX,e.movementY);return}
    steer(w,e.movementX,e.movementY);
    if(active(w)&&w.picked&&w.picked!==prev)sound.click();
@@ -475,12 +484,13 @@ window.addEventListener('contextmenu',e=>e.preventDefault());
 el.addEventListener('wheel',e=>{
  e.preventDefault();if(f.screen!=='battle')return;
  if(s.controlled){
+  if(!f.wheel&&!fieldMap.overview&&!f.frag&&e.deltaY&&!e.altKey){
+   if(!openRoster(true))return
+  }
   if(f.wheel&&e.deltaY){
    const w=f.wheel;
    if(w.list){
-    const n=w.list.length;
-    w.index=w.index<0?(e.deltaY>0?0:n-1):(w.index+Math.sign(e.deltaY)+n)%n;
-    w.time-=200;w.x=w.y=0;sound.click();return
+    scrollRoster(w,e.deltaY,performance.now());sound.click();return
    }
    if(!w.scrolled||performance.now()-w.scrolled>260){
     w.roles=!w.roles;w.scrolled=performance.now();w.picked=null;w.x=w.y=0;w.time-=200;sound.click()
@@ -501,7 +511,7 @@ const stationary=new Set();
 function player(u,dt){drive(s,f,u,fieldMap.overview||active(f.wheel)?stationary:movement,dt)}
 function sendOrder(id,mark){
  if(s.client){
-  net.send('squad',{order:id,unit:s.controlled.id,angle:mark.yaw,pitch:mark.pitch??aimAngles(f,s.controlled)[1]});
+  net.send('squad',{order:id,ids:s.squadIds?[...s.squadIds]:undefined,unit:s.controlled.id,angle:mark.yaw,pitch:mark.pitch??aimAngles(f,s.controlled)[1]});
   sound.click();return
  }
  let res=issue(s,id,mark);
@@ -534,6 +544,13 @@ function fieldCommand(id,w){
  toast(w.label+' · '+result.message);
  if(result.marks){f.detailTeam=w.team;sound.click()}
 }
+function openRoster(scrollOnly){
+ const list=switchList(s,s.controlled);
+ if(!list.length){toast(s.squadIds?'No available squadmates':'No other units available');return false}
+ f.wheel={list,scrollOnly,squad:f.squadIndex,time:performance.now(),index:-1,x:0,y:0};
+ f.held=f.run=f.autoRun=false;f.trigger=0;
+ return true
+}
 function finishSwitch(){
  const w=f.wheel,u=s.controlled;
  f.wheel=null;
@@ -546,7 +563,7 @@ function finishSwitch(){
   if(!list.includes(next))return toast('Unit no longer available')
  }else{
   const seen=[...(f.visited||[]),u.id];
-  next=switchTarget(s,u,v)?.a||nearby(list,u,seen);
+  next=switchTarget(s,u,v)?.a||(s.squadIds?list.find(a=>!seen.includes(a.id))||list[0]:nearby(list,u,seen));
   if(!next)return toast('No nearby infantry · Hold Q for all units');
   f.visited=seen.includes(next.id)?[u.id]:seen
  }
@@ -636,11 +653,7 @@ function keydown(e){
  }
  if(f.wheel?.list)return;
  if(u&&e.code==='KeyQ'&&!f.wheel&&!f.frag){
-  const list=switchList(s,u);
-  if(!list.length)return toast('No other units available');
-  f.wheel={list,time:performance.now(),index:-1,x:0,y:0};
-  f.held=f.run=f.autoRun=false;f.trigger=0;
-  return
+  openRoster(false);return
  }
  if(e.code==='KeyV'&&!ARTILLERY&&!f.wheel&&!f.frag){
   if(u?.kind==='sniper'){
@@ -732,7 +745,7 @@ window.addEventListener('keyup',e=>{
   openedAt=null
  }
  if(keys.delete(e.code)&&s.client&&s.controlled&&movementKey(e.code))net.input();
- if(e.code==='KeyQ'&&f.wheel?.list)finishSwitch();
+ if(e.code==='KeyQ'&&f.wheel?.list&&!f.wheel.scrollOnly)finishSwitch();
  if(e.code==='KeyF')finishOrder();
  if(e.code==='KeyG')throwFrag()
 });
@@ -1005,10 +1018,10 @@ function field(u){
  html('weapon',mg?'<small>HILL 317  ·  MOUNTED MG</small><br><strong>MG</strong> &nbsp; HOLD TO FIRE': '<small>'+a.gun+'</small><br><strong>'+u.ammo+'</strong> &nbsp; / '+a.clip+' &nbsp; '+(u.swing>0?'KNIFE':u.reload>0?'RELOADING':!u.ammo?'EMPTY':scout&&u.cd>0&&u.fireAge<1.6?'CYCLING BOLT':'READY'));
  const detail=f.fieldGroup!=null?fieldTeam():(f.detailTeam||[]).filter(a=>a.hp>0&&!a.pilot&&a!==u&&s.men.includes(a));
  const status=missionStatus(s,detail),own=u.hp<u.max&&atBase(s,u)?'Healing at HQ':'';
- const summary=[f.fieldGroup!=null?'Group '+(f.fieldGroup+1):'',status,own].filter(Boolean).join(' · ');
+ const summary=[f.squadIndex>=0?'Squad '+(f.squadIndex+1):'',f.fieldGroup!=null?'Group '+(f.fieldGroup+1):'',status,own].filter(Boolean).join(' · ');
  html('squad',description(s,u)+(summary?'<div class="roleStatus">'+summary+'</div>':''));
  $('squad').style.opacity=f.ads>.6&&!active(f.wheel)?'.68':'1';
- html('fpkeys',scout?help+'　 <b>Z</b> Prone　 <b>F</b> Orders　 <b>N</b> Map　 <b>Q</b> Switch / hold for wheel　 <b>TAB</b> Command':'<b>F</b> Follow　 <b>Shift + F</b> Roles　 <b>TAB</b> Command　 <b>Q</b> Switch / hold for wheel　 <b>V</b> Sniper　 <b>N</b> Field orders　 <b>X</b> '+(f.autoRun?'Stop':'Auto-run')+'　 '+(tank?'':'<b>B</b> Knife　 ')+help+(!tank&&s.sides[0].smoke?(u.smoke>0?'　 Smoke in '+Math.ceil(u.smoke)+'s':'　 <b>E</b> Smoke'):'')+(ARTILLERY&&s.sides[0].radio?'　 <b>V</b> Artillery':''));
+ html('fpkeys',scout?help+'　 <b>Z</b> Prone　 <b>F</b> Orders　 <b>N</b> Map　 <b>Q</b> Switch · Scroll roster　 <b>TAB</b> Command':'<b>F</b> Follow　 <b>Shift + F</b> Roles　 <b>TAB</b> Command　 <b>Q</b> Switch · Scroll roster　 <b>V</b> Sniper　 <b>N</b> Field orders　 <b>X</b> '+(f.autoRun?'Stop':'Auto-run')+'　 '+(tank?'':'<b>B</b> Knife　 ')+help+(!tank&&s.sides[0].smoke?(u.smoke>0?'　 Smoke in '+Math.ceil(u.smoke)+'s':'　 <b>E</b> Smoke'):'')+(ARTILLERY&&s.sides[0].radio?'　 <b>V</b> Artillery':''));
  let showing=!!active(f.wheel);
  document.body.classList.toggle('ordering',showing);
  $('squadWheel').hidden=!showing;
@@ -1130,6 +1143,7 @@ function events(){
  if(!f.selected.length)f.focus=false
 }
 function run(dt){
+ if(f.wheel?.scrollOnly&&performance.now()>=f.wheel.until)f.wheel=null;
  if(!s.client&&fieldMap.overview&&f.screen==='battle')dt*=planningSpeed(s.level);
  else if(!s.client&&active(f.wheel)&&f.screen==='battle')dt*=.2;
  f.clock+=dt;
