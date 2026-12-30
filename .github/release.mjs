@@ -10,6 +10,44 @@ export function reviewed(pr,reviews,sha){
  const last=reviews.filter(r=>r.user?.id===owner&&['APPROVED','CHANGES_REQUESTED','DISMISSED'].includes(r.state)).at(-1);
  return last?.state==='APPROVED'&&last.commit_id===pr.head.sha
 }
+// Jason may release his own game PR after the same successful main-branch checks.
+// The explicit merge is the release decision; other contributors still need Jared's review.
+function delegated(pr,sha){
+ return valid(sha)&&!!pr.merged_at&&pr.base?.repo?.id===parent&&pr.base.ref==='main'&&
+  pr.merge_commit_sha===sha&&valid(pr.head?.sha)&&pr.head.repo?.id===fork&&
+  [owner,jason].includes(pr.user?.id)&&[owner,jason].includes(pr.merged_by?.id)
+}
+function addedTests(patch){
+ if(typeof patch!=='string')return false;
+ const lines=patch.split('\n');
+ const old=lines.filter(l=>l.startsWith('-')&&!l.startsWith('---'));
+ const next=lines.filter(l=>l.startsWith('+')&&!l.startsWith('+++'));
+ if(old.length!==1||next.length!==1)return false;
+ function testPaths(line){
+  const m=line.slice(1).match(/^\s*"test":\s*"(node --test(?: test\/[\w./-]+\.test\.mjs)+)"\s*,?\s*$/);
+  if(!m)return null;
+  const paths=m[1].slice('node --test '.length).split(' ');
+  return paths.every(p=>!p.split('/').includes('..'))?paths:null
+ }
+ const a=testPaths(old[0]),b=testPaths(next[0]);
+ return !!a&&!!b&&b.length>=a.length&&a.every((p,i)=>p===b[i])
+}
+async function gameOnly(pr,get){
+ // Deploy settings, dependency changes and trusted build scripts still require Jared.
+ // The one-page bound fails closed for unusually large PRs.
+ const files=await get(repo+'/pulls/'+pr.number+'/files?per_page=100');
+ if(!Array.isArray(files)||files.length===0||files.length>=100||
+    files.length!==pr.changed_files)return false;
+ function allowed(path,file){
+  if(path==='package.json')return file.status==='modified'&&addedTests(file.patch);
+  return typeof path==='string'&&(
+   /^[\w.-]+\.js$/.test(path)||path==='index.html'||path==='style.css'||
+   path==='README.md'||path==='CONTRIBUTING.md'||
+   /^(?:assets|test|blood|commander)\/[\w./-]+$/.test(path)
+  )&&!path.split('/').includes('..')
+ }
+ return files.every(f=>allowed(f.filename,f)&&(!f.previous_filename||allowed(f.previous_filename,f)))
+}
 export async function select(event,data,get){
  if(data.repository?.id!==parent)return;
  if(event==='workflow_dispatch'){
@@ -37,7 +75,13 @@ export async function select(event,data,get){
  for(const pr of pulls){
   if(!pr.merged_at||pr.merge_commit_sha!==sha||!Number.isSafeInteger(pr.number))continue;
   const reviews=await get(repo+'/pulls/'+pr.number+'/reviews?per_page=100');
-  if(reviews.length<100&&reviewed(pr,reviews,sha))return {target:'production',sha}
+  if(reviews.length>=100)continue;
+  if(reviewed(pr,reviews,sha))return {target:'production',sha};
+  const full=await get(repo+'/pulls/'+pr.number);
+  if(!delegated(full,sha))continue;
+  const last=reviews.filter(r=>r.user?.id===owner&&['APPROVED','CHANGES_REQUESTED','DISMISSED'].includes(r.state)).at(-1);
+  if(last?.state==='CHANGES_REQUESTED'&&last.commit_id===full.head.sha)continue;
+  if(await gameOnly(full,get))return {target:'production',sha}
  }
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
