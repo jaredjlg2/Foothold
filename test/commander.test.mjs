@@ -145,15 +145,12 @@ test('Squad slots 1-8 scope possession and infantry orders, leaving slot 9 for c
  c.pilot=9;assert.deepEqual(roster(s,a),[]);
  c.pilot=0;c.hp=0;assert.deepEqual(roster(s,a),[])
 });
-test('Scroll picker wraps, renews its two-second deadline and recognizes clicks off the ring',async()=>{
- const {scrollRoster,hoverRoster}=await import('../transfer.js');
- const w={list:[1,2,3],index:-1,scrollOnly:true};
- scrollRoster(w,-1,50);assert.equal(w.index,2);assert.equal(w.until,2050);
- scrollRoster(w,1,1800);assert.equal(w.index,0);assert.equal(w.until,3800);
- globalThis.innerWidth=710;globalThis.innerHeight=665;
- try{
-  hoverRoster(w,0,216);assert(w.outside);
-  hoverRoster(w,0,-216);assert(!w.outside);
-  hoverRoster(w,0,-108);assert(w.outside)
- }finally{delete globalThis.innerWidth;delete globalThis.innerHeight}
+test('Wheel up cycles through a mixed squad, skipping occupied and dead units',async()=>{
+ const {roster,nextSquadmate}=await import('../transfer.js');
+ const s=create(),[a,b,c,d]=army(s,0),tank=spawn(s,0,'tank',0,0);
+ s.squadIds=new Set([a.id,b.id,c.id,d.id,tank.id]);
+ b.hp=0;c.pilot=3;
+ const next=u=>nextSquadmate(roster(s,u),u);
+ assert.equal(next(a),d);assert.equal(next(d),tank);assert.equal(next(tank),a);
+ d.hp=tank.hp=0;assert.equal(next(a),undefined)
 });

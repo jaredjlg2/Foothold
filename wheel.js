@@ -53,7 +53,7 @@ export function radial(c,s,u,w){
   title(''+o.key,32,picked?'#704917':gold,12,700);c.restore()
  }
  c.beginPath();c.arc(0,0,78,0,tau);c.fillStyle='#121c1beb';c.fill();c.strokeStyle='#d6bc836b';c.stroke();
- title(sel?'RELEASE   F':'MOVE MOUSE',-17,gold,12);
+ title(w.scrollOrders?'LMB   ISSUE':sel?'RELEASE   F':'MOVE MOUSE',-17,gold,12);
  title(sel?sel.name:'Pick order',5,ivory,17,700);
  title('RMB   CANCEL',29,'#bac6bc',11);
  if(sel){
@@ -63,7 +63,7 @@ export function radial(c,s,u,w){
  let warn=!n?'No available troops':sel?.id==='focus'&&!m.target?.hp?'Aim at a visible enemy before opening orders':null;
  let solo=n===1&&['right','left'].includes(sel?.id);
  title(warn||(solo?'One soldier will flank without covering fire':sel?.hint)||'Point to an order, then release F',236,warn?'#ffb79e':ivory,17);
- title('SCROLL   '+(w.roles?'SQUAD':'TACTICAL')+' ORDERS     /     1 – 8   QUICK ORDERS',263,gold,12);
+ title(w.scrollOrders?'WHEEL DOWN   NEXT ORDER     /     WHEEL UP   SWITCH UNIT':'SCROLL   '+(w.roles?'SQUAD':'TACTICAL')+' ORDERS     /     1 – 8   QUICK ORDERS',263,gold,12);
  c.restore()
 }
 export function description(s,u){
