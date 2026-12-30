@@ -6,7 +6,6 @@ test/*.jpg
 .dev.vars*
 .env*
 Foothold.html
-Foothold-Ultra-V5.html
 Foothold-*-Comparison.html
 test/*-metrics.json
 test/*.log

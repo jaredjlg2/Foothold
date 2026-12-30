@@ -8,7 +8,7 @@ p.setDefaultTimeout(12000)
 const errors=[]
 p.on('pageerror',e=>{errors.push(e);console.log(e.message)})
 try{
-await p.goto(process.argv[2]||pathToFileURL('Foothold-Ultra-V5.html').href)
+await p.goto(process.argv[2]||pathToFileURL('Foothold.html').href)
 await p.waitForSelector('#deploy:enabled')
 assert.equal(await p.locator('[data-engine=v5]').getAttribute('aria-pressed'),'true')
 await p.check('#autoSwitch')

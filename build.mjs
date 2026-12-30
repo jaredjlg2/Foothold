@@ -23,7 +23,7 @@ function credits(md){
  const lines=['3D models under '+cc+'. Retrieved via '+library+' under '+odc+'.',adapted,md?rows.map(r=>'- '+r).join('\n'):'<ul>'+rows.map(r=>'<li>'+r+'</li>').join('')+'</ul>',
  'Surface textures and normal maps from '+ph+'. Adapted for real-time rendering.',assets.map(link).join(' · '),
  'Combat audio generated for Foothold with OpenAI Sound. The original effects reels were trimmed, normalized, converted to mono and split into 24 game cues. Foothold layers them with distance filtering, stereo positioning and synthesized accents.',
- 'Rendered with Three.js under the MIT License. See the embedded notice in Foothold-Ultra-V5.html.'];
+ 'Rendered with Three.js under the MIT License. See the embedded notice in Foothold.html.'];
  return lines.join(md?'\n\n':'<br><br>')
 }
 await writeFile('CREDITS.md','# Foothold • Val de Saire\n\n'+credits(true)+'\n');
@@ -31,8 +31,8 @@ let html=(await read('index.html')).replace('<!-- CREDITS -->',()=>credits(false
 let web=html;
 html=html.replace('<script>',()=>'<script type="application/json" id="cargo">'+JSON.stringify(cargo)+'</script><script>');
 const license=await read('node_modules/three/LICENSE');
-await writeFile('Foothold-Ultra-V5.html',html+'\n<!-- Three.js\n'+license+'\n-->\n');
-console.log('Built offline Foothold-Ultra-V5.html');
+await writeFile('Foothold.html',html+'\n<!-- Three.js\n'+license+'\n-->\n');
+console.log('Built offline Foothold.html');
 await mkdir('work/site/assets',{recursive:true});
 const manifest={};
 for(let file of Object.keys(cargo)){
