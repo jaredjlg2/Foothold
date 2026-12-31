@@ -142,7 +142,7 @@ export class Match{
    return setRallyPoint(s,k,m.ids,m.x,m.z)
   }
   if(m.op==='train'&&[...units,...support].includes(m.kind)){
-   return train(s,k,m.kind,p.id,m.site)?spec[m.kind].name+' queued':reason(s,k,m.kind)||'Cannot queue that unit'
+   return train(s,k,m.kind,p.id,m.site)?spec[m.kind].name+' queued':reason(s,k,m.kind,m.site)||'Cannot queue that unit'
   }
   if(m.op==='build'&&buildings.includes(m.kind)&&validPoint(s,m)){
    return build(s,k,m.kind,m.x,m.z,p.id,m.facing)?spec[m.kind].name+' under construction':canPlace(s,k,m.kind,m.x,m.z,m.facing)

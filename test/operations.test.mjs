@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as M from '../sim.js';
 import {route,refresh} from '../navigation.js';
 import {fieldScale,worldPoint,sendTeam} from '../maporders.js';
-import {issueCommand} from '../commander-orders.js';
+import {issueCommand,trainingSite} from '../commander-orders.js';
 import {Match} from '../match.js';
 import {receive} from '../netstate.js';
 
@@ -421,4 +421,45 @@ test('Multiplayer boarding, driver ownership and dismount snapshots',()=>{
  m.action(2,{op:'unload',truck:t.id});assert.equal(loadCount(t),1);
  m.action(1,{op:'unload',truck:t.id});
  receive(c,m.frame(0),1);assert.ok(c.men.some(u=>u.id===a.id));assert.equal(loadCount(t),0)
+});
+
+test('Forward Barracks keeps its rally queue when deselected and deploys at its own exit',()=>{
+ const s=quiet(),hq=M.hq(s,0);
+ s.sides[0].sup=s.sides[0].fuel=2000;
+ s.points[5].owner=0;
+ assert.ok(M.build(s,0,'barracks',-17,157));
+ assert.ok(M.build(s,0,'barracks',-70,84));
+ const [rear,front]=M.bases(s,0,'barracks');
+ M.setRallyPoint(s,0,[front.id],-70,52);
+ assert.match(M.reason(s,0,'rifle',front.id),/construction/);
+ advance(s,10);
+ assert.equal(trainingSite([hq],'rifle',front),hq);
+ assert.equal(trainingSite([rear],'assault',front),rear);
+ for(const kind of ['rifle','assault','rocket','sniper']){
+  const site=trainingSite([],kind,front);
+  assert.equal(site,front);
+  assert.ok(M.train(s,0,kind,undefined,site.id))
+ }
+ const balance=s.sides[0].sup;
+ assert.equal(trainingSite([front],'rifle',front),front);
+ assert.ok(!M.train(s,0,'rifle',undefined,front.id));
+ assert.equal(s.sides[0].sup,balance);
+ assert.equal(hq.queue.length+rear.queue.length,0);
+ advance(s,5.1);
+ const rifle=s.men[0];
+ assert.equal(rifle.kind,'rifle');assert.ok(M.dist(front,rifle)<8);
+ assert.equal(rifle.order.z,52);
+ advance(s,6);
+ assert.ok(M.dist(front,s.men[1])<8);assert.ok(rifle.z<65);
+ M.setRallyPoint(s,0,[front.id],front.x,front.z);
+ assert.equal(trainingSite([],'rifle',front),undefined);
+ assert.ok(M.train(s,0,'rifle'));assert.equal(hq.queue.length,1)
+});
+test('Online rifle orders stay at the requested friendly Barracks',()=>{
+ const m=duel(),s=m.s,hq=M.hq(s,0),b={...hq,id:s.next++,kind:'barracks',queue:[]};
+ s.bases.push(b);s.sides[0].sup=1000;
+ m.action(1,{op:'train',kind:'rifle',site:b.id});
+ assert.equal(b.queue.length,1);
+ b.hp=0;m.action(1,{op:'train',kind:'rifle',site:b.id});
+ assert.equal(hq.queue.length,0)
 });
