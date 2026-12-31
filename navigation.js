@@ -36,8 +36,12 @@ export const near=(s,x,z)=>s.cells[Math.floor(z/12)*100+Math.floor(x/12)]||[];
 export function route(s,u,dest){
  const {X,Z}=s,W=X+1,H=Z+1,N=W*H;
  const coord=i=>({x:(i%W)*2-X,z:Math.floor(i/W)*2-Z});
- let pad=u.r+.085,key=u.kind==='tank'?'armor':'foot',grid=s.grids[key];
- const barriers=key==='armor'?(s.grids.gates??=s.routeBlocks.concat(s.tankGates||[],s.rooms)):s.routeBlocks;
+ // The two-metre grid can skip a thin doorway or wall. Route reinforcements
+ // around completed bases, keeping normal infantry orders free to enter them.
+ const key=u.kind==='tank'?'armor':dest.rally?'rally':'foot';
+ const barriers=key==='armor'?(s.grids.gates??=s.routeBlocks.concat(s.tankGates||[],s.rooms)):
+  key==='rally'?(s.grids.baseBlocks??=s.routeBlocks.concat(s.rooms.filter(r=>r.owner))):s.routeBlocks;
+ let pad=u.r+.085,grid=s.grids[key];
  const clear=(a,b)=>blood?blood.clear(s,barriers,a,b,pad):!barriers.some(o=>rayBox(a.x,a.z,b.x-a.x,b.z-a.z,o,pad)<1);
  if(clear(u,dest))return [dest];
  if(!grid){

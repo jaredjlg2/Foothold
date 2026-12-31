@@ -204,19 +204,35 @@ export function artillery(s,k,x,z){
 }
 function finish(s,b,q){
  if(spec[q.kind].tech){s.sides[b.side][spec[q.kind].tech]=true;message(s,b.side,spec[q.kind].name+' operational');return true}
- let r=spec[q.kind].r;
+ const r=spec[q.kind].r,point=b.rallyPoint;
+ const facing=point?heading(b,point):s.ffa?angle(b.side):b.side?Math.PI:0;
+ let exit,attempts=0;
  for(let i=0;i<90;i++){
-  let a=(s.ffa?angle(b.side):b.side?Math.PI:0)+i*2.4,l=Math.max(b.w,b.d)/2+r+.5+i*.07,x=b.x+Math.sin(a)*l,z=b.z-Math.cos(a)*l;
+  const a=facing+i*2.4,dx=Math.sin(a),dz=-Math.cos(a);
+  // Start outside the exit facing the rally point, trying other sides if crowded.
+  const l=point?Math.min((b.w/2+r+.65)/Math.abs(dx),(b.d/2+r+.65)/Math.abs(dz))+i*.07:
+   Math.max(b.w,b.d)/2+r+.5+i*.07;
+  const x=b.x+dx*l,z=b.z+dz*l;
+  if(point&&s.rooms.some(room=>inside(x,z,room,r+.2)))continue;
   if(Math.abs(x)>=s.X||Math.abs(z)>=s.Z||s.blocks.some(o=>inside(x,z,o,r+.2))||s.men.some(u=>dist({x,z},u)<u.r+r))continue;
-  const u=spawn(s,b.side,q.kind,x,z);
-  if(b.rallyPoint){
-   const leg=order(s,u,b.rallyPoint.x,b.rallyPoint.z);
-   leg.byMap=true;
-   if(s.leads)u.humanOrder=true
-  }
-  s.scores.finish(q,u);s.sides[b.side].trained++;message(s,b.side,spec[q.kind].name+' deployed');return true
+  if(!point){exit={x,z};break}
+  // A physically empty gap may still be a dead end for a tank. Check a
+  // bounded number of exits and keep the closest approach for blocked flags.
+  const candidate={x,z,kind:q.kind,r};
+  const path=route(s,candidate,{...point,rally:true});
+  const remaining=dist(path.at(-1)||candidate,point);
+  if(!exit||remaining<exit.remaining)exit={x,z,path,remaining};
+  if(remaining<2||++attempts>=6)break
  }
- return false
+ if(!exit)return false;
+ const u=spawn(s,b.side,q.kind,exit.x,exit.z);
+ if(point){
+  const leg=order(s,u,point.x,point.z);
+  leg.rally=leg.byMap=true;
+  if(leg.x===point.x&&leg.z===point.z){u.path=exit.path;u.repath=3.8}
+  if(s.leads)u.humanOrder=true
+ }
+ s.scores.finish(q,u);s.sides[b.side].trained++;message(s,b.side,spec[q.kind].name+' deployed');return true
 }
 export function message(s,k,text){
  if(s.leads)s.events.push({type:'msg',team:k,text});

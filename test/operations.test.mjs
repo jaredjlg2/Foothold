@@ -1,3 +1,4 @@
+import {useBlood} from '../engine.js';
 import {terrainAt,paceAt,concealment,hiddenByGrass} from '../biomes.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -355,4 +356,27 @@ test('Online rally points are team-only, validated, and clear on clients',()=>{
  assert.ok(!m.frame(1).bases.find(o=>o.id===a.id).rallyPoint);
  m.action(1,{...cmd,x:a.x,z:a.z});
  receive(c,m.frame(0),1);assert.ok(!M.hq(c,0).rallyPoint)
+});
+
+for(const blood of [false,true])test('Rally routes clear a packed base in both directions · '+(blood?'Blood':'JS'),t=>{
+ useBlood(blood);t.after(()=>useBlood(false));
+ const s=quiet();s.t=M.ARMOR_UNLOCK;
+ s.sides[0].sup=s.sides[0].fuel=20000;
+ for(const [kind,x,z] of [['barracks',-13,156],['motor',14,155],['supply',0,148],['supply',-13,145]]){
+  assert.ok(M.build(s,0,kind,x,z))
+ }
+ advance(s,20);
+ for(const b of M.bases(s,0).filter(M.canRally)){
+  const kind={hq:'rifle',barracks:'assault',motor:'tank'}[b.kind];
+  for(const x of [-28,-13,0,14,29])for(const z of [122,179]){
+   s.men=[];
+   M.setRallyPoint(s,0,[b.id],x,z);
+   assert.ok(M.train(s,0,kind,undefined,b.id));
+   b.queue[0].left=0;
+   advance(s,24);
+   const u=s.men[0];
+   assert.ok(u&&M.dist(u,{x,z})<3,kind+' stalled going to '+x+', '+z);
+   assert.ok(!u.order)
+  }
+ }
 });
