@@ -55,7 +55,7 @@ test('A Six Roads majority drains all five rivals, eliminates only those out of 
 });
 for(const map of ['pass','canal','six'])test(map+' has clear starts, reachable sectors and correctly scaled map orders',()=>{
  const s=M.create(1,79,0,true,map);
- assert.ok(s.X>=240&&s.Z>=280);assert.equal(s.points.length,map==='six'?15:13);
+ assert.ok(s.X>=240&&s.Z>=280);assert.equal(s.points.length,map==='six'?27:17);
  const scale=fieldScale(s);
  assert.ok(M.dist(worldPoint({x:s.X*scale,y:-s.Z*scale},s),{x:s.X,z:-s.Z})<1e-6);
  const armor=s.sides.map((_,k)=>({...M.army(s,k)[s.ffa?5:4],kind:'tank',r:M.spec.tank.r}));
@@ -718,3 +718,33 @@ test('Ridge defenders find a real facade door and avoid the stairs',()=>{
  sendTeam(s,[u],r,{mission:'defend'});advance(s,16);
  assert.ok(u.crouch&&M.inside(u.x,u.z,r)&&!u.deck)
 });
+
+for(const map of ['saire','ridge','canal','pass','fort','delta','six','crown','estuary']){
+ test(map+' gives each team equal access to an extra fuel and supply pair',()=>{
+  const s=M.create(1,79,0,true,map),added=s.points.filter(p=>p.sector!=null);
+  assert.equal(added.length,s.sides.length*2);assert.equal(s.major.length,3);
+  const lengths={};
+  for(const p of added){
+   const home=M.hq(s,p.sector),distance=M.dist(home,p);
+   lengths[p.code]??=distance;
+   assert.ok(Math.abs(lengths[p.code]-distance)<.01);
+   assert.ok(p.aux&&p.owner===-1&&distance>55);
+   assert.ok(!s.points.some(a=>a!==p&&M.dist(a,p)<2*M.CAP));
+   assert.ok(!s.blocks.some(b=>M.inside(p.x,p.z,b,4)));
+   assert.ok(!['lake','ford'].includes(terrainAt(s,p)));
+   for(const kind of ['rifle','tank']){
+    const unit={...M.army(s,p.sector)[0],kind,r:M.spec[kind].r};
+    assert.ok(M.dist(route(s,unit,p).at(-1)||unit,p)<5,p.name+' '+kind)
+   }
+  }
+  s.men=[];s.aiBuy=s.aiOrders=Infinity;
+  for(const p of added)M.spawn(s,p.sector,'rifle',p.x,p.z);
+  advance(s,5);
+  for(const p of added)assert.equal(p.owner,p.sector);
+  for(const k of s.sides.keys()){
+   const rates=M.income(s,k);
+   assert.ok(Math.abs(rates.sup-3.8)<.001&&Math.abs(rates.fuel-.7)<.001);
+   assert.equal(s.sides[k].tickets,720)
+  }
+ })
+}

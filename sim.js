@@ -1,7 +1,7 @@
 import {defendInside} from './room-defense.js';
 import {sculpt} from './relief.js';
 import {vehicle,boarding,unload,aboardCount} from './transport.js';
-import {isFFA,arenaTerrain} from './frontiers.js';
+import {isFFA,arenaTerrain,extraCaches} from './frontiers.js';
 import {landscape,paceAt,terrainAt,concealment,hiddenByGrass} from './biomes.js';
 import {defendRoom,prepare,TOWER_LIMIT,towerLoad,roomAt,roomHit,ladderNear,climbStep,touchesPanel} from './interiors.js';
 import {ruinWalls} from './ruins.js';
@@ -79,7 +79,7 @@ export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occ
  s.props=s.props.flatMap(ruinWalls);sculpt(s);landscape(s);prepare(s);
  s.fragile=s.props.filter(o=>o.breakId);
  s.tankGates=ridge?trenchBays.filter(c=>c.ramp&&!c.step).map(c=>({x:c.x,z:c.z,w:4,d:4})):[];
- s.points=(region?region.flags:ffa?sectors:ridge?ridgeFlags:flags).map(p=>({...p,owner:-1,value:0}));s.major=s.points.filter(p=>!p.aux);s.smokes=[];
+ s.points=(region?region.flags:ffa?sectors:ridge?ridgeFlags:flags).concat(extraCaches(s.map)).map(p=>({...p,owner:-1,value:0}));s.major=s.points.filter(p=>!p.aux);s.smokes=[];
  for(let side=0;side<s.intel.length;side++){
   let d=side?-1:1;
   s.sides.push({sup:290,fuel:52,radio:false,smoke:false,skirts:false,ap:false,cool:0,tickets:TICKETS,lost:0,kills:0,built:0,trained:0});
@@ -1200,6 +1200,7 @@ function sixPlan(s,k,force,level){
  const danger=foes.find(u=>dist(u,home)<39);
  const enemy=s.bases.filter(b=>b.kind==='hq'&&b.hp>0&&b.side!==k).sort(nearest)[0];
  const flags=s.major.filter(p=>p.owner!==k||p.contested).sort(nearest);
+ const caches=s.points.filter(p=>p.sector===k&&(p.owner!==k||p.contested));
  const depot=s.points[3+k],attack=s.t>185-30*level&&enemy;
  for(const [i,u] of force.entries()){
   let target=danger&&(i<3||dist(u,home)<55)?danger:null;
@@ -1209,8 +1210,11 @@ function sixPlan(s,k,force,level){
    if(u.order?.target!==target)order(s,u,target.x,target.z,target);
    continue
   }
+  // The two resource scouts take the original sites first.
   const yard=s.points[9+k];
-  const point=i===0&&(depot.owner!==k||depot.contested)?depot:i===2&&yard.owner!==k?yard:flags[0];
+  let point=flags[0];
+  if(i===0)point=depot.owner!==k||depot.contested?depot:caches.find(p=>p.code==='S')||point;
+  if(i===2)point=yard.owner!==k?yard:caches.find(p=>p.code==='F')||point;
   if(!point||u.order&&dist(u,u.order)>6&&u.order.target?.hp!==0)continue;
   const goal=u.kind==='sniper'?{x:point.x*.73+home.x*.27,z:point.z*.73+home.z*.27}:point;
   if(dist(u,goal)>7)order(s,u,goal.x+s.random()*6-3,goal.z+s.random()*6-3)
@@ -1258,8 +1262,8 @@ function fieldPlan(s,k,force,level){
  }
  if(!available.length)return;
  // Send one nearby scout to a local cache while the main groups advance.
- if(available.length>=8&&s.t<95&&!s.major.some(p=>p.contested)){
-  const cache=s.points.find(p=>p.aux&&p.owner!==k&&dist(home,p)<s.HQ&&
+ if(available.length>=8&&!s.major.some(p=>p.contested)){
+  const cache=s.points.find(p=>p.aux&&(s.t<95||p.sector===k)&&p.owner!==k&&dist(home,p)<s.HQ&&
    available.some(u=>u.kind==='rifle'&&dist(u,p)<90));
   if(cache)assign(cache,1,u=>u.kind==='rifle'?0:100,u=>post(u,cache))
  }
