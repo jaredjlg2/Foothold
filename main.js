@@ -973,11 +973,28 @@ $('flags').oncontextmenu=e=>{
 };
 $('village').onclick=()=>reset(true,true,true);$('deploy').onclick=()=>reset();$('frontline').onclick=()=>reset(true,true);$('manual').onclick=()=>pause(true);
 $('all').onclick=()=>select(army(s,0));$('possess').onclick=toggle;$('pause').onclick=()=>pause();
+function unfinishedSolo(){
+ return !s.client&&!s.over&&(f.screen==='battle'||f.screen==='paused'&&f.previous==='battle')
+}
+window.addEventListener('beforeunload',e=>{
+ if(!unfinishedSolo())return;
+ e.preventDefault();e.returnValue=true
+});
+function discardBattle(action){
+ return !unfinishedSolo()||confirm(action+'? You will lose this battle and its '+fmt(s.t)+' of progress.')
+}
 $('resume').onclick=resume;$('restart').onclick=()=>{
- if(!s.client){reset(true,f.front,f.town);return}
+ if(!s.client){
+  if(discardBattle('Restart from the beginning'))reset(true,f.front,f.town);
+  return
+ }
  if(s.over)net.send('regroup');
  else if(confirm('End this match for everyone and show the final scores?'))net.send('finish')
-};$('exit').onclick=()=>s.client?net.quit():reset(false);
+};
+$('exit').onclick=()=>{
+ if(s.client)net.quit();
+ else if(discardBattle('Return to the main menu'))reset(false)
+};
 $('audio').onclick=()=>{sound.toggle();write('audio',sound.mute?'SOUND OFF':'SOUND ON')};
 function line(ctx,x,y,X,Y,color,w=1){ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=w;ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.stroke()}
 function circle(ctx,x,y,r,color,w=1,start=0,end=PI*2){
