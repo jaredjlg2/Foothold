@@ -29,7 +29,7 @@ export const spec={
  engineer:{name:'Engineer',gun:'Field carbine',price:75,fuel:5,hp:95,speed:4.45,r:.4,range:34,damage:28,delay:.32,clip:12,reload:2.1,time:8,from:'barracks',tip:'Build a watchtower or MG nest within 10 m anywhere on dry open ground. Stay nearby to build twice as fast. H for nest, Y for tower in first person.'},
  plane:{name:'Striker',gun:'Wing guns',price:275,fuel:95,hp:98,speed:28,r:1.65,range:80,damage:18,delay:.098,clip:32,reload:4,time:21,from:'hq',tip:'One light aircraft per team. Automatic low flight. Mouse steers, W boosts, S slows, A/D turn. Strafe with left click. Vulnerable to small arms. Cannot capture.'},
  transport:{name:'Transport',gun:'Unarmed truck',price:135,fuel:35,hp:210,speed:12,r:1.65,range:0,damage:0,delay:1,clip:0,reload:0,time:12,from:'barracks',tip:'Carries 5 infantry. Select troops and right-click this truck to board. U unloads. Unarmed and vulnerable to rifle fire. Limit 2.'},
- tank:{name:'Medium tank',gun:'M4 Sherman · 75 mm',price:240,fuel:85,hp:490,speed:6.7,r:1.73,range:77,damage:171,delay:.6,clip:1,reload:3.95,time:22,from:'motor',tip:'Strong front armor. Use infantry to guard its flanks. Repair near HQ.'},
+ tank:{name:'Medium tank',gun:'M4 Sherman · 75 mm',price:300,fuel:85,hp:490,speed:6.7,r:1.73,range:77,damage:171,delay:.6,clip:1,reload:3.95,time:22,from:'motor',tip:'Strong front armor, slow turret (50°/s). Use infantry to guard its flanks. Repair near HQ.'},
  hq:{name:'Headquarters',hp:1650,w:10,d:8,h:5,building:true},
  supply:{name:'Supply depot',hp:445,w:6,d:5,h:3.1,price:90,fuel:0,building:true,time:8,tip:'+2 supplies and +0.3 fuel per second. Two per side.'},
  barracks:{name:'Barracks',hp:580,w:9,d:5.8,h:4,price:110,fuel:0,building:true,time:9,tip:'Trains infantry, MG teams, engineers and transports. Set a rally point to use this Barracks for reinforcements.'},
@@ -974,6 +974,14 @@ function recover(s,u,dt){
  const t=Math.min(1,r.elapsed/spec[u.kind].time);
  u.hp=t>=1-1e-9?u.max:r.start+(u.max-r.start)*t*(.35+.65*t)
 }
+// Turn along the shortest arc. Both axes move concurrently, including during reload.
+export function traverseTank(u,yaw,pitch,dt){
+ const delta=yaw-u.angle,turn=Math.atan2(Math.sin(delta),Math.cos(delta));
+ const rise=pitch-u.pitch,step=dt*Math.PI/180;
+ u.angle+=clamp(turn,-50*step,50*step);
+ u.pitch+=clamp(rise,-22*step,22*step);
+ return Math.abs(turn)<=50*step+.008&&Math.abs(rise)<=22*step+.008
+}
 function guardArea(s,u,anchor,v,dt){
  const threat=v?.hp>0&&!v.building&&sight(s,{...u,height:1.61},v)?v:null;
  let p=u.post;
@@ -994,7 +1002,7 @@ function guardArea(s,u,anchor,v,dt){
    const yaw=heading(u,step),l=Math.min(dist(u,step),dt*spec[u.kind].speed*(u.suppressed>0?.48:.94));
    if(travel(s,u,l*Math.sin(yaw),-l*Math.cos(yaw))<l*.1)p.stuck=(p.stuck||0)+dt;
    else p.stuck=0;
-   if(!threat)u.angle=yaw
+   if(!threat&&u.kind!=='tank')u.angle=yaw
   }
   if(!step||p.stuck>1.5){p.x=u.x;p.z=u.z;moving=false}
  }
@@ -1135,9 +1143,11 @@ function updateBot(s,u,dt){
  }else if(u.kind!=='transport'&&!defending&&!(u.deck&&roomAt(s,u)?.tower)&&maneuver(s,u,v,dt))return;
  if(local&&v?.building)v=null;
  if(v&&v.hp>0&&!obscured(s,u,v)){
-  let d=dist(u,v);u.angle=heading(u,v);u.pitch=Math.atan2(feet(s,v)+(v.building?1.5:eye(v)*.78)-feet(s,u)-eye(u),d);
+  const d=dist(u,v),yaw=heading(u,v),pitch=Math.atan2(feet(s,v)+(v.building?1.5:eye(v)*.78)-feet(s,u)-eye(u),d);
+  const aligned=u.kind!=='tank'||traverseTank(u,yaw,pitch,dt);
+  if(u.kind!=='tank'){u.angle=yaw;u.pitch=pitch}
   if(d<=1.44&&u.kind!=='tank'&&v.kind!=='tank'&&!v.building&&u.meleeWait<=0&&closeTarget(s,u,false)&&melee(s,u))return;
-  autoFire(s,u,v,d);
+  if(aligned)autoFire(s,u,v,d);
   const closing=needsGrenade(u,v)&&u.order?.target===v&&d>grenadeRange(u);
   const trailing=u.order?.mission==='escort'&&dist(u,u.order)>8;
   if(u.sideStep&&u.moving)return;
@@ -1167,7 +1177,10 @@ function updateBot(s,u,dt){
  let pace=u.task?.id==='follow'?(dist(u,u.task.leader)>8?1.48:1.08):u.task&&u.order.move?1:.84;
  if(u.task&&(u.task.leader.pilot||u.task.leader===s.controlled)&&(s.leads?.[u.side]||s.lead).rank>=3&&!(s.leads?.[u.side]||s.lead).shock)pace*=1.2;
  let a=heading(u,p),l=Math.min(d,dt*spec[u.kind].speed*pace*(u.disabledUntil>s.t?.52:1)*(u.suppressed>0?.38:1));
- if(!v||v.hp<=0){u.angle=a;u.pitch=0}
+ if(!v||v.hp<=0){
+  if(u.kind==='tank')traverseTank(u,a,0,dt);
+  else{u.angle=a;u.pitch=0}
+ }
  const descending=u.deck>0;
  if(travel(s,u,l*Math.sin(a),-l*Math.cos(a))<l*.1){
   u.repath=Math.min(.52,u.repath);u.blockedTime=(u.blockedTime||0)+dt;

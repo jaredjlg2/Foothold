@@ -1,5 +1,5 @@
 import {emplaced} from './ridge.js';
-import {fly,clamp,army,command,travel,spec,posture,shoot,dist,ground,eye} from './sim.js';
+import {traverseTank,fly,clamp,army,command,travel,spec,posture,shoot,dist,ground,eye} from './sim.js';
 
 export const damp=(a,b,rate,dt)=>b+(a-b)*Math.exp(-rate*dt);
 const modes={
@@ -22,7 +22,7 @@ export function changeZoom(f,step){
 // Magnification is a ratio of projected sizes, not a division of angles.
 export const scopeFov=zoom=>360/Math.PI*Math.atan(Math.tan(37*Math.PI/180)/zoom);
 export function readyHands(f){
- Object.assign(f,{rise:0,drift:0,pull:0,push:0,strafe:0,sprint:0,pace:0,step:0,travelX:0,travelZ:0,
+ Object.assign(f,{tankYaw:null,tankPitch:null,rise:0,drift:0,pull:0,push:0,strafe:0,sprint:0,pace:0,step:0,travelX:0,travelZ:0,
   held:false,autoRun:false,eject:false,fresh:false,run:false,aim:false,ads:0,trigger:0,hurt:0,kick:0,flash:0,shake:0,incomingHits:[],swayX:0,swayY:0,
   boltAge:10,zoom:4,scopeRead:null,steady:false,breath:0,breathYaw:0,bob:0,surge:0,sideStep:0,heave:0,tilt:0,roll:0,stride:0,brake:0,focus:0,grenadeRaise:0,ringing:0,shock:0,pressure:0,stepCount:0,draw:1,throwTime:0,nextFly:0,tossedFrag:false})
 }
@@ -32,7 +32,10 @@ export function releaseUnit(u){
 export function look(f,u,dx,dy){
  let k=.00212*(f.sensitivity??1)*(1-f.ads*(u.kind==='sniper'?.824:u.kind==='tank'?.68:.49))*(u.kind==='tank'?.8:1);
  if(u.kind==='sniper')k*=1-f.ads*(1-4/(f.zoom||4));
- u.angle+=dx*k;u.pitch=clamp(u.pitch-dy*k,u.kind==='tank'?-.36:-1.32,u.kind==='tank'?.47:1.3);
+ if(u.kind==='tank'){
+  f.tankYaw=clamp((f.tankYaw??u.angle)+dx*k,u.angle-Math.PI,u.angle+Math.PI);
+  f.tankPitch=clamp((f.tankPitch??u.pitch)-dy*k,-.36,.47)
+ }else{u.angle+=dx*k;u.pitch=clamp(u.pitch-dy*k,-1.32,1.3)}
  if(u.kind==='plane')u.pitch=clamp(u.pitch,-.96,.24);
  f.swayX=clamp(f.swayX-dx*k*.19,-.047,.047);f.swayY=clamp(f.swayY+dy*k*.16,-.042,.042)
 }
@@ -68,6 +71,7 @@ export function recoil(f,u,mg=false){
  return true
 }
 export function drive(s,f,u,keys,dt){
+ if(u.kind==='tank')traverseTank(u,f.tankYaw??u.angle,f.tankPitch??u.pitch,dt);
  if(u.kind==='plane'){
   u.angle+=(+keys.has('KeyD')-keys.has('KeyA'))*1.6*dt;
   u.pitch=clamp(u.pitch,-.96,.24);

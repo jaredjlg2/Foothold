@@ -1,3 +1,4 @@
+import {look,drive,readyHands} from '../combat.js';
 import {boardTeam,loadCount,unload} from '../transport.js';
 import {useBlood} from '../engine.js';
 import {terrainAt,paceAt,concealment,hiddenByGrass} from '../biomes.js';
@@ -639,4 +640,31 @@ test('Massed rifle fire can down low aircraft during a single pass',()=>{
   M.order(s,p,0,-100);advance(s,6.25);if(p.hp<=0)down++
  }
  assert.ok(down>=5&&down<15)
+});
+
+test('Tank works charges 300 supplies and 85 fuel per tank',()=>{
+ const s=quiet(),a=s.sides[0];a.sup=a.fuel=1500;
+ assert.ok(M.build(s,0,'motor',18,157));advance(s,19);
+ a.sup=299;a.fuel=85;assert.ok(!M.train(s,0,'tank'));
+ a.sup=300;assert.ok(M.train(s,0,'tank'));assert.equal(a.sup,0);assert.equal(a.fuel,0)
+});
+test('Mouse input and server input both respect the turret traverse speed',()=>{
+ const s=quiet(),u=M.spawn(s,0,'tank',0,0),f={};readyHands(f);
+ look(f,u,1500,-500);assert.equal(u.angle,0);
+ const m=duel(),tank=M.spawn(m.s,0,'tank',0,0);
+ m.action(1,{op:'take',rev:1,unit:tank.id});
+ m.action(1,{op:'input',unit:tank.id,angle:f.tankYaw,pitch:f.tankPitch,keys:0});
+ assert.equal(tank.angle,0);
+ for(let i=0;i<16;i++){drive(s,f,u,new Set(),1/32);m.step(1/32)}
+ for(const t of [u,tank]){
+  assert.ok(Math.abs(t.angle-25*Math.PI/180)<.001);
+  assert.ok(Math.abs(t.pitch-11*Math.PI/180)<.001)
+ }
+ u.angle=Math.PI-.01;assert.ok(M.traverseTank(u,-Math.PI+.01,u.pitch,1/32))
+});
+test('An AI tank waits for the gun to face a flanking enemy',()=>{
+ const s=quiet(),u=M.spawn(s,0,'tank',0,0),v=M.spawn(s,1,'tank',30,0);
+ v.cd=99;u.cd=0;advance(s,1);
+ assert.ok(u.angle>.5&&u.angle<1);assert.equal(u.ammo,1);
+ advance(s,1.25);assert.ok(u.reload>0)
 });
