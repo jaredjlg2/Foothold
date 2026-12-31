@@ -1,5 +1,5 @@
 // The Val de Saire front. Roads, crossings and occupied footprints are shared by the renderer and navigation.
-export const X=168,Z=196,HQ=161,RIVER=57,CAP=9.6,LIMIT=30,BUILD=32;
+export const X=168,Z=196,HQ=161,RIVER=57,CAP=9.6,LIMIT=200,BUILD=32;
 export const bridges=[-144,-72,0,72,144];
 export const flags=[
  {x:-106,z:-6,code:'A',name:'Saint-Roch',sup:2,fuel:0},

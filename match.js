@@ -120,11 +120,11 @@ export class Match{
    if(Array.isArray(m.ids)&&m.ids.length<=s.limit)return boardTeam(s,k,truck,available(s,k).filter(a=>m.ids.includes(a.id)),p.id);
    return
   }
-  if(m.op==='garrison'&&Array.isArray(m.ids)&&m.ids.length<=30&&validPoint(s,m)){
+  if(m.op==='garrison'&&Array.isArray(m.ids)&&m.ids.length<=s.limit&&validPoint(s,m)){
    return garrison(s,k,available(s,k).filter(a=>m.ids.includes(a.id)),m,p.id)
   }
   const here=m.mission==='defend'&&m.here===true;
-  if(m.op==='order'&&Array.isArray(m.ids)&&m.ids.length<=30&&(validPoint(s,m)||m.halt===true||here)){
+  if(m.op==='order'&&Array.isArray(m.ids)&&m.ids.length<=s.limit&&(validPoint(s,m)||m.halt===true||here)){
    const selected=available(s,k).filter(a=>m.ids.includes(a.id));
    const target=[...s.men,...s.bases].find(a=>a.id===m.target&&a.side!==k&&a.hp>0);
    const mission=['armor','infantry','retreat','escort','defend'].includes(m.mission)?m.mission:null;

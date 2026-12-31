@@ -463,3 +463,32 @@ test('Online rifle orders stay at the requested friendly Barracks',()=>{
  b.hp=0;m.action(1,{op:'train',kind:'rifle',site:b.id});
  assert.equal(hq.queue.length,0)
 });
+
+test('Each company independently reserves 200 slots including passengers and queued units',()=>{
+ for(const map of ['saire','six']){
+  const s=M.create(1,79,0,true,map);
+  assert.equal(s.limit,200);
+  assert.equal(s.sides.length,map==='six'?6:2);
+  for(const [k,side] of s.sides.entries()){
+   side.sup=5000;
+   const t=M.spawn(s,k,'transport',0,0);
+   t.cargo=[{kind:'rifle',side:k,hp:100}];
+   for(let n=M.army(s,k).length;n<198;n++)M.spawn(s,k,'rifle',0,0);
+   assert.ok(M.train(s,k,'rifle'));
+   const before=side.sup;
+   assert.equal(M.reason(s,k,'rifle'),'Company at capacity');
+   assert.ok(!M.train(s,k,'rifle'));assert.equal(side.sup,before);
+   M.army(s,k)[0].hp=0;
+   assert.ok(M.train(s,k,'rifle'))
+  }
+ }
+});
+test('Online commanders can move and halt a full 200-unit company',()=>{
+ const m=duel(),s=m.s;
+ for(let n=M.army(s,0).length;n<200;n++)M.spawn(s,0,'rifle',n%20,Math.floor(n/20));
+ const team=M.army(s,0),ids=team.map(a=>a.id);
+ m.action(1,{op:'order',ids,x:30,z:40,fast:true});
+ assert.equal(team.filter(a=>a.order?.move).length,200);
+ m.action(1,{op:'order',ids,halt:true});
+ assert.ok(team.every(a=>!a.order));
+});

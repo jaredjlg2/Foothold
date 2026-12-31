@@ -145,7 +145,7 @@ export class Fireteam extends DurableObject{
   if(this.seats.get(p.id)!==p)return;
   const now=Date.now();p.seen=now;
   if(now-p.window>=1000){p.window=now;p.count=0}
-  if(typeof str!=='string'||str.length>1500||++p.count>115)return this.disconnect(p,'Too many commands.');
+  if(typeof str!=='string'||str.length>4096||++p.count>115)return this.disconnect(p,'Too many commands.');
   let m;try{m=JSON.parse(str)}catch{return}
   if(!m||typeof m.op!=='string')return;
   if(m.op==='ping'){p.ws.send('{"type":"pong"}');return}
