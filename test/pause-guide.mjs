@@ -46,6 +46,20 @@ try{
  await p.waitForSelector('#vitals:visible')
  await p.keyboard.press('p')
  await p.waitForSelector('#onFoot:visible')
+ const elapsed=await p.textContent('#pauseTime')
+ for(const action of ['restart','exit']){
+  let prompt
+  p.once('dialog',async d=>{prompt=d.message();await d.dismiss()})
+  await p.click('#'+action)
+  assert.ok(prompt?.includes(elapsed))
+  assert.ok(await p.isVisible('#modal'))
+  assert.equal(await p.textContent('#pauseTime'),elapsed)
+ }
+ p.once('dialog',d=>d.accept())
+ await p.click('#restart')
+ await p.waitForSelector('#dock:visible')
+ await p.keyboard.press('p')
+ p.once('dialog',d=>d.accept())
  await p.click('#exit')
  await p.waitForSelector('#deploy:visible')
  assert.deepEqual(errors,[])
