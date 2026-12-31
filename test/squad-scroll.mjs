@@ -36,6 +36,14 @@ await p.waitForFunction(()=>document.querySelector('#feed').innerText.includes('
 await k.press('y')
 await p.waitForFunction(()=>document.querySelector('#feed').innerText.split('Defending here').length>=3)
 assert.doesNotMatch(await p.locator('#mid').innerText(),/Click a position/)
+// Ctrl-click terrain issues a destination order without dropping selection.
+await k.down('Control');await p.mouse.click(545,260);await k.up('Control')
+await p.waitForFunction(()=>document.querySelector('#feed').innerText.includes('Move and defend'))
+assert.equal(await p.locator('#cards .picked').count(),1)
+await k.down('Control');await k.down('Shift')
+await p.locator('#minimap').click({position:{x:82,y:76}})
+await k.up('Shift');await k.up('Control')
+await p.waitForFunction(()=>document.querySelector('#feed').innerText.includes('Queued · Move and defend'))
 await p.mouse.click(545,260,{button:'right'})
 await p.waitForSelector('#dock:visible')
 // Drag back to the starting point on the rifleman. It must not become a click.
