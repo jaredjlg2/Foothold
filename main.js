@@ -1,3 +1,4 @@
+import {handhold} from './mantle.js';
 import {vehicle,boardTeam,loadCount,seats,unload,canEmbark,embark,aboardCount} from './transport.js';
 import {setupAtlas,previewField} from './atlas.js';
 import {arenas,isFFA,arenaPlan} from './frontiers.js';
@@ -236,7 +237,7 @@ function enter(u,request=true,sync=false){
  if(u.kind==='sniper')toast('M43   /   Right-click to scope · Scroll for 4× / 8× / 12×   ·   Hold Shift to steady   ·   V to spot');
  if(!prev||!s.squadIds?.has(u.id))f.squadIndex=groups.squadIndex(u);
  s.squadIds=groups.slots[f.squadIndex];
- s.controlled=u;$('down').hidden=true;select([u]);f.place=null;f.hot=null;f.flash=f.kick=f.hit=f.ads=0;
+ f.lastPlayed=u;s.controlled=u;$('down').hidden=true;select([u]);f.place=null;f.hot=null;f.flash=f.kick=f.hit=f.ads=0;
  u.pitch=clamp(u.pitch,-.18,.18);f.mode='fp';$('tactical').hidden=true;$('first').hidden=false;
  document.body.classList.add('infp');if(request)lock();sound.click()
 }
@@ -1080,7 +1081,12 @@ function tactical(){
   }
   if(!at.ok)continue;
   let x=Math.round(at.x),y=Math.round(at.y)-16,w=base?75:tank?33:23;
-  if(u.pilot&&hover!==u)label(net.name(u.pilot),x,y-27,u.side?col:'#ffe2a2');
+  if(u.pilot||u===f.lastPlayed){
+   const ink=u.side?col:'#ffcf65';
+   const mark=u.pilot?'PLAYER  '+net.name(u.pilot):'LAST PLAYED';
+   label(mark,x,y-(hover===u||u.suppressed>0?46:27),ink,'#121913ef',11);
+   line(c,x-5,y-14,x,y-10,ink,3);line(c,x,y-10,x+5,y-14,ink,3)
+  }
   if(f.map.zoom>159&&!base&&u!==hover){
    contact(c,x,y+12,col,u.kind,sel,f.map.zoom);continue
   }
@@ -1195,7 +1201,7 @@ function field(u){
   if(item===u||f.ads>.7||obscured(s,u,item)||dist(item,u)>45||item.side&&item.hit<=0)continue;
   let b=v.project(item.x,feet(s,item)+(item.kind==='tank'?3.56:eye(item)+.47),item.z);
   if(b.ok){
-   if(item.pilot)label(net.name(item.pilot),b.x,b.y-17,item.side?colors[item.side]:'#ffe2a2');
+   if(item.pilot)label('PLAYER  '+net.name(item.pilot),b.x,b.y-17,item.side?colors[item.side]:'#ffcf65','#121913ef',11);
    let assigned=item.task?.leader===u;
    let col=assigned?(item.suppressed>0?'#ffae75':item.inspired>0?'#ffe192':'#9ff4d8'):colors[item.side];
    if(assigned){line(c,b.x-5,b.y-10,b.x,b.y-6,col,2.6);line(c,b.x,b.y-6,b.x+5,b.y-10,col,2.6)}
@@ -1250,7 +1256,10 @@ function field(u){
  if(!tank&&f.ads<.4&&!f.frag&&!fieldMap.overview&&!active(f.wheel)){
   let tip='';
   const room=roomAt(s,u);
+  const hold=!vehicle(u)&&!room&&handhold(s,u);
   if(u.climb)tip='ON LADDER';
+  else if(u.perch||u.onRoof)tip=u.vault?'CLIMBING':'SPACE   /   Jump  ·  Walk off to drop';
+  else if(hold)tip='SPACE   /   Climb '+({transport:'truck',cargo:'crates',freight:'freight car'}[hold.o.kind]||hold.o.kind)+(hold.o.kind==='transport'&&nearbyTruck(u)?'   ·   J to board':'');
   else if(!vehicle(u)&&nearbyTruck(u))tip='J   /   Board transport';
   else if(room?.tower&&!vehicle(u)){
    const n=towerLoad(s,room);
@@ -1274,7 +1283,7 @@ function field(u){
  if(mg){circle(c,x,y,2.7,'#ffe3a7',0);circle(c,x,y,12+u.heat*6,'#ffe3a7ad',1.5)}
  const bomb=u.grenade>0?'Grenade in '+Math.ceil(u.grenade)+'s':u.kit==='atKit'?'G  AT grenade · 20 m':(u.kit==='fragKit'?'G  Heavy frag':'G  Grenade')+' · vs armor ≤14 m';
  const help=scout?'<b>RMB</b> '+(f.aim?'Lower scope　 <b>Wheel</b> '+f.zoom+'×':'Scope in')+'　 <b>SHIFT</b> Steady　 <b>V</b> Spot　 '+bomb:mg?'Hold fire · Step away to release':tank?'G  Coax MG':bomb;
- const hpInfo=a.name.toUpperCase()+(u.kit?' · '+kits[u.kit].name.toUpperCase():'')+(u.disabledUntil>s.t?' · TRACKS HIT':'')+(u.kills>=3?' ★':'')+(u.suppressed>0?' · SUPPRESSED':'')+(cover(s,u)?' · COVER':'')+(state?' · '+state:'')+(f.autoRun?' · AUTO':'');
+ const hpInfo='YOU  ·  '+a.name.toUpperCase()+(u.kit?' · '+kits[u.kit].name.toUpperCase():'')+(u.disabledUntil>s.t?' · TRACKS HIT':'')+(u.kills>=3?' ★':'')+(u.suppressed>0?' · SUPPRESSED':'')+(cover(s,u)?' · COVER':'')+(state?' · '+state:'')+(f.autoRun?' · AUTO':'');
  const life=u.hp/u.max;
  combatMeter('vitals',life<=.3?'LOW HEALTH':'HEALTH',Math.ceil(u.hp),u.max,hpInfo,life,life<=.3?'critical':life<=.55?'warn':'');
  if(u.kind==='transport')combatMeter('weapon','ABOARD',loadCount(u),seats,'UNARMED TRANSPORT',loadCount(u)/seats);

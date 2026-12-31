@@ -448,7 +448,7 @@ export class Coop{
   if(u)drive(s,f,u,this.hooks.blocked()||s.countdown||now-this.lastPacket>350?empty:keys,dt);
   this.motion.draw(s,dt,now/1000);
   // Match the height of the stair treads to the interpolated horizontal pose.
-  if(s.ridge)for(const a of s.men)if(a.x<-79)a.deck=levelAt(a.x,a.z,a.deck)
+  if(s.ridge)for(const a of s.men)if(a.x<-79&&!a.onRoof)a.deck=levelAt(a.x,a.z,a.deck)
  }
  owner(post){
   return [...this.players,...this.bots].find(p=>posts[p.side]===post)?.name||post

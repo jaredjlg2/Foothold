@@ -842,3 +842,41 @@ test('Tank Hunters beat unsupported tanks and lose to riflemen in open ground',(
   assert.ok(foe==='tank'?wins>=12:losses>=16)
  }
 });
+for(const kind of ['hedge','truck','cargo','logs'])test('Climb, fire, jump and step down from '+kind,()=>{
+ const s=quiet(),u=s.controlled=M.spawn(s,0,'rifle',0,3);
+ const o={kind,x:0,z:0,w:6,d:3,h:2.4};s.props.push(o);refresh(s);
+ assert.ok(M.jump(s,u));assert.equal(u.perch?.o,o);
+ assert.ok(!M.jump(s,u));advance(s,.5);
+ assert.equal(u.deck,2.4);
+ assert.ok(M.posture(u,'kneel'));assert.ok(M.shoot(s,u,0,0,true));
+ assert.ok(M.jump(s,u));advance(s,1);assert.equal(u.deck,2.4);
+ for(let i=0;i<40;i++)M.travel(s,u,0,-.1);
+ assert.ok(!u.perch&&u.lift>0);advance(s,1);
+ assert.equal(u.lift,0);assert.equal(u.deck,0);assert.ok(u.z<-1.5-u.r)
+});
+for(const kind of ['tank','transport'])test('Ride a moving '+kind+' and fall when it is destroyed',()=>{
+ const s=quiet(),u=s.controlled=M.spawn(s,0,'rifle',0,4),t=M.spawn(s,0,kind,0,0);
+ assert.ok(M.jump(s,u));advance(s,.5);assert.equal(u.perch?.o,t);
+ const offset=u.z;t.x=5;t.hull=Math.PI/2;advance(s,.05);
+ assert.ok(Math.abs(u.x-5+offset)<.01&&Math.abs(u.z)<.01);
+ t.hp=0;advance(s,1);assert.ok(!u.perch);assert.equal(u.deck,0);assert.equal(u.lift,0)
+});
+test('Climbing respects walls, control handoff and destroyed cover',()=>{
+ const s=quiet(),u=s.controlled=M.spawn(s,0,'rifle',0,3);
+ const o={kind:'hedge',x:0,z:0,w:12,d:3,h:2.4};
+ s.props.push(o,{kind:'wall',x:0,z:2.2,w:6,d:.2,h:4});refresh(s);
+ M.jump(s,u);assert.ok(!u.perch);advance(s,1);
+ s.props.pop();refresh(s);M.jump(s,u);assert.ok(u.perch);
+ s.controlled=null;advance(s,1);assert.ok(!u.perch&&!M.inside(u.x,u.z,o,u.r));
+ s.controlled=u;u.x=0;u.z=3;u.angle=0;M.jump(s,u);assert.ok(u.perch);
+ s.props=[];refresh(s);advance(s,1);assert.ok(!u.deck&&!u.lift&&!u.perch)
+});
+test('Online player climbs a truck and observers receive roof height and pilot',()=>{
+ const m=duel(),s=m.s;s.props=[];s.men=[];s.ground=()=>0;refresh(s);
+ const u=M.spawn(s,0,'rifle',0,4);M.spawn(s,0,'transport',0,0);
+ m.action(1,{op:'take',unit:u.id,rev:1});m.action(1,{op:'jump',unit:u.id});
+ assert.ok(u.perch);
+ const c=duel().s;receive(c,m.frame(0),1);
+ const a=c.men.find(a=>a.id===u.id);
+ assert.ok(a.onRoof&&a.deck>2);assert.equal(a.pilot,1)
+});

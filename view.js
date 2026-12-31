@@ -396,7 +396,7 @@ export class View {
   }else if(fp){
    let bob=f.bob,[yaw,pitch]=aimAngles(f,u);
    let f0=u.vault>0?u.vault/.4:0;
-   cam.position.set(u.x+((u.jump?.x??u.x)-u.x)*f0,this.ground(u.x,u.z)+(u.deck||0)+eye(u)+bob+((u.jump?.y??this.ground(u.x,u.z))-this.ground(u.x,u.z))*f0+Math.sin(f0*PI)*1.08,u.z+((u.jump?.z??u.z)-u.z)*f0);
+   cam.position.set(u.x+((u.jump?.x??u.x)-u.x)*f0,this.ground(u.x,u.z)+(u.deck||0)+eye(u)+bob+((u.jump?.y??this.ground(u.x,u.z))-this.ground(u.x,u.z)-(u.deck||0))*f0+Math.sin(f0*PI)*1.08,u.z+((u.jump?.z??u.z)-u.z)*f0);
    cam.position.x+=f.sideStep*Math.cos(yaw);cam.position.z+=f.sideStep*Math.sin(yaw);
    cam.rotation.set(pitch+f.shake*Math.sin(91*t)*.5,-yaw+f.shake*Math.sin(73*t)*.47,f.tilt+f.roll+f.shake*Math.cos(61*t)*.63,'YXZ');
    cam.fov=(u.kind==='tank'?66:74)-f.ads*(u.kind==='tank'?40:24)+f.sprint*5+f.shock*4-1.4*f.focus;
@@ -517,6 +517,15 @@ export class View {
     p.rotation.z=.028*Math.sin(cycle)*move+.038*flinch*(o.id%2?1:-1)+prone*(crawl-.5)*.08;
     p.position.y+=o.lift+Math.sin(t*2+o.id)*.004-.054*Math.abs(walk)+.075*Math.sin(PI*o.vault/.4);
     const weapon=v.weapon,pack=p.children[2];
+    // Gold tabs follow the field harness through crouch and prone poses.
+    if(o.pilot&&!v.tabs){
+     const tabs=v.tabs=group(pack);
+     for(const side of [-1,1]){
+      box(tabs,side*.163,1.528,.015,.077,.021,.15,0xffcb49,'cloth');
+      box(tabs,side*.153,1.456,-.137,.069,.112,.024,0xffcb49,'cloth',.52)
+     }
+    }
+    if(v.tabs)v.tabs.visible=!!o.pilot;
     weapon.rotation.x=o.pitch+kick*.064-.4*reload-.16*move+.085*butt;
     weapon.rotation.z=(o.kind==='rifle'?-.48:.37)*reload+.037*Math.sin(cycle)*move;
     weapon.position.z=(o.kind==='rocket'?-.109:-.196)+kick*.056-butt*.26+.09*prone+.082*reload;
