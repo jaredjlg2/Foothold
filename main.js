@@ -1096,6 +1096,13 @@ function fragGuide(u,x,y){
  }
  label(d<.55?'BLOCKED  /  RMB CANCEL':(g.blocked?'SHORT  ·  ':'')+Math.round(d)+' m   /   RELEASE G TO THROW   ·   RMB CANCEL',x,y+Math.min(124,innerHeight*.22),col)
 }
+function combatMeter(id,label,value,max,detail,fraction,tone=''){
+ const el=$(id);
+ html(id,'<div><b>'+label+'</b><strong>'+value+'</strong>'+(max==null?'':'<span>/ '+max+'</span>')+'</div><i></i><small>'+detail+'</small>');
+ if(el.dataset.tone!==tone)el.dataset.tone=tone;
+ const fill=Math.round(100*clamp(fraction,0,1));
+ if(el._fill!==fill){el.style.setProperty('--fill',fill+'%');el._fill=fill}
+}
 function field(u){
  fieldMap.paint(s,u,f,aimAngles(f,u)[0],Math.atan(Math.tan(v.camera.fov*PI/360)*v.camera.aspect));
  let w=innerWidth,h=innerHeight,x=w/2,y=h/2,tank=u.kind==='tank',a=spec[u.kind],ink='#e9e6d8';
@@ -1207,8 +1214,16 @@ function field(u){
  if(mg){circle(c,x,y,2.7,'#ffe3a7',0);circle(c,x,y,12+u.heat*6,'#ffe3a7ad',1.5)}
  const bomb=u.grenade>0?'Grenade in '+Math.ceil(u.grenade)+'s':u.kit==='atKit'?'G  AT grenade · 20 m':(u.kit==='fragKit'?'G  Heavy frag':'G  Grenade')+' · vs armor ≤14 m';
  const help=scout?'<b>RMB</b> '+(f.aim?'Lower scope　 <b>Wheel</b> '+f.zoom+'×':'Scope in')+'　 <b>SHIFT</b> Steady　 <b>V</b> Spot　 '+bomb:mg?'Hold fire · Step away to release':tank?'G  Coax MG':bomb;
- html('vitals','<strong>+ '+Math.ceil(u.hp)+'</strong> &nbsp; <small>'+a.name.toUpperCase()+(u.kit?' · '+kits[u.kit].name.toUpperCase():'')+(u.disabledUntil>s.t?' · TRACKS HIT':'')+(u.kills>=3?' ★':'')+(u.suppressed>0?' · SUPPRESSED':'')+(cover(s,u)?' · COVER':'')+(state?' · '+state:'')+(f.autoRun?' · AUTO':'')+'</small>');
- html('weapon',mg?'<small>HILL 317  ·  MOUNTED MG</small><br><strong>MG</strong> &nbsp; HOLD TO FIRE': '<small>'+a.gun+'</small><br><strong>'+u.ammo+'</strong> &nbsp; / '+a.clip+' &nbsp; '+(u.swing>0?'KNIFE':u.reload>0?'RELOADING':!u.ammo?'EMPTY':scout&&u.cd>0&&u.fireAge<1.6?'CYCLING BOLT':'READY'));
+ const hpInfo=a.name.toUpperCase()+(u.kit?' · '+kits[u.kit].name.toUpperCase():'')+(u.disabledUntil>s.t?' · TRACKS HIT':'')+(u.kills>=3?' ★':'')+(u.suppressed>0?' · SUPPRESSED':'')+(cover(s,u)?' · COVER':'')+(state?' · '+state:'')+(f.autoRun?' · AUTO':'');
+ const life=u.hp/u.max;
+ combatMeter('vitals',life<=.3?'LOW HEALTH':'HEALTH',Math.ceil(u.hp),u.max,hpInfo,life,life<=.3?'critical':life<=.55?'warn':'');
+ if(u.kind==='transport')combatMeter('weapon','ABOARD',loadCount(u),seats,'UNARMED TRANSPORT',loadCount(u)/seats);
+ else if(mg)combatMeter('weapon','AMMO','∞',null,'HILL 317 · MOUNTED MG',1);
+ else{
+  const low=u.ammo<=a.clip*.25;
+  const status=u.swing>0?'KNIFE':u.reload>0?'RELOADING':!u.ammo?'EMPTY':scout&&u.cd>0&&u.fireAge<1.6?'CYCLING BOLT':low?'LOW AMMO':'READY';
+  combatMeter('weapon','AMMO',u.ammo,a.clip,a.gun+' · '+status,u.reload>0?reloadPhase(u):u.ammo/a.clip,u.reload>0?'warn':low?'critical':'')
+ }
  const detail=f.fieldGroup!=null?fieldTeam():(f.detailTeam||[]).filter(a=>a.hp>0&&!a.pilot&&a!==u&&s.men.includes(a));
  const status=missionStatus(s,detail),own=u.hp<u.max&&atBase(s,u)?'Healing at HQ':'';
  const summary=[f.squadIndex>=0?'Squad '+(f.squadIndex+1):'',f.fieldGroup!=null?'Group '+(f.fieldGroup+1):'',status,own].filter(Boolean).join(' · ');
@@ -1216,7 +1231,6 @@ function field(u){
  $('squad').style.opacity=f.ads>.6&&!active(f.wheel)?'.68':'1';
  html('fpkeys',scout?help+'　 <b>Z</b> Prone　 <b>F</b> Orders　 <b>N</b> Map　 <b>Q</b> Roster'+(f.aim?'':' · ↑ Switch · ↓ Orders')+'　 <b>TAB</b> Command':'<b>F</b> Follow　 <b>Shift + F</b> Roles　 <b>TAB</b> Command　 <b>Q</b> Roster · ↑ Switch · ↓ Orders　 <b>V</b> Sniper　 <b>N</b> Field orders　 <b>X</b> '+(f.autoRun?'Stop':'Auto-run')+'　 '+(tank?'':'<b>B</b> Knife　 ')+help+(!tank&&s.sides[0].smoke?(u.smoke>0?'　 Smoke in '+Math.ceil(u.smoke)+'s':'　 <b>E</b> Smoke'):'')+(ARTILLERY&&s.sides[0].radio?'　 <b>V</b> Artillery':''));
  if(u.kind==='transport'){
-  html('weapon','<small>UNARMED TRANSPORT</small><br><strong>'+loadCount(u)+' / '+seats+'</strong>  ABOARD');
   html('fpkeys','<b>W / S</b> Drive · Mouse to steer　 <b>J</b> Load nearby　 <b>U</b> Unload　 <b>Tab</b> Command　 <b>Q</b> Switch')
  }
  let showing=!!active(f.wheel);
