@@ -16,11 +16,11 @@ import {Coop} from './coop.js';
 import {isTheater,theaters} from './theaters.js';
 import {MapOrders,sendTeam,mergeSelection} from './maporders.js';
 import {difficulty,planningSpeed} from './difficulty.js';
-import {markAt,issue,rally,handoff,releaseSquad,dismiss,orders,ranks,squad} from './squad.js';
+import {markAt,issue,rally,handoff,releaseSquad,orders,ranks,squad} from './squad.js';
 import {steer,active,radial,selectOrder,pointOrder,description,waypoints} from './wheel.js';
 import {View} from './view.js';
 import {readyAssets} from './library.js';
-import {atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
+import {takeControl,atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
 import {FieldMap,chart} from './fieldmap.js';
 import {changeZoom,readyHands,releaseUnit,look,drive,fire,aimAngles,forwardStart} from './combat.js';
 import {Sound,flyby} from './sound.js';
@@ -216,7 +216,7 @@ function enter(u,request=true,sync=false){
   releaseUnit(prev);
   el.animate([{opacity:.22},{opacity:1}],{duration:dist(prev,u)>45?270:145})
  }else f.visited=[];
- dismiss(u);
+ takeControl(u);
  readyHands(f);
  if(u.kind==='sniper')toast('M43   /   Right-click to scope · Scroll for 4× / 8× / 12×   ·   Hold Shift to steady   ·   V to spot');
  if(!prev||!s.squadIds?.has(u.id))f.squadIndex=groups.squadIndex(u);

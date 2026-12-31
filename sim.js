@@ -226,6 +226,12 @@ function beginLeg(u,leg){
  u.shelter=u.escape=null;if(u.ducking){posture(u,'stand');u.ducking=false}
  u.order=leg;u.path=[];u.repath=0;u.scan=0;u.aim=null;u.blockedTime=0
 }
+// Taking direct control replaces the whole route, including saved squad orders.
+export function takeControl(u){
+ dismiss(u);
+ beginLeg(u,null);
+ u.sideStep=null;u.lowUntil=0
+}
 function nextLeg(u){
  const pending=u.order?.next;
  let leg;

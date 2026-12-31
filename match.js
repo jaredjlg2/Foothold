@@ -2,9 +2,9 @@ import {isFFA} from './frontiers.js';
 import {inRange} from './transfer.js';
 import {Scorebook} from './score.js';
 import {difficulty} from './difficulty.js';
-import {equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,garrison,setRallyPoint,buildings,build,canPlace,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
+import {takeControl,equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,garrison,setRallyPoint,buildings,build,canPlace,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
 import {interruptReload,drive,readyHands,forwardStart,releaseUnit} from './combat.js';
-import {newLeader,handoff,dismiss,issue,orders,rally,markAt} from './squad.js';
+import {newLeader,handoff,issue,orders,rally,markAt} from './squad.js';
 import {sendTeam} from './maporders.js';
 import {publicRows,snapshot} from './netstate.js';
 
@@ -91,7 +91,7 @@ export class Match{
    // Skip the initial AI deployment delay, never a firearm cooldown.
    if(u.fireAge>=this.s.t+.9&&u.ammo===spec[u.kind].clip)u.cd=Math.min(u.cd,.1);
    this.s.scores.assign(u,p.id,p.side);
-   dismiss(u);u.bot=0;u.pilot=p.id;u.pitch=clamp(u.pitch,-.18,.18)}
+   takeControl(u);u.bot=0;u.humanOrder=true;u.pilot=p.id;u.pitch=clamp(u.pitch,-.18,.18)}
  }
  action(id,m){
   const s=this.s,p=this.players.get(id);
