@@ -261,6 +261,7 @@ export class Coop{
    const mode=!data.open?'Room full.':data.listed?'Listed in Open Rooms.':'Invite only.';
    this.note(mode+' '+total+' of 6 players joined.'+swap)
   }else if(host&&full)this.note('To swap two players, select a name on each side.');
+  $('browseFields').hidden=!host;
   $('battlefield').disabled=$('spawnMode').disabled=!host;
   const map=this.joining?this.hooks.map():data.map||'saire';
   if(isFFA(map))this.freeMap=map;else this.teamMap=map;
