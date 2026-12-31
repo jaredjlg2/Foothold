@@ -298,7 +298,7 @@ export class Arms{
   const cradle=grip(),cycling=rightHand(),wrap=supportHand();
   for(let [id,g] of Object.entries(guns)){
    if(id==='tank')continue;
-   let left=(id==='rifle'||id==='sniper'?cradle:wrap).clone(),right=id==='sniper'?boltHand():cycling.clone(),ammo=id==='sniper'?stripper():id==='rifle'?clip():id==='assault'?separateMag(g.children[0]):payload();
+   let left=(id==='rifle'||id==='sniper'?cradle:wrap).clone(),right=id==='sniper'?boltHand():cycling.clone(),ammo=id==='sniper'?stripper():id==='rifle'?clip():(id==='assault'||id==='mg')?separateMag(g.children[0]):payload();
    let bolt=group();
    box(bolt,.028,.013,-.235,.015,.017,.034,0x474949,'steel');
    cyl(bolt,.039,.014,-.24,.009,.023,0x595c5d,'steel',12,1,0,PI/2);
@@ -317,7 +317,7 @@ export class Arms{
   shell.scale.y=u.kind==='assault'?.62:1
  }
  update(u,f,dt){
-  const id=u.kind,g=this.guns[id],ads=f.ads,hip=1-ads,t=f.clock,run=f.sprint,cycle=f.step;
+  const id=u.kind==='engineer'?'rifle':u.kind,g=this.guns[id],ads=f.ads,hip=1-ads,t=f.clock,run=f.sprint,cycle=f.step;
   let p=reloadPhase(u),lower=envelope(p,0,.2,.78,1),cut=u.knife&&u.swing>0?1-u.swing/u.swingTime:0;
   let lunge=envelope(cut,.045,.295,.37,.89),draw=envelope(cut,0,.14,.46,1),toss=envelope(1-f.throwTime/.5,0,.24,.56,1);
   if(u.vault>0)toss=Math.sin(PI*u.vault/.4);
@@ -339,7 +339,7 @@ export class Arms{
   }
   if(id==='tank')g.position.set(.02,-.57-ads*.51,f.kick*.169);
   else{
-   const sniper=id==='sniper',rifle=id==='rifle'||sniper,smg=id==='assault',rocket=id==='rocket';
+   const sniper=id==='sniper',rifle=id==='rifle'||sniper,smg=id==='assault'||id==='mg',rocket=id==='rocket';
    const [ix,iy,iz]=sniper?[0,-OPTIC.height,-OPTIC.z-OPTIC.relief]:rifle?[-.0009,-.06165,-.018]:smg?[.00012,-.0637,.044]:[-.019,.01,0];
    const stride=f.pace*hip,bob=Math.sin(cycle)*stride,rise=Math.sin(2*cycle)*stride;
    const crawl=u.posture==='prone'?stride:0;
@@ -413,7 +413,7 @@ export class Arms{
   const pulse=clamp(f.flash/.054,0,1);
   this.glow.visible=pulse>0;
   if(pulse>0){
-   const barrel=id==='tank'?[0,.12,-3.56]:id==='rocket'?[.077,-.04,-1.12]:[0,0,id==='sniper'?-1.103:id==='rifle'?-1.035:-.868];
+   const barrel=id==='mg'?[0,0,-1.16]:id==='tank'?[0,.12,-3.56]:id==='rocket'?[.077,-.04,-1.12]:[0,0,id==='sniper'?-1.103:id==='rifle'?-1.035:-.868];
    this.glow.position.set(...barrel).applyEuler(g.rotation).add(g.position);
    const radius=(id==='tank'?2.2:id==='rocket'?.77:id==='rifle'?.34:.245)*(.45+pulse*.6);
    this.glow.scale.set(radius,radius*.91,1);

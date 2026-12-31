@@ -22,7 +22,7 @@ import {markAt,issue,rally,handoff,releaseSquad,orders,ranks,squad} from './squa
 import {steer,active,radial,selectOrder,pointOrder,description,waypoints} from './wheel.js';
 import {View} from './view.js';
 import {readyAssets} from './library.js';
-import {takeControl,atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
+import {takeControl,atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,engineerNear,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
 import {FieldMap,chart} from './fieldmap.js';
 import {changeZoom,readyHands,releaseUnit,look,drive,fire,aimAngles,forwardStart} from './combat.js';
 import {Sound,flyby} from './sound.js';
@@ -40,6 +40,9 @@ const icons={
  rifle:'M2 20l8-8 3 1L27 2l2 2-9 9 1 2-4 3-3-1-8 7z',
  assault:'M1 9h9V6h13v2h8v3h-8v9h-4v-8h-5l-2 7H8l1-7-8 3z',
  rocket:'M1 18L26 3l3 5L5 23zm11-3 4-3 3 6-4 2z',
+ plane:'M14 4Q16-2 18 4L19 9 31 14V17L19 15 18 20 22 22V24L16 23 10 24V22L14 20 13 15 1 17V14L13 9Z',
+ engineer:'M2 20L16 6 14 4 18 0 30 9 26 14 21 10 7 24ZM2 3L5 1 12 8 9 11ZM17 17L21 13 30 21 27 24Z',
+ mg:'M1 7H7V4H20V7H32V10H19V14H10V11H6L3 15H0ZM23 10H26L31 23H28L24 14 21 23H18Z',
  transport:'M1 5h18v12H1zm19 3h6l5 5v4H20zm2 2v3h6l-3-3zM4 19a3 3 0 1 0 6 0 3 3 0 0 0-6 0m17 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0',
  tank:'M3 14h24l4 3-4 5H5l-5-5zm3-2 3-6h10l3 2h10v3H18v1z',
  barracks:'M1 19L11 5h10l10 14H15l-4-8-4 8zm17-2h10L20 7h-8z',
@@ -817,6 +820,16 @@ function keydown(e){
  }
  if(u&&(e.code==='KeyW'||e.code==='KeyS'))f.autoRun=false;
  if(u&&s.client&&movementKey(e.code))net.input();
+ if(u?.kind==='engineer'&&!f.wheel&&!f.frag&&!e.repeat&&['KeyH','KeyY'].includes(e.code)){
+  if(u.deck||u.climb||u.lift){toast('Build from ground level');return}
+  const kind=e.code==='KeyH'?'bunker':'tower',facing=(Math.round(u.angle/(PI/2))%4+4)%4;
+  const x=u.x+6*Math.sin(u.angle),z=u.z-6*Math.cos(u.angle);
+  const why=canPlace(s,0,kind,x,z,facing);
+  if(why)toast(why);
+  else if(s.client)net.send('build',{kind,x,z,facing});
+  else if(build(s,0,kind,x,z,undefined,facing))toast(spec[kind].name+' · Stay within 10 m to build');
+  return
+ }
  if(u&&e.code==='KeyX'&&!f.wheel){
   f.autoRun=!f.autoRun;
   if(s.client)net.input();
@@ -998,6 +1011,9 @@ function tactical(){
    if(p.contested||Math.abs(p.value)>0&&Math.abs(p.value)<1)line(c,b.x-39,b.y+10,b.x-39+78*Math.abs(p.value),b.y+10,colors[s.ffa?p.claim:p.value>0?0:1],4)
   }
  }
+ if(['bunker','tower'].includes(f.place))for(const u of army(s,0)){
+  if(u.kind==='engineer'&&!u.deck&&!u.climb&&!u.lift)ring(u.x,u.z,NEST_RADIUS,'#88d8fc',1.5)
+ }
  if(f.place==='bunker'&&f.hover){
   firingArc(f.hover,0,f.facing);
   ring(f.hover.x,f.hover.z,NEST_RADIUS,hasBuilder(s,0,f.hover)?'#85efa9':'#ff886e',2)
@@ -1042,7 +1058,9 @@ function tactical(){
     const room=roomAt(s,u);
     if(room)name+=' · '+towerLoad(s,room)+'/'+TOWER_LIMIT
    }
-   if(!u.side&&u.kind==='bunker'&&u.progress<1&&!hasBuilder(s,0,u)){
+   if(!u.side&&u.fieldWork&&u.progress<1&&!engineerNear(s,0,u)){
+    name+=' · Paused · Engineer needed';col='#ffbb83';ring(u.x,u.z,NEST_RADIUS,col,1.5)
+   }else if(!u.side&&u.kind==='bunker'&&u.progress<1&&!hasBuilder(s,0,u)){
     name+=' · Paused · Soldier needed within '+NEST_RADIUS+' m';
     col='#ffbb83';ring(u.x,u.z,NEST_RADIUS,col,1.5)
    }
@@ -1052,7 +1070,9 @@ function tactical(){
    let color=sel?'#b2e2ff':u.side?'#863b2f':'#25516b';
    c.fillStyle=color;c.strokeStyle=sel?'white':col;c.lineWidth=1.2;c.beginPath();c.moveTo(x-11,y-9);c.lineTo(x+11,y-9);c.lineTo(x+11,y+4);c.lineTo(x,y+10);c.lineTo(x-11,y+4);c.closePath();c.fill();c.stroke();
    let ink=sel?'#122631':'#fff4e2';
-   if(u.kind==='transport'){
+   if(['engineer','plane','mg'].includes(u.kind)){
+    c.textAlign='center';c.font='bold 11px sans-serif';c.fillStyle=ink;c.fillText(({engineer:'E',plane:'✈',mg:'MG'})[u.kind],x,y+2)
+   }else if(u.kind==='transport'){
     c.fillStyle=ink;c.fillRect(x-8,y-6,10,6);c.fillRect(x+3,y-4,5,4);
     for(const dx of [-5,5])circle(c,x+dx,y+2,2,ink,0);
     if(!u.side)label('TRUCK  '+loadCount(u)+'/'+seats,x,y-23,'#ffdc94')
@@ -1192,7 +1212,7 @@ function field(u){
   circle(c,x,y+42,13,'#191a18c2',4);circle(c,x,y+42,13,'#f6e4b9',3,-PI/2,-PI/2+reloadPhase(u)*PI*2)
  }
  if(!fieldMap.overview&&f.incomingHits.length)drawHits(c,f,aimAngles(f,u)[0],x,y);
- const state=u.kind==='transport'?'DRIVER':tank?'':u.climb?'CLIMBING':u.vault>0?'VAULT':u.lift>0?'AIRBORNE':u.posture==='prone'?(u.moving?'CRAWL':'PRONE'):u.crouch?'KNEEL':f.run?'SPRINT':'STAND';
+ const state=u.kind==='plane'?Math.round(u.deck)+' M AGL':u.kind==='transport'?'DRIVER':tank?'':u.climb?'CLIMBING':u.vault>0?'VAULT':u.lift>0?'AIRBORNE':u.posture==='prone'?(u.moving?'CRAWL':'PRONE'):u.crouch?'KNEEL':f.run?'SPRINT':'STAND';
  const mg=emplaced(s,u);
  if(!tank&&f.ads<.4&&!f.frag&&!fieldMap.overview&&!active(f.wheel)){
   let tip='';
@@ -1237,7 +1257,15 @@ function field(u){
  html('squad',description(s,u)+(summary?'<div class="roleStatus">'+summary+'</div>':''));
  $('squad').style.opacity=f.ads>.6&&!active(f.wheel)?'.68':'1';
  html('fpkeys',scout?help+'　 <b>Z</b> Prone　 <b>F</b> Orders　 <b>N</b> Map　 <b>Q</b> Roster'+(f.aim?'':' · ↑ Switch · ↓ Orders')+'　 <b>TAB</b> Command':'<b>F</b> Follow　 <b>Shift + F</b> Roles　 <b>TAB</b> Command　 <b>Q</b> Roster · ↑ Switch · ↓ Orders　 <b>V</b> Sniper　 <b>N</b> Field orders　 <b>X</b> '+(f.autoRun?'Stop':'Auto-run')+'　 '+(tank?'':'<b>B</b> Knife　 ')+help+(!tank&&s.sides[0].smoke?(u.smoke>0?'　 Smoke in '+Math.ceil(u.smoke)+'s':'　 <b>E</b> Smoke'):'')+(ARTILLERY&&s.sides[0].radio?'　 <b>V</b> Artillery':''));
- if(u.kind==='transport'){
+ if(u.kind==='plane'){
+  circle(c,x,y,13,'#ffe7a8',1.5);circle(c,x,y,2,'#fff4c7',0);
+  line(c,x-26,y,x-9,y,ink,2);line(c,x+9,y,x+26,y,ink,2);
+  html('fpkeys','Mouse to steer and aim · W boost · S slow · A / D turn · Hold fire to strafe · R reload · Tab command')
+ }else if(u.kind==='engineer'){
+  html('fpkeys','Build 6 m ahead · H MG nest · Y watchtower · Stay within 10 m · R reload · Tab command')
+ }else if(u.kind==='mg'){
+  html('fpkeys','Hold fire to suppress · C crouch · Z prone for stability · R reload · Tab command')
+ }else if(u.kind==='transport'){
   html('fpkeys','<b>W / S</b> Drive · Mouse to steer　 <b>J</b> Load nearby　 <b>U</b> Unload　 <b>Tab</b> Command　 <b>Q</b> Switch')
  }
  let showing=!!active(f.wheel);
@@ -1272,10 +1300,11 @@ function updateUI(){
  if(f.clock>=f.downUntil)$('down').hidden=true;
  let p=s.controlled&&s.points.find(p=>dist(s.controlled,p)<CAP);
  let text=f.place?spec[f.place].name+'  /  Left-click to place  ·  Right-click to cancel':p&&(p.owner!==0||p.contested)?p.name+(p.contested?' contested':p.value<0?'  /  Neutralizing '+Math.round((1+p.value)*100)+'%':'  /  Securing '+Math.round(p.value*100)+'%'):'';
+ if(f.place==='tower')text='Watchtower · Build near HQ, a flag or within 10 m of an engineer';
  if(f.place==='cannon')text='HQ cannon · Build within 18 m of HQ · 360° defense · 92 m vehicle range';
  if(f.place==='bunker'){
   const present=f.hover&&hasBuilder(s,0,f.hover);
-  text='MG nest · Facing '+['North','East','South','West'][f.facing]+'  /  '+(present?'Keep':'Move')+' a soldier within '+NEST_RADIUS+' m until built'
+  text='MG nest · Engineers can build in the field · Facing '+['North','East','South','West'][f.facing]+'  /  '+(present?'Keep':'Move')+' a soldier within '+NEST_RADIUS+' m until built'
  }
  if(s.arty.some(a=>a.side>0&&a.left<2.1&&(!s.controlled||dist(a,s.controlled)<12)))text='Incoming artillery';
  if(!text&&!s.ffa&&hq(s,1)?.repair)text='Enemy HQ repairing  /  Take a sector to cut supplies';
@@ -1321,7 +1350,7 @@ function updateUI(){
   let d=kits[f.hot]||spec[f.hot],r=kits[f.hot]?kitOffer(s,0,f.selected,f.hot).error:reason(s,0,f.hot,site?.id);
   html('tip','<b>'+(r||d.name+(site?' · '+spec[site.kind].name+' #'+site.id:'')+(d.time?' · '+d.time+'s':'')).toUpperCase()+'</b>'+(d.tip||d.gun+' · '+d.hp+' HP. Trained at '+spec[d.from].name+'.'))
  }
- let q=(f.sites.length?f.sites:bases(s,0)).flatMap(b=>b.progress<1?[spec[b.kind].name+' '+Math.floor(b.progress*100)+'%'+(b.kind==='bunker'&&!hasBuilder(s,0,b)?' · Paused':'')]:b.queue.map((o,i)=>spec[o.kind].name+(i?' queued':' '+Math.max(0,Math.ceil(o.left))+'s')));
+ let q=(f.sites.length?f.sites:bases(s,0)).flatMap(b=>b.progress<1?[spec[b.kind].name+' '+Math.floor(b.progress*100)+'%'+(b.fieldWork&&!engineerNear(s,0,b)?' · Needs engineer':b.kind==='bunker'&&!hasBuilder(s,0,b)?' · Paused':'')]:b.queue.map((o,i)=>spec[o.kind].name+(i?' queued':' '+Math.max(0,Math.ceil(o.left))+'s')));
  if(a.radio&&a.cool>0)q.push('Artillery '+Math.ceil(a.cool)+'s');
  const mission=missionStatus(s,f.selected);if(mission)q.unshift(mission);
  if(f.sites.length&&!q.length)q.push(f.sites.map(b=>spec[b.kind].name+' '+Math.ceil(b.hp)+' HP').join(' · '));

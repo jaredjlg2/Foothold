@@ -129,6 +129,10 @@ test('only armed units can hunt stationary armor',()=>{
   issueCommand(s,[u],'armor');
   advance(s,6);
   if(kind==='transport'){assert.ok(!u.order);assert.equal(v.hp,v.max);continue}
+  if(kind==='plane'){
+   assert.ok(u.deck>=14&&v.hp>0&&v.hp<v.max&&u.ammo<M.spec.plane.clip);
+   advance(s,90);assert.equal(v.hp,0);continue
+  }
   if(!['rocket','tank'].includes(kind)){
    assert.ok(u.z>12&&u.z<=14,kind+' stops at grenade range '+u.z);
    assert.ok(v.hp>v.max/2&&v.hp<v.max,kind+' damages without one-shotting');
@@ -586,4 +590,53 @@ test('Online cannon stays at its own HQ and transmits aim without a target refer
  const c=M.create(1,79,0,true,'pass');receive(c,m.frame(0),1);
  const copy=M.bases(c,0,'cannon')[0];
  assert.equal(copy.angle,gun.angle);assert.equal(copy.pitch,gun.pitch);assert.ok(!copy.aim)
+});
+
+test('MG teams reserve both places and deploy a rifle escort with the gunner',()=>{
+ const s=quiet();s.sides[0].sup=s.sides[0].fuel=1000;
+ assert.ok(M.build(s,0,'barracks',-17,157));advance(s,10);
+ s.limit=1;assert.ok(!M.train(s,0,'mg'));
+ s.limit=2;assert.ok(M.train(s,0,'mg'));assert.ok(!M.train(s,0,'rifle'));
+ advance(s,15);
+ const g=s.men.find(u=>u.kind==='mg'),r=s.men.find(u=>u.kind==='rifle');
+ assert.equal(r.order?.escort,g);
+ assert.ok(M.spreadFor({...g,moving:true},true)>M.spreadFor({...g,moving:false,posture:'prone'},true));
+ g.x=0;g.z=20;g.cd=0;
+ M.spawn(s,1,'rifle',0,0);const buddy=M.spawn(s,1,'rifle',1,0);
+ assert.ok(M.shoot(s,g,0,0,true));assert.ok(buddy.suppressed>0)
+});
+test('Forward defenses need a ground engineer throughout construction',()=>{
+ for(const kind of ['tower','bunker']){
+  const s=quiet();s.sides[0].sup=s.sides[0].fuel=1000;
+  M.spawn(s,0,'rifle',-40,35);assert.ok(!M.build(s,0,kind,-40,29));
+  const e=M.spawn(s,0,'engineer',-40,35);
+  assert.ok(!M.build(s,0,'cannon',-40,29));
+  assert.ok(M.build(s,0,kind,-40,29));const b=s.bases.at(-1);
+  advance(s,1);const p=b.progress;assert.ok(p>0);
+  e.x=-60;advance(s,2);assert.equal(b.progress,p);
+  e.x=-40;advance(s,M.spec[kind].time/2);assert.equal(b.progress,1)
+ }
+});
+test('Strikers reserve a single team slot, clear terrain and cannot capture',()=>{
+ const s=quiet();s.sides[0].sup=s.sides[0].fuel=1000;
+ assert.ok(M.train(s,0,'plane'));assert.ok(!M.train(s,0,'plane'));advance(s,22);
+ const u=s.men[0];assert.equal(u.kind,'plane');assert.ok(!M.train(s,0,'plane'));
+ const p=s.major[1];s.controlled=u;u.x=p.x;u.z=p.z;advance(s,10);assert.notEqual(p.owner,0);
+ for(const map of ['pass','ridge','canal','saire','six']){
+  const state=M.create(1,47,0,true,map),air=M.spawn(state,0,'plane',0,0);
+  for(let i=0;i<500;i++){
+   M.fly(state,air,.05,38);
+   assert.ok(air.deck>=14&&Math.abs(air.x)<=state.X&&Math.abs(air.z)<=state.Z)
+  }
+ }
+});
+test('Massed rifle fire can down low aircraft during a single pass',()=>{
+ let down=0;
+ for(let seed=47;seed<62;seed++){
+  const s=M.create(1,seed,0,true);s.men=[];s.props=[];s.ground=()=>0;s.aiBuy=s.aiOrders=Infinity;refresh(s);
+  const p=M.spawn(s,0,'plane',0,85);
+  for(const x of [-5,0,5])M.spawn(s,1,'rifle',x,0);
+  M.order(s,p,0,-100);advance(s,6.25);if(p.hp<=0)down++
+ }
+ assert.ok(down>=5&&down<15)
 });

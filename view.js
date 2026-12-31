@@ -1,3 +1,4 @@
+import {striker,cockpit} from './airframe.js';
 import {lorry} from './lorry.js';
 import {roomAt} from './interiors.js';
 import {presets} from './quality.js';
@@ -39,7 +40,8 @@ export class View {
   makeMats();
   this.sky=sky(w,maps.cloudbank);this.maps=new Map();this.loadMap(s);
   this.objects=new Map();this.assets=new Map();this.guns={};
-  for(let k of ['tank','rifle','rocket','assault','sniper']){let p=weapon(k);p.visible=false;this.armScene.add(p);this.guns[k]=p}
+  for(let k of ['tank','rifle','rocket','assault','sniper','mg']){let p=weapon(k);p.visible=false;this.armScene.add(p);this.guns[k]=p}
+  this.cockpit=cockpit();this.cockpit.visible=false;this.armScene.add(this.cockpit);
   this.mounted=mountedGun(this.armScene);
   this.bits=new Fragments(w);
   this.arms=new Arms(this.armScene,this.guns);
@@ -169,6 +171,7 @@ export class View {
  add(u){
   const uniform=u.side?1:0;
   let key=u.kind+(u.kind==='hq'?u.side:uniform),src=this.assets.get(key);
+  if(!src&&u.kind==='plane'){src=striker(uniform);this.assets.set(key,src)}
   if(!src&&u.kind==='transport'){
    const p=group();lorry(p,{x:0,z:0,w:2.55,h:2.54,d:5.6,transport:true,side:u.side});
    src={p:bake(p)};this.assets.set(key,src)
@@ -180,8 +183,8 @@ export class View {
   }
   if(u.kind==='bunker')p.rotation.y=-mgAngle(u.facing??u.side*2);
   if(u.kind==='tank'){[a.body,a.turret,a.gun]=p.children}
-  else if(!u.building&&u.kind!=='transport'){a.figure=p.children[0];a.weapon=p.children[1];a.rig=[];a.figure.traverse(o=>{if(o.morphTargetInfluences)a.rig.push(o)})}
-  if(!u.building)a.detail=detailLevels(p,u.kind==='tank'||u.kind==='transport');
+  else if(!u.building&&u.kind!=='transport'&&u.kind!=='plane'){a.figure=p.children[0];a.weapon=p.children[1];a.rig=[];a.figure.traverse(o=>{if(o.morphTargetInfluences)a.rig.push(o)})}
+  if(!u.building&&u.kind!=='plane')a.detail=detailLevels(p,u.kind==='tank'||u.kind==='transport');
   if(u.kind==='tank')a.gear=runningGear(a.body,uniform);
   this.scene.add(p);
   let shadow=a.shadow=new T.Mesh(this.shadowGeo,this.shadowMat);shadow.scale.set(u.w?u.w*1.6:u.r*3,1,u.d?u.d*1.6:u.r*4);this.scene.add(shadow);
@@ -200,7 +203,7 @@ export class View {
  effect(e){
   let {x,z}=e;
   if(e.type==='dead'){
-   let obj=this.objects.get(e.u),m=e.heavy?(e.u.building?this.rubble:this.wreck).clone():obj?.p.clone();
+   let obj=this.objects.get(e.u),m=e.u.kind==='plane'?null:e.heavy?(e.u.building?this.rubble:this.wreck).clone():obj?.p.clone();
    if(m){
     m.visible=true;m.position.set(x,this.ground(x,z)+(e.u.deck||0),z);m.rotation.y=e.u.hull||e.u.angle||0;
     if(e.u.building)m.scale.set(e.u.w/7,1,e.u.d/5.6);
@@ -247,7 +250,7 @@ export class View {
     this.puff(...end.toArray(),dust,cloth?.29:.68,cloth?.24:.53)
    }
   }else if(e.type==='blast'||e.type==='dead'&&e.heavy){
-   let y=e.y??(this.ground(x,z)+.93);
+   let y=e.y??(this.ground(x,z)+(e.u?.kind==='plane'?e.u.deck+1:.93));
    let scar=new T.Mesh(this.shadowGeo,this.craterMat);scar.position.set(x,this.ground(x,z)+.075,z);
    scar.scale.set(5.6,1,5.6);scar.rotation.y=Math.random()*6.28;this.scene.add(scar);this.scars.push(scar);
    if(this.scars.length>45)this.scars.shift().removeFromParent();
@@ -377,6 +380,7 @@ export class View {
    cam.position.x+=f.sideStep*Math.cos(yaw);cam.position.z+=f.sideStep*Math.sin(yaw);
    cam.rotation.set(pitch+f.shake*Math.sin(91*t)*.5,-yaw+f.shake*Math.sin(73*t)*.47,f.tilt+f.roll+f.shake*Math.cos(61*t)*.63,'YXZ');
    cam.fov=(u.kind==='tank'?66:74)-f.ads*(u.kind==='tank'?40:24)+f.sprint*5+f.shock*4-1.4*f.focus;
+   if(u.kind==='plane')cam.fov=85-f.ads*22;
    if(u.kind==='transport'){
     cam.position.x+=.66*Math.sin(yaw)-.4*Math.cos(yaw);
     cam.position.z-=.66*Math.cos(yaw)+.4*Math.sin(yaw);
@@ -438,7 +442,7 @@ export class View {
     let far=(o.x-a.x)**2+(o.z-a.z)**2;
     if((alt<9&&far>(scoped?REACH+12:165)**2)||(alt>145&&o.kind!=='tank')){p.visible=false;v.shadow.visible=alt>145;continue}
     const distance=Math.sqrt(far+(!fp&&!title?alt*alt:0));
-    v.detail(distance,(fp?74/cam.fov:1)*this.quality.detail,lighter);
+    v.detail?.(distance,(fp?74/cam.fov:1)*this.quality.detail,lighter);
     v.shadow.visible=o!==u||!fp
    }
    if(o.kind==='cannon'){
@@ -446,6 +450,12 @@ export class View {
     v.kick=Math.max(0,v.kick-dt*1.6);v.tube.position.z=v.kick
    }
    if(o.building){p.scale.y=.12+.88*o.progress;continue}
+   if(o.kind==='plane'){
+    p.rotation.set(0,-o.hull,-.52*Math.sin(o.angle-o.hull),'YXZ');
+    p.children[1].rotation.z=t*64;
+    v.shadow.position.y=this.ground(o.x,o.z)+.065;v.shadow.scale.set(9,6,1);
+    continue
+   }
    if(o.kind==='transport'){
     p.visible=true;p.rotation.y=o===u?-u.angle:-o.hull;v.shadow.rotation.y=p.rotation.y;continue
    }
@@ -521,7 +531,12 @@ export class View {
   }
   if(this.cinema)this.cinema.render(this.sky.visible,!fp&&!title,t,s.map);
   else{renderer.clear();renderer.render(this.scene,cam)}
-  if(fp&&u.kind!=='transport'){
+  this.cockpit.visible=fp&&u.kind==='plane';
+  if(this.cockpit.visible){
+   this.mounted(f,false);
+   for(const part of this.armScene.children)if(part!==this.cockpit&&!part.isLight)part.visible=false;
+   renderer.clearDepth();renderer.render(this.armScene,this.armCam)
+  }else if(fp&&u.kind!=='transport'){
    const active=emplaced(s,u)&&!f.frag;
    this.arms.update(u,f,dt);
    this.mounted(f,active);

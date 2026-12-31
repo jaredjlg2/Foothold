@@ -155,6 +155,7 @@ export class Match{
   if(!u||m.unit!==u.id||u.hp<=0)return;
   if(m.op==='input'&&validLook(m)){
    u.angle=m.angle;u.pitch=clamp(m.pitch,u.kind==='tank'?-.36:-1.32,u.kind==='tank'?.47:1.33);
+   if(u.kind==='plane')u.pitch=clamp(u.pitch,-.96,.24);
    p.keys=new Set(controls.filter((k,i)=>(m.keys&1<<i)!==0));
    p.lastInput=s.t;
    // Echo a sequence number only. Client coordinates and clocks are never used.

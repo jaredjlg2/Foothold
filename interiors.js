@@ -6,7 +6,7 @@ const contains=(r,x,z,p=0)=>Math.abs(x-r.x)<r.w/2+p&&Math.abs(z-r.z)<r.d/2+p;
 export function roomAt(s,u){return s.rooms?.find(r=>contains(r,u.x,u.z))}
 export const TOWER_LIMIT=3;
 export function towerLoad(s,r){
- return s.men.filter(u=>u.hp>0&&(u.deck>0||u.climb)&&contains(r,u.x,u.z)).length
+ return s.men.filter(u=>u.hp>0&&u.kind!=='plane'&&(u.deck>0||u.climb)&&contains(r,u.x,u.z)).length
 }
 export function ladderNear(s,u){
  const r=roomAt(s,u),l=r?.ladder;
