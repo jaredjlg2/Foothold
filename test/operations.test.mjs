@@ -1,3 +1,4 @@
+import {boardTeam,loadCount,unload} from '../transport.js';
 import {useBlood} from '../engine.js';
 import {terrainAt,paceAt,concealment,hiddenByGrass} from '../biomes.js';
 import {test} from 'node:test';
@@ -121,12 +122,13 @@ test('A tank can queue supply captures without leaving before a flag flips',()=>
  advance(s,13);assert.equal(a.owner,0);assert.equal(b.owner,0);assert.ok(M.dist(tank,b)<1)
 });
 
-test('every unit can finish stationary armor with a tank hunt',()=>{
+test('only armed units can hunt stationary armor',()=>{
  for(const kind of M.units){
   const s=quiet(),u=M.spawn(s,0,kind,0,22),v=M.spawn(s,1,'tank',0,0);
   v.cd=v.coax=999;v.hull=0;
   issueCommand(s,[u],'armor');
   advance(s,6);
+  if(kind==='transport'){assert.ok(!u.order);assert.equal(v.hp,v.max);continue}
   if(!['rocket','tank'].includes(kind)){
    assert.ok(u.z>12&&u.z<=14,kind+' stops at grenade range '+u.z);
    assert.ok(v.hp>v.max/2&&v.hp<v.max,kind+' damages without one-shotting');
@@ -378,4 +380,45 @@ for(const blood of [false,true])test('Rally routes clear a packed base in both d
    assert.ok(!u.order)
   }
  }
+});
+
+test('Transport cap, paid production, five seats, fast travel and safe unloading',()=>{
+ const s=quiet();s.sides[0].sup=s.sides[0].fuel=2000;
+ assert.ok(!M.train(s,0,'transport'));
+ assert.ok(M.build(s,0,'barracks',-17,157));advance(s,10);
+ assert.ok(M.train(s,0,'transport'));assert.ok(M.train(s,0,'transport'));
+ assert.ok(!M.train(s,0,'transport'));advance(s,13);
+ const t=s.men[0];assert.equal(t.kind,'transport');
+ const team=Array.from({length:6},(_,i)=>M.spawn(s,0,'rifle',t.x+i-3,t.z-11));
+ const tank=M.spawn(s,0,'tank',t.x+5,t.z);
+ boardTeam(s,0,t,[tank,...team]);advance(s,5);
+ assert.equal(loadCount(t),5);assert.ok(s.men.includes(tank));
+ assert.equal(s.men.filter(a=>a.kind==='rifle').length,1);
+ assert.ok(!M.shoot(s,t,0,0)&&!M.jump(s,t)&&!M.grenade(s,t,0,0)&&!M.melee(s,t));
+ const dest={x:t.x,z:t.z-55};
+ M.order(s,t,dest.x,dest.z);advance(s,7);
+ assert.ok(M.dist(t,dest)<3);
+ const passengers=t.cargo.slice();
+ unload(s,t);assert.equal(loadCount(t),0);
+ for(const u of passengers){
+  assert.ok(s.men.includes(u)&&M.dist(u,t)<8&&!u.order&&!u.aboard);
+  assert.ok(!s.blocks.some(b=>M.inside(u.x,u.z,b,u.r)))
+ }
+});
+test('Passengers cannot capture or fire and survive a wreck hurt and suppressed',()=>{
+ const s=quiet(),p=s.major[1],t=M.spawn(s,0,'transport',p.x,p.z),a=M.spawn(s,0,'rifle',p.x+3,p.z);
+ boardTeam(s,0,t,[a]);advance(s,8);
+ assert.equal(loadCount(t),1);assert.equal(p.owner,-1);assert.ok(!M.shoot(s,a,0,0));
+ t.hp=0;advance(s,.1);assert.ok(s.men.includes(a)&&a.suppressed>0&&a.hp===50)
+});
+test('Multiplayer boarding, driver ownership and dismount snapshots',()=>{
+ const m=duel(),s=m.s,a=M.army(s,0)[0],t=M.spawn(s,0,'transport',a.x+3,a.z);
+ m.action(1,{op:'take',rev:1,unit:a.id});
+ m.action(1,{op:'take',rev:2,unit:t.id,board:true});
+ assert.equal(t.pilot,1);assert.equal(loadCount(t),1);
+ const c=M.create(1,79,0,true,'pass');receive(c,m.frame(0),1);
+ assert.equal(loadCount(c.men.find(u=>u.id===t.id)),1);assert.ok(!c.men.some(u=>u.id===a.id));
+ m.action(2,{op:'unload',truck:t.id});assert.equal(loadCount(t),1);
+ m.action(1,{op:'unload',truck:t.id});
+ receive(c,m.frame(0),1);assert.ok(c.men.some(u=>u.id===a.id));assert.equal(loadCount(t),0)
 });

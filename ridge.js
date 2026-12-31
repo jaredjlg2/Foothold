@@ -163,7 +163,7 @@ export function ridgeProps(){
 
 // The gun covers the downhill approach. Step away, turn around or duck to release.
 export function emplaced(s,u){
- if(!s.ridge||!u||u.kind==='tank'||u.crouch||u.lift>0||u.vault>0||u.reload>0||u.swing>0)return false;
+ if(!s.ridge||!u||u.kind==='tank'||u.kind==='transport'||u.crouch||u.lift>0||u.vault>0||u.reload>0||u.swing>0)return false;
  return Math.abs(Math.abs(u.x)-16)<.95&&Math.abs(Math.abs(u.z)-37.47)<.95&&
   -Math.cos(u.angle)*Math.sign(u.z)>.56&&Math.abs(u.pitch)<.49
 }

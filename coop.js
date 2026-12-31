@@ -374,7 +374,7 @@ export class Coop{
   }
   return col
  }
- take(u){this.pendingShot=null;this.send('take',{unit:u?.id||0,rev:++this.rev})}
+ take(u,board=false){this.pendingShot=null;this.send('take',{unit:u?.id||0,rev:++this.rev,board})}
  apply(data){
   let s=this.s,prev=s.controlled;
   let {unit,rev,ack}=receive(s,data,this.id);

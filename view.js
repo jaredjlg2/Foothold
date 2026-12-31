@@ -1,3 +1,4 @@
+import {lorry} from './lorry.js';
 import {roomAt} from './interiors.js';
 import {presets} from './quality.js';
 import {runningGear} from './tracks.js';
@@ -158,12 +159,16 @@ export class View {
  add(u){
   const uniform=u.side?1:0;
   let key=u.kind+(u.kind==='hq'?u.side:uniform),src=this.assets.get(key);
+  if(!src&&u.kind==='transport'){
+   const p=group();lorry(p,{x:0,z:0,w:2.55,h:2.54,d:5.6,transport:true,side:u.side});
+   src={p:bake(p)};this.assets.set(key,src)
+  }
   if(!src){src=u.building?{p:building(u.kind==='bunker'?{...u,w:spec.bunker.w,d:spec.bunker.d}:u)}:u.kind==='tank'?armor(uniform):soldier(uniform,u.kind);this.assets.set(key,src)}
   let p=src.p.clone(),a={p};p.rotation.y=!u.building&&u.kind!=='tank'?-u.angle:0;
   if(u.kind==='bunker')p.rotation.y=-mgAngle(u.facing??u.side*2);
   if(u.kind==='tank'){[a.body,a.turret,a.gun]=p.children}
-  else if(!u.building){a.figure=p.children[0];a.weapon=p.children[1];a.rig=[];a.figure.traverse(o=>{if(o.morphTargetInfluences)a.rig.push(o)})}
-  if(!u.building)a.detail=detailLevels(p,u.kind==='tank');
+  else if(!u.building&&u.kind!=='transport'){a.figure=p.children[0];a.weapon=p.children[1];a.rig=[];a.figure.traverse(o=>{if(o.morphTargetInfluences)a.rig.push(o)})}
+  if(!u.building)a.detail=detailLevels(p,u.kind==='tank'||u.kind==='transport');
   if(u.kind==='tank')a.gear=runningGear(a.body,uniform);
   this.scene.add(p);
   let shadow=a.shadow=new T.Mesh(this.shadowGeo,this.shadowMat);shadow.scale.set(u.w?u.w*1.6:u.r*3,1,u.d?u.d*1.6:u.r*4);this.scene.add(shadow);
@@ -349,6 +354,11 @@ export class View {
    cam.position.x+=f.sideStep*Math.cos(yaw);cam.position.z+=f.sideStep*Math.sin(yaw);
    cam.rotation.set(pitch+f.shake*Math.sin(91*t)*.5,-yaw+f.shake*Math.sin(73*t)*.47,f.tilt+f.roll+f.shake*Math.cos(61*t)*.63,'YXZ');
    cam.fov=(u.kind==='tank'?66:74)-f.ads*(u.kind==='tank'?40:24)+f.sprint*5+f.shock*4-1.4*f.focus;
+   if(u.kind==='transport'){
+    cam.position.x+=.66*Math.sin(yaw)-.4*Math.cos(yaw);
+    cam.position.z-=.66*Math.cos(yaw)+.4*Math.sin(yaw);
+    cam.fov=79
+   }
    if(u.kind==='sniper'&&!emplaced(s,u)){
     const scope=clamp((f.ads-.43)/.51,0,1);
     cam.fov=74-12*f.ads-(62-scopeFov(f.zoom))*scope*scope*(3-2*scope)+5*f.sprint+4*f.shock
@@ -396,7 +406,7 @@ export class View {
   const lighter=this.fast||this.budget.level>=2;
   if(this.brush)this.brush.visible=!lighter&&alt<60;
   this.forest(a.x,a.z,alt,lighter,scoped?REACH+12:157);this.grass(a.x,a.z,alt,lighter,scoped);
-  for(let [obj,v] of this.objects)if(obj.hp<=0){v.gear?.dispose();this.scene.remove(v.p,v.shadow);this.objects.delete(obj)}
+  for(let [obj,v] of this.objects)if(obj.hp<=0||obj.aboard){v.gear?.dispose();this.scene.remove(v.p,v.shadow);this.objects.delete(obj)}
   for(let o of [...s.bases,...s.men]){
    if(o.hp<=0)continue;
    let v=this.objects.get(o)||this.add(o),p=v.p,h=this.ground(o.x,o.z)+(o.deck||0);
@@ -409,6 +419,9 @@ export class View {
     v.shadow.visible=o!==u||!fp
    }
    if(o.building){p.scale.y=.12+.88*o.progress;continue}
+   if(o.kind==='transport'){
+    p.visible=true;p.rotation.y=o===u?-u.angle:-o.hull;v.shadow.rotation.y=p.rotation.y;continue
+   }
    if(o.kind==='tank'){
     const close=cam.position.distanceToSquared(p.position)<(lighter?22:49)**2;
     v.gear.update(o,close,dt,this.ground);
@@ -481,7 +494,7 @@ export class View {
   }
   if(this.cinema)this.cinema.render(this.sky.visible,!fp&&!title,t,s.map);
   else{renderer.clear();renderer.render(this.scene,cam)}
-  if(fp){
+  if(fp&&u.kind!=='transport'){
    const active=emplaced(s,u)&&!f.frag;
    this.arms.update(u,f,dt);
    this.mounted(f,active);
