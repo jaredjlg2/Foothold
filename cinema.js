@@ -1,3 +1,4 @@
+import {turnBlur} from './lighting.js';
 import {aerial} from './commander-aerial.js';
 import {RIVER} from './front.js';
 import * as T from 'three';
@@ -8,7 +9,9 @@ export function cinema({renderer,camera,scene,sun,preset}){
  hdr.depthTexture=new T.DepthTexture(1,1,T.UnsignedIntType);
  const size=new T.Vector2(),source=new T.Vector3();
  const rays=new T.WebGLRenderTarget(1,1,{type:T.HalfFloatType,depthBuffer:false});
+ const previous=camera.quaternion.clone();
  const uniforms={
+  motion:{value:new T.Vector2()},
   inverseProjection:{value:camera.projectionMatrixInverse},cameraWorld:{value:camera.matrixWorld},
   clock:{value:0},riverX:{value:0},
   src:{value:hdr.texture},depthMap:{value:hdr.depthTexture},haze:{value:rays.texture},
@@ -48,8 +51,15 @@ export function cinema({renderer,camera,scene,sun,preset}){
    gl_FragColor=vec4(glow/12.,power*occlusion/36.*exp(-d*3.6));
   }`);
  const finish=pass(`
+  uniform vec2 motion;
   void main(){
    vec3 col=texture2D(src,v).rgb;
+   vec2 uv=v-.5;
+   vec2 streak=motion*pixel*smoothstep(.12,.54,length(uv));
+   if(dot(motion,motion)>.01){
+    col=col*.4+.2*(texture2D(src,v+streak*.5).rgb+texture2D(src,v-streak*.5).rgb)
+        +.1*(texture2D(src,v+streak).rgb+texture2D(src,v-streak).rgb);
+   }
    // Local depth differences darken joints and contacts without outlining the sky.
    float depth=distanceAt(v);
    float occ=0.;
@@ -70,11 +80,13 @@ export function cinema({renderer,camera,scene,sun,preset}){
     float a=float(i)*1.0472;
     mist+=.1*texture2D(haze,v+vec2(cos(a),sin(a))*pixel*6.);
    }
-   vec2 uv=v-.5;
-   col+=mist.rgb*.28+vec3(1.,.683,.346)*mist.a*.61;
+   float air=1.-exp(-depth*.072);
+   col+=mist.rgb*.24+vec3(1.,.77,.48)*mist.a*(.08+.56*air);
    col*=1.05-.52*dot(uv,uv);
    col=mix(vec3(dot(col,vec3(.2126,.7152,.0722))),col,.89);
-   col+=vec3(.002,.006,.011)*exp(-5.*col);
+   float shade=exp(-3.4*dot(col,vec3(.2126,.7152,.0722)));
+   col*=mix(vec3(1.035,1.,.955),vec3(.92,1.,1.09),shade);
+   col+=vec3(.002,.005,.009)*shade;
    gl_FragColor=vec4(col,1.);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
@@ -90,7 +102,10 @@ export function cinema({renderer,camera,scene,sun,preset}){
    hdr.dispose();rays.dispose();
    for(const pass of [scatter,finish,command]){pass.material.dispose();pass.dispose()}
   },
-  render(visible,commander,time,map){
+  render(visible,commander,time,map,dt){
+   turnBlur(uniforms.motion.value,previous,camera.quaternion,dt);
+   previous.copy(camera.quaternion);
+   uniforms.clip.value.set(camera.near,camera.far);
    renderer.setRenderTarget(hdr);renderer.clear();renderer.render(scene,camera);
    if(commander){
     uniforms.clock.value=time;

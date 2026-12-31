@@ -4,6 +4,7 @@ import {lorry} from './lorry.js';
 import {roomAt} from './interiors.js';
 import {presets} from './quality.js';
 import {runningGear} from './tracks.js';
+import {skyProbe} from './lighting.js';
 import {cinema} from './cinema.js';
 import * as T from 'three';
 import {PI,V,group,canvas,flag,windTime,bake,makeMats,dispose,col,rock,box,cyl} from './mesh.js';
@@ -571,7 +572,15 @@ export class View {
    renderer.shadowMap.needsUpdate=true;
    this.shadowSubject=subject;this.shadowAge=0;this.shadowX=a.x;this.shadowZ=a.z
   }
-  if(this.cinema)this.cinema.render(this.sky.visible,!fp&&!title,t,s.map);
+  const skySun=this.sky.material.uniforms.sun.value;
+  if(this.cinema&&this.probeMap!==s.map){
+   this.probe?.dispose();
+   this.probe=skyProbe(renderer,this.sky);this.probeMap=s.map;
+  }
+  this.scene.environment=this.cinema?this.probe.texture:null;
+  this.scene.environmentIntensity=.32;
+  this.world.userData.updateWater?.(cam,skySun,!!this.cinema&&this.preset==='ultra'&&!lighter&&fp&&!scoped,t);
+  if(this.cinema)this.cinema.render(this.sky.visible,!fp&&!title,t,s.map,fp&&!f.ads&&!lighter?dt:0);
   else{renderer.clear();renderer.render(this.scene,cam)}
   this.cockpit.visible=fp&&u.kind==='plane';
   const gunner=fp&&u.kind==='hunter';

@@ -1,3 +1,4 @@
+import {flatWater} from './lighting.js';
 import {waterways,paintFields} from './waterways.js';
 import {terrainAt} from './biomes.js';
 import * as T from 'three';
@@ -132,7 +133,7 @@ export function terrain(parent,s){
   'float dampSoil=smoothstep(.385,.715,grain.a*.36+swatch.a*.63+(.62-light)*.52);',
   'float wet=dampSoil*clamp(.24+w.r+w.b*.74,0.,1.);',
   'float nearSoil=1.-smoothstep(12.,38.,vViewPosition.z);',
-  'float pool=nearSoil*smoothstep(.556,.635,grain.a*.18+swatch.a*.48+texture2D(micro,world*.173).a*.34)*smoothstep(.42,.96,w.r+.65*w.b);',
+  'float pool=nearSoil*(1.-smoothstep(.001,.015,relief.y))*smoothstep(.556,.635,grain.a*.18+swatch.a*.48+texture2D(micro,world*.173).a*.34)*smoothstep(.42,.96,w.r+.65*w.b);',
   'float wheel=abs(abs(world.x-'+span/2+'.+.062*(grain.a-.5)+.24*sin(world.y*.15))-1.16);',
   'float rut=(1.-smoothstep(.13,.32,wheel))*w.r*nearSoil;',
   'float tread=smoothstep(.23,.46,abs(fract(world.y*4.8+wheel*.87)-.5));',
@@ -143,8 +144,8 @@ export function terrain(parent,s){
   sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_maps>',[
    'vec3 surface=mix(texture2D(GN,world*.239).xyz,texture2D(DN,world*.164).xyz,w.r);',
    'surface=mix(surface,texture2D(CN,world*.189).xyz,w.b)*2.-1.;',
-   'normal=normalize(normal+mat3(viewMatrix)*vec3(surface.x+(grain.r-.5)*.24,0.,-surface.y+(grain.g-.5)*.26)*(.86-.48*wet)*(1.-pool*.88));',
-   'roughnessFactor=mix(.94,.26,wet)-.115*pool;'].join('\n'));
+   'normal=normalize(normal+mat3(viewMatrix)*vec3(surface.x+(grain.r-.5)*.24,0.,-surface.y+(grain.g-.5)*.26)*(.86-.48*wet)*(1.-pool*.96));',
+   'roughnessFactor=clamp(mix(.94,.32,wet)+nearSoil*(grain.g-.45)*.24-.16*pool,.15,1.);'].join('\n'));
   sh.fragmentShader=sh.fragmentShader.replace('#include <opaque_fragment>',[
    'float grazing=1.-max(0.,dot(normalize(vViewPosition),normal));',
    'vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);',
@@ -173,20 +174,34 @@ export function terrain(parent,s){
  if(s.map==='canal'){
   const water=new T.Mesh(new T.PlaneGeometry(span,22).rotateX(-PI/2),new T.MeshStandardMaterial({color:0x496873,roughness:.31,metalness:.27,normalMap:maps.trackN,normalScale:new T.Vector2(.25,.33)}));
   const uv=water.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*87,uv.getY(i)*2.4);
-  water.position.y=-.4;parent.add(water)
+  water.position.y=-.4;parent.add(water);flatWater(parent,water,true,maps.trackN)
  }
  if(s.ridge||s.large)return;
  let water=new T.Mesh(new T.PlaneGeometry(9.86,510).rotateX(-PI/2),new T.MeshStandardMaterial({color:0x56737a,roughness:.39,metalness:.14,normalMap:maps.trackN,normalScale:new T.Vector2(.31,.37)}));
- water.geometry.attributes.uv.array.forEach((value,j,arr)=>arr[j]=value*(j%2?48:1.4));water.position.set(RIVER,-.31,0);parent.add(water);
- let gravel=new T.InstancedMesh(new T.IcosahedronGeometry(.64,0),new T.MeshStandardMaterial({roughness:1}),3200),obj=new T.Object3D(),count=0;
+ water.geometry.attributes.uv.array.forEach((value,j,arr)=>arr[j]=value*(j%2?48:1.4));water.position.set(RIVER,-.31,0);parent.add(water);flatWater(parent,water,false,maps.trackN);
+ // Sample in world space so neighbouring stones share a waterline, not a pattern.
+ const shingle=new T.MeshStandardMaterial({roughness:.88});
+ shingle.onBeforeCompile=sh=>{
+  sh.uniforms.grit={value:detailMap()};
+  sh.vertexShader='varying vec3 bankPos;\n'+sh.vertexShader.replace('#include <project_vertex>',`
+   #include <project_vertex>
+   bankPos=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;`);
+  sh.fragmentShader='varying vec3 bankPos; uniform sampler2D grit;\n'+sh.fragmentShader.replace('#include <roughnessmap_fragment>',`
+   #include <roughnessmap_fragment>
+   vec4 chip=texture2D(grit,bankPos.xz*.81+bankPos.y*vec2(.36,-.58));
+   float dry=smoothstep(-.32,-.16,bankPos.y+.07*(chip.a-.5));
+   diffuseColor.rgb*=mix(.38,1.,dry)*(.46+.86*chip.a+.34*chip.g);
+   roughnessFactor=mix(.32,.93,dry);`)
+ };
+ let gravel=new T.InstancedMesh(new T.IcosahedronGeometry(.64,1),shingle,3200),obj=new T.Object3D(),count=0;
  for(let i=0;i<3200;i++){
   let x=RIVER+(r()<.5?-1:1)*(5.3+r()*2.35),z=r()*417-208;
   if(bridges.some(q=>Math.abs(q-z)<7.5))continue;
   let width=.23+r()*.64;
-  obj.position.set(x,ground(x,z)+.056,z);obj.scale.set(width*1.4,width*.82,width);obj.rotation.set(r(),r()*PI,r());obj.updateMatrix();
+  obj.position.set(x,ground(x,z),z);obj.scale.set(width*1.37,width*(.48+.3*r()),width);obj.rotation.set(r()*.46,r()*PI,r()*.42);obj.updateMatrix();
   gravel.setMatrixAt(count,obj.matrix);gravel.setColorAt(count++,col(0x796f5b).multiplyScalar(.45+r()*.86))
  }
- gravel.count=count;gravel.receiveShadow=true;parent.add(gravel)
+ gravel.count=count;gravel.castShadow=gravel.receiveShadow=true;parent.add(gravel)
 }
 // Render a crown and trunk from the actual model once. The far woodland shares this cutout.
 function treeCard(renderer,src,above=false){
