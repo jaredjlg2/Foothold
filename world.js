@@ -12,6 +12,10 @@ import {ground,rng} from './sim.js';
 import {PI,V,mats,group,box,sack,rock,cyl,bar,tri,bake,metal,coal,iron,wood,olive,canvasTan,canvas,flag,drum,crate} from './mesh.js';
 export function building(b){
  const p=group(),{kind,w,d,side}=b;
+ if(kind==='tower'){
+  interiorArt(p,p,layout({...b,x:0,z:0},0),true);
+  return bake(p)
+ }
  box(p,0,-.16,0,w+.18,.47,d+.18,0x777362,'stone');
  if(kind==='bunker'){nestArt(p);return bake(p)}
  const tent=kind==='barracks'||kind==='supply',hq=kind==='hq';

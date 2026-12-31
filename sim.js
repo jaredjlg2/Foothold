@@ -1,6 +1,6 @@
 import {isFFA,arenaTerrain} from './frontiers.js';
 import {landscape,paceAt,terrainAt,concealment,hiddenByGrass} from './biomes.js';
-import {prepare,roomAt,roomHit,ladderNear,climbStep,touchesPanel} from './interiors.js';
+import {prepare,TOWER_LIMIT,towerLoad,roomAt,roomHit,ladderNear,climbStep,touchesPanel} from './interiors.js';
 import {ruinWalls} from './ruins.js';
 import {blood} from './engine.js';
 import {emplaced,ridgeFlags,ridgeProps,ridgeGround,houseAt,levelAt,DECK,bay,trenchBays} from './ridge.js';
@@ -28,6 +28,7 @@ export const spec={
  supply:{name:'Supply depot',hp:445,w:6,d:5,h:3.1,price:90,fuel:0,building:true,time:8,tip:'+2 supplies and +0.3 fuel per second. Two per side.'},
  barracks:{name:'Barracks',hp:580,w:9,d:5.8,h:4,price:110,fuel:0,building:true,time:9,tip:'Trains assault troops, snipers and anti-tank infantry.'},
  motor:{name:'Tank works',hp:750,w:9,d:8,h:5.2,price:140,fuel:24,building:true,time:14,tip:'Builds replacement medium tanks.'},
+ tower:{name:'Watchtower',hp:340,w:5,d:5,h:5.99,price:90,fuel:5,building:true,time:9,tip:'Select infantry and right-click the tower to send up to three soldiers. In first person, press Space at the ladder.'},
  bunker:{name:'MG nest',hp:400,w:4.8,d:4,h:2.35,price:80,fuel:5,building:true,time:8,range:47,tip:'Keep a friendly soldier within 10 m during construction. R rotates the firing arc.'},
  smoke:{name:'Smoke kit',tech:'smoke',price:85,fuel:6,time:10,from:'barracks',tip:'Infantry lay smoke to break sight and escape suppression. Press E in either view.'},
  skirts:{name:'Side skirts',tech:'skirts',price:118,fuel:34,time:18,from:'motor',tip:'Armor choice. Cut side hits by 35%. Rear stays vulnerable. Excludes AP shells.'},
@@ -59,7 +60,7 @@ export function equip(s,k,selected,kind){
 export const TICKETS=720;
 export const ARTILLERY=false;
 export const support=ARTILLERY?['smoke','research','ap','skirts','barrage']:['smoke','ap','skirts'];
-export const units=['rifle','assault','rocket','tank','sniper'],buildings=['barracks','supply','motor','bunker'];
+export const units=['rifle','assault','rocket','tank','sniper'],buildings=['barracks','supply','motor','bunker','tower'];
 export const inside=(x,z,o,pad=0)=>Math.abs(x-o.x)<o.w/2+pad&&Math.abs(z-o.z)<o.d/2+pad;
 function gap(x,z,o){return Math.hypot(Math.max(0,Math.abs(x-o.x)-o.w/2),Math.max(0,Math.abs(z-o.z)-o.d/2))}
 export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occupied=null,tanks=true){
@@ -205,7 +206,7 @@ export function message(s,k,text){
 }
 export const MAX_STOPS=12;
 function beginLeg(u,leg){
- u.post=u.guardHere=null;
+ u.towerPost=u.post=u.guardHere=null;
  u.shelter=u.escape=null;if(u.ducking){posture(u,'stand');u.ducking=false}
  u.order=leg;u.path=[];u.repath=0;u.scan=0;u.aim=null;u.blockedTime=0
 }
@@ -257,12 +258,33 @@ export function posture(u,pose){
  if(u.kind==='tank'||u.vault>0||u.lift>0||!['stand','kneel','prone'].includes(pose))return false;
  u.posture=pose;u.crouch=pose!=='stand';return true
 }
+export function garrison(s,side,selected,point,commander){
+ const room=roomAt(s,point);
+ if(!room?.tower||room.owner&&room.owner.side!==side)return 'Choose a completed friendly or neutral tower';
+ const {x,z}=room.ladder;
+ const pending=u=>u.hp>0&&!u.deck&&!u.climb&&u.order?.mission==='garrison'&&u.order.x===x&&u.order.z===z;
+ const free=TOWER_LIMIT-towerLoad(s,room)-s.men.filter(pending).length;
+ if(free<=0)return 'Tower full or all spots reserved';
+ const group=selected.filter(u=>u.side===side&&u.hp>0&&!u.pilot&&u!==s.controlled&&!u.building&&u.kind!=='tank'&&!u.deck&&!u.climb&&!pending(u))
+  .sort((a,b)=>dist(a,room.ladder)-dist(b,room.ladder)).slice(0,free);
+ if(!group.length)return 'Select infantry on the ground';
+ for(const u of group){
+  const leg=order(s,u,x,z,null,true);
+  leg.mission='garrison';leg.byMap=true;
+  if(s.leads){u.bot=0;u.humanOrder=true;s.scores.assign(u,commander,side)}
+ }
+ return 'Sent '+group.length+' to the tower'
+}
 export function jump(s,u){
  if(!u||u.climb||u.kind==='tank'||u.lift>0||u.vy>0||u.landing>0||u.vault>0||u.swing>0)return false;
  if(u.posture==='prone')return posture(u,'kneel');
  posture(u,'stand');
  const ladder=ladderNear(s,u);
  if(ladder){
+  const room=roomAt(s,u);
+  if(!u.deck&&room.tower&&towerLoad(s,room)>=TOWER_LIMIT){
+   message(s,u.side,'Tower full');return false
+  }
   const {x,z,top}=ladder;
   u.climb={x,z,startX:u.x,startZ:u.z,start:u.deck||0,end:u.deck?0:top,time:0,duration:top/2.4};
   return true
@@ -850,6 +872,29 @@ function updateBot(s,u,dt){
  if(u.swing>0||u.flinch>.1)return;
  if(u.task)guide(s,u,dt);
  let leg=u.order;
+ if(leg?.mission==='garrison'){
+  const room=roomAt(s,leg);
+  if(!room?.tower||room.owner&&room.owner.side!==u.side||u.deck){nextLeg(u);return}
+  if(ladderNear(s,u)===room.ladder){
+   if(towerLoad(s,room)>=TOWER_LIMIT){nextLeg(u);return}
+   if(jump(s,u)){
+    nextLeg(u);
+    // Leave the hatch clear. Claim separate corners even during simultaneous climbs.
+    const dx=room.w/2-1,dz=room.d/2-1;
+    u.towerPost=[[-dx,-dz],[dx,dz],[-dx,dz]].map(([x,z])=>({x:room.x+x,z:room.z+z}))
+     .find(p=>!s.men.some(a=>a!==u&&a.hp>0&&(a.deck||a.climb)&&dist(a.towerPost||a,p)<1))
+   }
+   return
+  }
+ }
+ if(u.towerPost){
+  const p=u.towerPost,d=dist(u,p);
+  if(!u.deck||leg||d<.12)u.towerPost=null;
+  else{
+   const f=Math.min(1,dt*spec[u.kind].speed/d);
+   travel(s,u,(p.x-u.x)*f,(p.z-u.z)*f)
+  }
+ }
  if(leg?.mission==='retreat'&&atBase(s,u)){
   leg.move=false;
   if(u.hp>=u.max)nextLeg(u)
@@ -886,7 +931,7 @@ function updateBot(s,u,dt){
  const local=anchor&&!u.deck&&(!!u.post||dist(u,anchor)<=12);
  if(local){
   if(guardArea(s,u,anchor,v,dt)&&leg?.next?.length){nextLeg(u);return}
- }else if(!defending&&maneuver(s,u,v,dt))return;
+ }else if(!defending&&!(u.deck&&roomAt(s,u)?.tower)&&maneuver(s,u,v,dt))return;
  if(local&&v?.building)v=null;
  if(v&&v.hp>0&&!obscured(s,u,v)){
   let d=dist(u,v);u.angle=heading(u,v);u.pitch=Math.atan2(feet(s,v)+(v.building?1.5:eye(v)*.78)-feet(s,u)-eye(u),d);

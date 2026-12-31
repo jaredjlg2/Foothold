@@ -2,7 +2,7 @@ import {isFFA} from './frontiers.js';
 import {inRange} from './transfer.js';
 import {Scorebook} from './score.js';
 import {difficulty} from './difficulty.js';
-import {equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,buildings,build,canPlace,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
+import {equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,garrison,buildings,build,canPlace,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
 import {interruptReload,drive,readyHands,forwardStart,releaseUnit} from './combat.js';
 import {newLeader,handoff,dismiss,issue,orders,rally,markAt} from './squad.js';
 import {sendTeam} from './maporders.js';
@@ -104,6 +104,9 @@ export class Match{
    if(!next)return 'Unit already occupied or lost';
    if(u&&!inRange(u,next))return 'Unit out of switching range';
    this.claim(p,next);return
+  }
+  if(m.op==='garrison'&&Array.isArray(m.ids)&&m.ids.length<=30&&validPoint(s,m)){
+   return garrison(s,k,available(s,k).filter(a=>m.ids.includes(a.id)),m,p.id)
   }
   if(m.op==='order'&&Array.isArray(m.ids)&&m.ids.length<=30&&(validPoint(s,m)||m.halt===true)){
    const selected=available(s,k).filter(a=>m.ids.includes(a.id));

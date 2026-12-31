@@ -241,3 +241,63 @@ test('grass hides quiet infantry at distance, never stops fire and gives no bonu
  assert.equal(M.trace(s,a,0,Math.atan2(1.06-1.61,30)).target,v);
  v.fireAge=0;assert.ok(M.sight(s,a,v))
 });
+
+function watchtower(){
+ const s=quiet();
+ assert.ok(M.build(s,0,'tower',15,155));
+ assert.ok(!s.rooms.some(r=>r.tower));
+ advance(s,10);
+ const r=s.rooms.find(r=>r.tower);
+ assert.ok(r?.ladder);
+ return {s,r}
+}
+test('Tower slots include both teams and soldiers climbing in either direction',()=>{
+ const {s,r}=watchtower();
+ const atLadder=(side,kind='rifle')=>M.spawn(s,side,kind,r.ladder.x,r.ladder.z);
+ const a=atLadder(0),b=atLadder(0),c=atLadder(1),d=atLadder(0);
+ assert.equal(M.jump(s,atLadder(0,'tank')),false);
+ for(const u of [a,b,c])assert.ok(M.jump(s,u));
+ assert.equal(M.jump(s,d),false);
+ c.side=0; // Isolate descent from melee at the hatch.
+ advance(s,2.1);
+ assert.equal(a.deck,r.top);
+ Object.assign(d,{x:r.ladder.x,z:r.ladder.z});
+ assert.ok(M.jump(s,a));
+ assert.equal(M.jump(s,d),false);
+ c.hp=0;
+ assert.ok(M.jump(s,d));
+ r.owner.hp=0;refresh(s);
+ assert.ok([a,b,d].every(u=>!u.deck&&!u.climb))
+});
+test('Commander sends only three infantry up a watchtower and can order them down',()=>{
+ const {s,r}=watchtower();
+ const team=[-2,-1,0,1,2].map(i=>M.spawn(s,0,i===0?'tank':'rifle',r.x+i*1.5,r.z+7));
+ assert.match(M.garrison(s,0,team,r),/Sent 3/);
+ assert.match(M.garrison(s,0,team,r),/reserved/);
+ advance(s,12);
+ const up=team.filter(u=>u.deck===r.top);
+ assert.equal(up.length,3);
+ assert.ok(up.every(u=>M.dist(u,r.ladder)>2));
+ assert.ok(!team[2].deck);
+ for(const u of up)M.order(s,u,r.x,r.z+11,null,true);
+ advance(s,10);
+ assert.ok(up.every(u=>!u.deck&&!u.climb))
+});
+
+test('Server filters garrison orders by ownership and replicates tower occupants',()=>{
+ const m=duel(),s=m.s;
+ s.props=[];s.men=[];s.ground=()=>0;refresh(s);
+ const h=M.hq(s,0),x=h.x+15,z=h.z;
+ assert.match(m.action(1,{op:'build',kind:'tower',x,z}),/construction/);
+ advance(s,10);
+ const r=s.rooms.find(r=>r.owner?.kind==='tower');
+ const team=[0,0,0,0,1].map(side=>M.spawn(s,side,'rifle',r.ladder.x,r.ladder.z));
+ const cmd={op:'garrison',x,z,ids:team.map(a=>a.id)};
+ assert.match(m.action(2,cmd),/friendly/);
+ assert.match(m.action(1,cmd),/Sent 3/);
+ assert.ok(!team.at(-1).order);
+ advance(s,.1);
+ const c=M.create(1,79,0,true,'pass');receive(c,m.frame(0),1);
+ assert.ok(c.rooms.some(r=>r.owner?.kind==='tower'&&r.ladder));
+ assert.equal(c.men.filter(a=>a.climb).length,3)
+});
