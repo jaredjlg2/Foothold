@@ -1,8 +1,9 @@
+import {defendInside} from './room-defense.js';
 import {sculpt} from './relief.js';
 import {vehicle,boarding,unload,aboardCount} from './transport.js';
 import {isFFA,arenaTerrain} from './frontiers.js';
 import {landscape,paceAt,terrainAt,concealment,hiddenByGrass} from './biomes.js';
-import {prepare,TOWER_LIMIT,towerLoad,roomAt,roomHit,ladderNear,climbStep,touchesPanel} from './interiors.js';
+import {defendRoom,prepare,TOWER_LIMIT,towerLoad,roomAt,roomHit,ladderNear,climbStep,touchesPanel} from './interiors.js';
 import {ruinWalls} from './ruins.js';
 import {blood} from './engine.js';
 import {emplaced,ridgeFlags,ridgeProps,ridgeGround,houseAt,levelAt,DECK,bay,trenchBays} from './ridge.js';
@@ -279,7 +280,7 @@ export function message(s,k,text){
 export const MAX_STOPS=12;
 function beginLeg(u,leg){
  if(u.kind==='plane')u.extendUntil=0;
- u.towerPost=u.post=u.guardHere=null;
+ u.indoor=u.towerPost=u.post=u.guardHere=null;
  u.shelter=u.escape=null;if(u.ducking){posture(u,'stand');u.ducking=false}
  u.order=leg;u.path=[];u.repath=0;u.scan=0;u.aim=null;u.blockedTime=0
 }
@@ -1133,8 +1134,13 @@ function updateBot(s,u,dt){
  const guarding=u.task?.role==='guard'&&['hold','move','cover'].includes(u.task.id);
  const anchor=defending?leg:guarding?u:u.guardHere;
  const holdLevel=defending&&leg.here&&u.deck>0;
- const local=holdLevel||anchor&&!u.deck&&(!!u.post||dist(u,anchor)<=12);
- if(holdLevel){
+ const building=defending&&leg.indoor&&!u.deck&&defendRoom(s,leg,u.side);
+ if(u.indoor&&!building){u.indoor=null;u.ducking=false;posture(u,'stand')}
+ const local=building||holdLevel||anchor&&!u.deck&&(!!u.post||dist(u,anchor)<=12);
+ if(building){
+  if(defendInside(s,u,building,dt)&&leg.next?.length){nextLeg(u);return}
+  if(v&&!sight(s,u,v))v=null
+ }else if(holdLevel){
   if(leg.next?.length){nextLeg(u);return}
   u.ducking=!v||u.reload>0;
   posture(u,u.ducking?'kneel':'stand')

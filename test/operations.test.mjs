@@ -1,3 +1,4 @@
+import {layout,roomAt} from '../interiors.js';
 import {look,drive,readyHands} from '../combat.js';
 import {boardTeam,loadCount,unload} from '../transport.js';
 import {useBlood} from '../engine.js';
@@ -667,4 +668,53 @@ test('An AI tank waits for the gun to face a flanking enemy',()=>{
  v.cd=99;u.cd=0;advance(s,1);
  assert.ok(u.angle>.5&&u.angle<1);assert.equal(u.ammo,1);
  advance(s,1.25);assert.ok(u.reload>0)
+});
+
+function defendedHouse(s,kind='home'){
+ const r=layout({kind,x:0,z:0,w:12,d:14,facing:1});
+ s.props=[{room:r}];refresh(s);return r
+}
+for(const blood of [false,true])test('Building defense uses the door and assigns separate windows · '+(blood?'Blood':'JS'),t=>{
+ useBlood(blood);t.after(()=>useBlood(false));
+ const s=quiet(),r=defendedHouse(s,'church');
+ const team=[20,22,24,26].map(x=>M.spawn(s,0,'rifle',x,1));
+ const tank=M.spawn(s,0,'tank',30,4);
+ const result=issueCommand(s,[...team,tank],'defend',false,{x:4,z:3});
+ assert.match(result.message,/windows/);assert.ok(!tank.order.indoor);
+ const entered=new Set();
+ for(let i=0;i<32*18;i++){
+  M.tick(s,1/32);
+  for(const u of team)if(!entered.has(u)&&roomAt(s,u)===r){
+   assert.ok(r.doors.some(d=>M.dist(u,d)<1));entered.add(u)
+  }
+ }
+ assert.equal(entered.size,4);
+ assert.equal(new Set(team.map(u=>u.indoor.post)).size,4);
+ for(const u of team){assert.ok(u.crouch);assert.equal(roomAt(s,u),r)}
+ M.takeControl(team[0]);assert.ok(!team[0].indoor&&!team[0].order)
+});
+test('Window defenders relocate, stay indoors and shoot through opposite openings',()=>{
+ for(const kind of ['warehouse','bunker']){
+  const s=quiet(),r=defendedHouse(s,kind),u=M.spawn(s,0,'rifle',22,1);
+  sendTeam(s,[u],r,{mission:'defend'});advance(s,18);
+  const e=M.spawn(s,1,'rifle',0,-27);s.controlled=e;
+  for(const z of [-27,27]){
+   e.z=z;e.max=e.hp=5000;
+   for(let i=0;i<320;i++){M.tick(s,1/32);assert.equal(roomAt(s,u),r)}
+   assert.ok(e.hp<5000);assert.ok(u.z*z>0)
+  }
+ }
+});
+test('Multiplayer resolves the building from the ordered point and honors only allied troops',()=>{
+ const m=duel(),s=m.s,r=defendedHouse(s),a=M.spawn(s,0,'rifle',15,0),b=M.spawn(s,1,'rifle',15,5);
+ m.action(1,{op:'order',mission:'defend',x:4,z:3,ids:[a.id,b.id]});
+ assert.ok(a.order.indoor);assert.equal(a.order.x,r.x);assert.ok(!b.order?.indoor);
+ m.action(1,{op:'order',mission:'defend',x:23,z:23,ids:[a.id]});assert.ok(!a.order.indoor)
+});
+test('Ridge defenders find a real facade door and avoid the stairs',()=>{
+ const s=M.create(1,47,0,true,'ridge');s.men=[];s.aiBuy=s.aiOrders=Infinity;
+ const r=s.defenseRooms.find(r=>r.x===-118&&r.z===12);
+ const u=M.spawn(s,0,'rifle',r.x+10,r.z);
+ sendTeam(s,[u],r,{mission:'defend'});advance(s,16);
+ assert.ok(u.crouch&&M.inside(u.x,u.z,r)&&!u.deck)
 });

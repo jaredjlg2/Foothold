@@ -1,4 +1,4 @@
-import {layout} from './interiors.js';
+import {layout,defenseRooms} from './interiors.js';
 import {blood} from './engine.js';
 // Reuse the search workspace across units. Grid coordinates are local to the active map.
 let prev=new Int32Array(),cost=new Float32Array(),closed=new Uint8Array();
@@ -27,6 +27,7 @@ export function refresh(s){
  s.sightBlocks=s.blocks;
  s.blocks=s.blocks.concat(s.rooms.flatMap(r=>r.blocks),s.props.length?s.biome?.deep||[]:[]);
  s.routeBlocks=s.ridge?s.blocks.concat(s.props.filter(o=>o.routeOnly)):s.blocks;
+ s.defenseRooms=defenseRooms(s);
  s.grids={};s.cells={};
  for(let o of s.blocks)for(let j=Math.floor((o.z-o.d/2-3)/12);j<=Math.floor((o.z+o.d/2+3)/12);j++)
  for(let i=Math.floor((o.x-o.w/2-3)/12);i<=Math.floor((o.x+o.w/2+3)/12);i++)(s.cells[j*100+i]??=[]).push(o);
