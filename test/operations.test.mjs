@@ -556,6 +556,17 @@ test('HQ cannon requires a nearby friendly HQ, reserves one slot and stays solid
  assert.equal(tank.hp,tank.max);
  advance(s,1.5);assert.ok(tank.hp<tank.max)
 });
+for(const blood of [false,true])test('An unguarded HQ buys time against three tanks but falls to sustained fire · '+(blood?'Blood':'JS'),t=>{
+ useBlood(blood);t.after(()=>useBlood(false));
+ const s=quiet(),h=M.hq(s,0);
+ s.major[0].owner=1; // Disable automatic HQ repairs.
+ for(const x of [-9,0,9])M.order(s,M.spawn(s,1,'tank',x,h.z-60),h.x,h.z,h);
+ advance(s,30);
+ assert.ok(h.hp>0&&h.hp<h.max);
+ advance(s,20);
+ assert.equal(h.hp,0);
+ assert.equal(s.over.winner,1)
+});
 for(const blood of [false,true])test('HQ cannon defeats three firing tanks but can be overwhelmed · '+(blood?'Blood':'JS'),t=>{
  useBlood(blood);t.after(()=>useBlood(false));
  for(const count of [3,6]){
