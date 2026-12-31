@@ -114,7 +114,7 @@
    <button data-map="six" aria-pressed="false" disabled hidden>Six Roads</button>
   </div>
   <p id="mapBrief">Cross the river into Saint-Roch or push along the railway to the freight yard. Hold two sectors to drain enemy points.</p>
-  <div class="ruleRow"><label id="difficultyLabel">ENEMY COMMANDER</label><label class="armorChoice"><input type="checkbox" id="autoSwitch">Switch on death</label><label class="armorChoice"><input type="checkbox" id="soloTanks" checked>Allow tanks (works unlock at 2:30)</label></div>
+  <div class="ruleRow"><label id="difficultyLabel">ENEMY COMMANDER</label><label class="armorChoice"><input type="checkbox" id="autoSwitch">Switch on death</label><label class="armorChoice"><input type="checkbox" id="soloTanks" checked>Allow tanks</label></div>
   <div id="difficulty" role="group" aria-labelledby="difficultyLabel"><button data-level="-2">Training</button><button data-level="-1">Easy</button><button data-level="0">Recruit</button><button data-level="1" class="on">Regular</button><button data-level="2">Veteran</button></div>
   <div id="difficultyHelp" aria-live="polite"></div>
   <div id="go"><button class="gold" id="deploy" disabled>PREPARING BATTLEFIELD</button><button class="outline" id="frontline" disabled title="Start under fire with your rifle squad at the freight yard">FRONTLINE <span>›</span></button><button id="village" class="outline" hidden>VILLAGE <span>›</span></button><button id="online" class="outline" hidden>MULTIPLAYER</button></div>
@@ -161,7 +161,7 @@
    <div id="mapLabel"><label for="battlefield">BATTLEFIELD</label><button id="browseFields">Browse maps ↗</button><select id="battlefield"><optgroup label="Team battles"><option value="saire">Val de Saire</option><option value="ridge">Operation Iron Ridge</option><option value="pass">Blackpine Pass · Large</option><option value="canal">Canal Works · Large</option><option value="fort">Fort St. Elme</option><option value="delta">Willow Delta</option></optgroup><optgroup label="Free-for-all · 2–6 commanders"><option value="crown">Crown Ring</option><option value="estuary">Estuary Run</option><option value="six">Six Roads</option></optgroup></select></div>
    <div class="joinrow" id="optionsRow">
     <label>AI DIFFICULTY<select id="enemyLevel"><option value="-2">Training</option><option value="-1">Easy</option><option value="0">Recruit</option><option value="1">Regular</option><option value="2">Veteran</option></select></label>
-    <label class="armorChoice"><input id="allowTanks" type="checkbox" checked>Allow tanks (works unlock at 2:30)</label>
+    <label class="armorChoice"><input id="allowTanks" type="checkbox" checked>Allow tanks</label>
     <label>START<select id="spawnMode"><option value="front">Frontline at B</option><option value="village" hidden disabled>Village at A</option><option value="base">Command at HQ</option></select></label>
    </div>
    <div id="teamRules"></div>

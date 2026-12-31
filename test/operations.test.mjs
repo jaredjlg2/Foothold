@@ -321,7 +321,6 @@ test('New troops use their own building’s latest rally point at completion',()
  const s=quiet(),hq=M.hq(s,0);
  s.sides[0].sup=s.sides[0].fuel=2000;
  assert.ok(M.build(s,0,'barracks',-17,157));
- s.t=M.ARMOR_UNLOCK;
  assert.ok(M.build(s,0,'motor',18,157));
  advance(s,25);
  const sites=s.bases.filter(b=>b.side===0&&M.canRally(b));
@@ -360,7 +359,7 @@ test('Online rally points are team-only, validated, and clear on clients',()=>{
 
 for(const blood of [false,true])test('Rally routes clear a packed base in both directions · '+(blood?'Blood':'JS'),t=>{
  useBlood(blood);t.after(()=>useBlood(false));
- const s=quiet();s.t=M.ARMOR_UNLOCK;
+ const s=quiet();
  s.sides[0].sup=s.sides[0].fuel=20000;
  for(const [kind,x,z] of [['barracks',-13,156],['motor',14,155],['supply',0,148],['supply',-13,145]]){
   assert.ok(M.build(s,0,kind,x,z))

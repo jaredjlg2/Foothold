@@ -23,11 +23,11 @@ export const spec={
  rifle:{name:'Rifleman',gun:'M1 Garand',price:46,fuel:0,hp:100,speed:4.7,r:.39,range:51,damage:47,delay:.23,clip:8,reload:1.95,time:5,from:'hq',tip:'Long-range infantry. Fight from cover and screen your anti-tank team.'},
  assault:{name:'Assault',gun:'M1A1 Thompson',price:65,fuel:0,hp:118,speed:5.1,r:.4,range:26,damage:24,delay:.094,clip:30,reload:2.2,time:6,from:'barracks',tip:'Close-range specialist. Cross open ground under smoke, then rush rifles.'},
  rocket:{name:'Anti-tank',gun:'M1 Bazooka',price:82,fuel:9,hp:100,speed:4.15,r:.42,range:57,damage:205,delay:.6,clip:1,reload:3.45,time:9,from:'barracks',tip:'Ambush vehicles from cover. Aim for the rear. Reloads slowly.'},
- tank:{name:'Medium tank',gun:'M4 Sherman · 75 mm',price:200,fuel:75,hp:490,speed:6.7,r:1.73,range:77,damage:171,delay:.6,clip:1,reload:3.95,time:22,from:'motor',tip:'Strong front armor. Use infantry to guard its flanks. Repair near HQ.'},
+ tank:{name:'Medium tank',gun:'M4 Sherman · 75 mm',price:240,fuel:85,hp:490,speed:6.7,r:1.73,range:77,damage:171,delay:.6,clip:1,reload:3.95,time:22,from:'motor',tip:'Strong front armor. Use infantry to guard its flanks. Repair near HQ.'},
  hq:{name:'Headquarters',hp:1650,w:10,d:8,h:5,building:true},
  supply:{name:'Supply depot',hp:445,w:6,d:5,h:3.1,price:90,fuel:0,building:true,time:8,tip:'+2 supplies and +0.3 fuel per second. Two per side.'},
  barracks:{name:'Barracks',hp:580,w:9,d:5.8,h:4,price:110,fuel:0,building:true,time:9,tip:'Trains assault troops, snipers and anti-tank infantry.'},
- motor:{name:'Tank works',hp:750,w:9,d:8,h:5.2,price:170,fuel:35,building:true,time:18,tip:'Builds medium tanks. Each tank takes 22 seconds to train.'},
+ motor:{name:'Tank works',hp:750,w:9,d:8,h:5.2,price:650,fuel:170,building:true,time:18,tip:'Builds medium tanks. Each tank takes 22 seconds to train.'},
  tower:{name:'Watchtower',hp:340,w:5,d:5,h:5.99,price:90,fuel:5,building:true,time:9,tip:'Select infantry and right-click the tower to send up to three soldiers. In first person, press Space at the ladder.'},
  bunker:{name:'MG nest',hp:400,w:4.8,d:4,h:2.35,price:80,fuel:5,building:true,time:8,range:47,tip:'Keep a friendly soldier within 10 m during construction. R rotates the firing arc.'},
  smoke:{name:'Smoke kit',tech:'smoke',price:85,fuel:6,time:10,from:'barracks',tip:'Infantry lay smoke to break sight and escape suppression. Press E in either view.'},
@@ -123,12 +123,10 @@ export function income(s,k){
  return {sup,fuel}
 }
 function pay(s,k,type){let a=spec[type];s.sides[k].sup-=a.price;s.sides[k].fuel-=a.fuel}
-export const ARMOR_UNLOCK=150;
 export const armorOnly=type=>['motor','tank','ap','skirts'].includes(type);
 export function reason(s,k,type){
  if(!s.tanks&&armorOnly(type))return 'Tanks disabled';
  if(s.sides[k].out)return 'HQ destroyed · Spectating';
- if(armorOnly(type)&&s.t<ARMOR_UNLOCK)return 'Tank works unlock in '+Math.ceil(ARMOR_UNLOCK-s.t)+'s';
  if(!ARTILLERY&&(type==='research'||type==='barrage'))return 'Artillery disabled';
  let a=spec[type],side=s.sides[k],bs=bases(s,k);
  if(a.tech){
@@ -1187,16 +1185,19 @@ export function purchase(s,k=1,level=s.level,commander){
  if(count('supply')<1&&place('supply'))return;
  if(level<0){
   let force=army(s,k),pending=bases(s,k).flatMap(b=>b.queue);
-  if(s.tanks&&rules.armor&&s.t>=ARMOR_UNLOCK&&!count('motor')&&place('motor'))return;
+  if(s.tanks&&rules.armor&&!count('motor')&&place('motor'))return;
   if(force.length+pending.length>=rules.limit)return;
-  if(s.tanks&&rules.armor&&s.t>=ARMOR_UNLOCK&&![...force,...pending].some(a=>a.kind==='tank')&&enlist('tank'))return;
+  if(s.tanks&&rules.armor&&![...force,...pending].some(a=>a.kind==='tank')&&enlist('tank'))return;
   let next=level===-1&&!force.some(a=>a.kind==='rocket')?'rocket':s.sides[k].trained%3===2?'assault':'rifle';
   enlist(next);return
  }
- if(s.tanks&&s.t>=ARMOR_UNLOCK&&!count('motor')){if(place('motor')||army(s,k).length>=4&&reason(s,k,'motor'))return}
  let force=army(s,k);
  if(s.t>49&&!count('bunker')&&place('bunker'))return;
  if(count('supply')<2&&s.t>58&&place('supply'))return;
+ // Rebuild a depleted infantry line before saving for the factory.
+ if(s.tanks&&!count('motor')&&force.length>=6){
+  if(place('motor')||reason(s,k,'motor'))return
+ }
  if(s.t>73&&enlist('smoke'))return;
  if(ARTILLERY&&s.t>106&&enlist('research'))return;
  const enemyArmor=s.men.filter(o=>o.side!==k&&o.hp>0&&o.kind==='tank'&&(!s.ffa||dist(o,hq(s,k))<145)).length;
@@ -1205,12 +1206,9 @@ export function purchase(s,k=1,level=s.level,commander){
  const reserved=force.concat(bases(s,k).flatMap(b=>b.queue.filter(q=>!spec[q.kind].tech)));
  if(reserved.length>=Math.min(s.limit,rules.limit))return;
  const armor=reserved.filter(a=>a.kind==='tank').length;
- const canBuyArmor=s.tanks&&armor<rules.maxTanks&&s.t>=ARMOR_UNLOCK&&
-   (armor<2||s.t>=300)&&s.t>=(s.sides[k].armorReady||0);
- if(canBuyArmor&&enlist('tank')){
-  s.sides[k].armorReady=s.t+[90,66,46][level];return
- }
- if(canBuyArmor&&count('motor')&&force.length>=4)return;
+ const canBuyArmor=s.tanks&&armor<rules.maxTanks&&count('motor');
+ if(canBuyArmor&&enlist('tank'))return;
+ if(canBuyArmor&&force.length>=6&&!armor)return;
  if(level>=1&&s.t>85&&!reserved.some(a=>a.kind==='sniper')&&enlist('sniper'))return;
  let choices=force.filter(u=>u.kind==='rocket').length<enemyArmor||s.random()<.31?['rocket','assault','rifle']:['assault','rifle','rocket'];
  if(!force.some(u=>u.kind==='rocket'))choices.unshift('rocket');
