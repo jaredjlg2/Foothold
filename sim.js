@@ -354,6 +354,15 @@ export function travel(s,u,dx,dz){
  return d
 }
 export function eye(u){return u.kind==='hunter'?1.29:u.kind==='cannon'?2.55:u.building?1.55:u.kind==='transport'?2.07:u.kind==='tank'?2.42:(u.height??1.61)+(u.lift||0)}
+// Resolve each press against the current simulation stance, including rapid online taps.
+export function changeStance(s,u,pose){
+ if(pose==='cycle'){
+  if(u.posture==='stand')pose='kneel';
+  else if(u.posture==='kneel'&&terrainAt(s,u)!=='ford')pose='prone';
+  else pose='stand'
+ }else if(pose==='toggleProne')pose=u.posture==='prone'?'stand':'prone';
+ if(posture(u,pose))s.events.push({type:'gear',from:u})
+}
 export function posture(u,pose){
  if(vehicle(u)||u.vault>0||u.lift>0||!['stand','kneel','prone'].includes(pose))return false;
  u.posture=pose;u.crouch=pose!=='stand';return true

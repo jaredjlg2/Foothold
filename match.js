@@ -3,7 +3,7 @@ import {isFFA} from './frontiers.js';
 import {inRange} from './transfer.js';
 import {Scorebook} from './score.js';
 import {difficulty} from './difficulty.js';
-import {takeControl,equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,garrison,setRallyPoint,buildings,build,canPlace,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
+import {takeControl,equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,garrison,setRallyPoint,buildings,build,canPlace,train,smoke,changeStance,melee,jump,reload,grenade,reason} from './sim.js';
 import {interruptReload,drive,readyHands,forwardStart,releaseUnit} from './combat.js';
 import {newLeader,handoff,issue,orders,rally,markAt} from './squad.js';
 import {sendTeam} from './maporders.js';
@@ -167,7 +167,7 @@ export class Match{
    return
   }
   if(m.op==='spot'&&validLook(m))return spot(s,u,m.angle,m.pitch,h.ads>.9&&h.aim);
-  if(m.op==='pose'&&posture(u,m.pose))s.events.push({type:'gear',from:u});
+  if(m.op==='pose')changeStance(s,u,m.pose);
   if(m.op==='knife'&&h.throwTime<=.1&&melee(s,u)){h.frag=h.run=h.held=false;h.trigger=0}
   if(m.op==='jump'&&h.throwTime<=.1)jump(s,u);
   if(m.op==='reload'&&h.throwTime<=.1)reload(u);

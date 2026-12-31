@@ -23,7 +23,7 @@ import {markAt,issue,rally,handoff,releaseSquad,orders,ranks,squad} from './squa
 import {steer,active,radial,selectOrder,pointOrder,description,waypoints} from './wheel.js';
 import {View} from './view.js';
 import {readyAssets} from './library.js';
-import {QUEUE_LIMIT,takeControl,atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,engineerNear,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
+import {QUEUE_LIMIT,takeControl,atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,engineerNear,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,changeStance,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
 import {FieldMap,chart} from './fieldmap.js';
 import {changeZoom,readyHands,releaseUnit,look,drive,fire,aimAngles,forwardStart} from './combat.js';
 import {Sound,flyby} from './sound.js';
@@ -904,9 +904,9 @@ function keydown(e){
   if(e.code==='KeyB')knife(u);
   if(e.code==='Space'&&f.throwTime<=.1)s.client?net.send('jump',{unit:u.id}):jump(s,u);
   if(e.code==='KeyC'||e.code==='KeyZ'){
-   let pose=e.code==='KeyC'?'kneel':'prone';
-   if(s.client){net.send('pose',{unit:u.id,pose:u.posture===pose?'stand':pose});return}
-   if(posture(u,u.posture===pose?'stand':pose))s.events.push({type:'gear',from:u})
+   const pose=e.code==='KeyC'?'cycle':'toggleProne';
+   if(s.client)net.send('pose',{unit:u.id,pose});
+   else changeStance(s,u,pose)
   }
   if(e.code==='KeyG'&&!vehicle(u)&&f.throwTime<=.1&&u.grenade<=0&&u.swing<=0&&u.vault<=0&&u.reload<=0){
    f.frag=u;f.tossedFrag=false;sound.play('release',.32,1.29);f.held=f.run=f.aim=false;f.trigger=0
@@ -1251,7 +1251,7 @@ function field(u){
   circle(c,x,y+42,13,'#191a18c2',4);circle(c,x,y+42,13,'#f6e4b9',3,-PI/2,-PI/2+reloadPhase(u)*PI*2)
  }
  if(!fieldMap.overview&&f.incomingHits.length)drawHits(c,f,aimAngles(f,u)[0],x,y);
- const state=u.kind==='plane'?Math.round(u.deck)+' M AGL':u.kind==='transport'?'DRIVER':tank?'':u.climb?'CLIMBING':u.vault>0?'VAULT':u.lift>0?'AIRBORNE':u.posture==='prone'?(u.moving?'CRAWL':'PRONE'):u.crouch?'KNEEL':f.run?'SPRINT':'STAND';
+ const state=u.kind==='plane'?Math.round(u.deck)+' M AGL':u.kind==='transport'?'DRIVER':tank?'':u.climb?'CLIMBING':u.vault>0?'VAULT':u.lift>0?'AIRBORNE':u.posture==='prone'?(u.moving?'CRAWL':'PRONE'):u.crouch?'CROUCH':f.run?'SPRINT':'STAND';
  const mg=emplaced(s,u);
  if(!tank&&f.ads<.4&&!f.frag&&!fieldMap.overview&&!active(f.wheel)){
   let tip='';
@@ -1266,17 +1266,17 @@ function field(u){
   else if(room?.tower&&!vehicle(u)){
    const n=towerLoad(s,room);
    tip=(ladderNear(s,u)?u.deck?'SPACE   /   Descend':n>=TOWER_LIMIT?'TOWER FULL':'SPACE   /   Climb ladder':
-    u.deck?'TOWER   /   C to duck':'TOWER   /   Approach ladder')+'   ·   '+n+'/'+TOWER_LIMIT
+    u.deck?'TOWER   /   C to change stance':'TOWER   /   Approach ladder')+'   ·   '+n+'/'+TOWER_LIMIT
   }
   else if(room)tip=ladderNear(s,u)?'SPACE   /   '+(u.deck?'Descend':'Climb ladder'):
-   (room.nest?'MG NEST':u.deck?'UPPER LEVEL':'GROUND FLOOR')+'    /    C to duck behind cover';
+   (room.nest?'MG NEST':u.deck?'UPPER LEVEL':'GROUND FLOOR')+'    /    C to change stance';
   else if(s.ridge&&!mg&&Math.abs(Math.abs(u.x)-16)<3.3&&Math.abs(Math.abs(u.z)-36)<3.1)
    tip='Stand behind the MG and face downhill';
-  else if(s.ridge&&bay(u.x,u.z)?.step)tip='FIRING STEP    /    C to duck';
+  else if(s.ridge&&bay(u.x,u.z)?.step)tip='FIRING STEP    /    C to change stance';
   else if(s.ridge&&houseAt(u.x,u.z))tip=u.deck>=3.3?'UPSTAIRS    /    Z to get below the sill':u.deck>0?'STAIRS':'GROUND FLOOR';
   if(!tip){
    const field=terrainAt(s,u);
-   if(field==='grass'||field==='reeds')tip=concealment(s,u)>.15?'CONCEALED    /    Firing reveals you':'TALL GRASS    /    C to hide · Z to go prone';
+   if(field==='grass'||field==='reeds')tip=concealment(s,u)>.15?'CONCEALED    /    Firing reveals you':'TALL GRASS    /    C to change stance · Z prone';
    if(field==='ford')tip='SHALLOWS    /    Slower movement';
    if(field==='plain')tip='OPEN PLAINS    /    Faster movement · Exposed'
   }
@@ -1308,7 +1308,7 @@ function field(u){
  }else if(u.kind==='engineer'){
   html('fpkeys','Build 6 m ahead · H MG nest · Y watchtower · Stay within 10 m · R reload · Tab command')
  }else if(u.kind==='mg'){
-  html('fpkeys','Hold fire to suppress · C crouch · Z prone for stability · R reload · Tab command')
+  html('fpkeys','Hold fire to suppress · C cycle stance · Z prone · R reload · Tab command')
  }else if(u.kind==='hunter'){
   html('fpkeys','WASD move · Stop to fire · Right-click to aim · Left click to fire · Tab command')
  }else if(u.kind==='transport'){
