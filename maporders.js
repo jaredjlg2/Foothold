@@ -100,16 +100,18 @@ export class MapOrders{
    if(!this.enabled||![0,2].includes(e.button))return;
    e.preventDefault();
    let p=this.point(e);this.pointer=p;
-   if(e.button===2){this.drag=null;this.destination(p,e.shiftKey);return}
+   if(e.button===2){this.drag=null;this.destination(p,e.shiftKey,e.ctrlKey);return}
    this.canvas.setPointerCapture(e.pointerId);
-   this.drag=p
+   this.drag={...p,ctrl:e.ctrlKey}
   };
   this.canvas.onpointermove=e=>{if(this.enabled)this.pointer=this.point(e)};
   this.canvas.onpointerleave=()=>{if(!this.drag)this.pointer=null};
   this.canvas.onpointerup=e=>{
    if(!this.drag||!this.enabled||e.button!==0)return;
    const p=this.drag,q=this.point(e);this.drag=null;
-   this.pick(groupAt(this.symbols,p,q),e.shiftKey,gap(p,q)<3.8)
+   const group=groupAt(this.symbols,p,q),single=gap(p,q)<3.8;
+   if(single&&!group.length&&(p.ctrl||e.ctrlKey)&&this.chosen.length)return this.destination(p,e.shiftKey,true);
+   this.pick(group,e.shiftKey,single)
   };
   this.canvas.onpointercancel=()=>this.cancel();
   this.root.addEventListener('click',e=>{
@@ -164,7 +166,8 @@ export class MapOrders{
   let id={Space:'all',KeyX:'stop',KeyR:'home',KeyH:'here',Digit1:'1',Digit2:'2',Digit3:'3',Digit4:'4',Digit5:'5',Digit6:'6'}[e.code];
   if(id)this.act(id,e.shiftKey)
  }
- destination(p,append){
+ destination(p,append,defend=false){
+  if(defend)return this.dispatch(worldPoint(p,this.s),'Move and defend',{mission:'defend',append});
   const fast=this.fast;
   let s=this.s,point=worldPoint(p,s),flag=this.flags.find(a=>gap(p,a.p)<=(a.flag.aux?9:12))?.flag;
   if(!flag)flag=s.points.find(a=>dist(a,point)<=CAP*.76);

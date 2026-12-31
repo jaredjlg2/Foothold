@@ -406,9 +406,10 @@ function minimap(ev){
 }
 mini.onpointerdown=e=>{
  const p=minimap(e);
+ if(e.ctrlKey&&f.selected.length&&!f.place&&[0,2].includes(e.button))return direct('defend',e.shiftKey,p);
  if(e.button===0)center(p.x,p.z);if(e.button===2&&!placeRally(p))move(p.x,p.z,null,f.selected,e.shiftKey)
 };
-mini.onpointermove=e=>{if(e.buttons===1){let p=minimap(e);center(p.x,p.z)}};
+mini.onpointermove=e=>{if(e.buttons===1&&!e.ctrlKey){let p=minimap(e);center(p.x,p.z)}};
 function sniperScope(){
  return s.controlled?.kind==='sniper'&&!emplaced(s,s.controlled)
 }
@@ -451,6 +452,7 @@ function onDown(e){
  if(!p)return;
  if(e.button===2){
   if(f.place){f.place=null;return}
+  if(e.ctrlKey&&f.selected.length)return direct('defend',e.shiftKey,p);
   if(!f.selected.length&&placeRally(p,pickUnit(x,y,0)))return;
   let target=board.fast?null:pickUnit(x,y,1);
   if(!target&&f.selected.length&&!e.shiftKey){
@@ -479,7 +481,7 @@ function onDown(e){
   }
   return
  }
- if(e.button===0||e.button===1)f.drag={x,y,button:e.button,cx:f.map.x,cz:f.map.z,boxed:false,unit:e.button===0?pickUnit(x,y,0)?.id:null}
+ if(e.button===0||e.button===1)f.drag={x,y,ctrl:e.ctrlKey,button:e.button,cx:f.map.x,cz:f.map.z,boxed:false,unit:e.button===0?pickUnit(x,y,0)?.id:null}
 }
 function onUp(e){
  if(e.button===0)f.held=false;if(e.button===2&&!sniperScope()&&!tapAim.checked)f.aim=false;
@@ -492,8 +494,14 @@ function onUp(e){
  const single=!a.boxed&&Math.hypot(x-a.x,y-a.y)<dragThreshold;
  if(single){
   const u=a.unit==null?pickUnit(x,y,0):[...s.men,...s.bases].find(o=>o.id===a.unit&&o.hp>0&&!o.pilot&&!o.side);
-  if(u&&!u.building&&!e.ctrlKey&&!e.shiftKey){enter(u);return}
-  if(u)group=e.ctrlKey?[...army(s,0),...bases(s,0)].filter(a=>a.kind===u.kind):[u]
+  const ctrl=a.ctrl||e.ctrlKey;
+  if(ctrl&&!u&&f.selected.length){
+   const point=v.pick(a.x,a.y);
+   if(point)direct('defend',e.shiftKey,point);
+   return
+  }
+  if(u&&!u.building&&!ctrl&&!e.shiftKey){enter(u);return}
+  if(u)group=ctrl?[...army(s,0),...bases(s,0)].filter(a=>a.kind===u.kind):[u]
  }else{
   const inBox=(p,offset=0)=>p.ok&&(p.x-a.x)*(p.x-x)<=0&&(p.y-offset-a.y)*(p.y-offset-y)<=0;
   group=[...army(s,0),...bases(s,0)].filter(u=>{
@@ -502,7 +510,7 @@ function onUp(e){
    return !u.building&&inBox(v.project(u.x,ground+(u.kind==='tank'?3.49:2.07),u.z),f.map.zoom>159?4:16)
   })
  }
- select(mergeSelection(selection(),group,e.shiftKey,single&&!e.ctrlKey));if(group.length)sound.click()
+ select(mergeSelection(selection(),group,e.shiftKey,single&&!a.ctrl&&!e.ctrlKey));if(group.length)sound.click()
 }
 el.addEventListener('mousedown',onDown);
 window.addEventListener('mouseup',onUp);
