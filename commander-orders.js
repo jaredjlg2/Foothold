@@ -52,7 +52,7 @@ export function trainingSite(sites,kind,rallied){
 function nearest(origin,list){
  return list.reduce((best,u)=>!best||dist(origin,u)<dist(origin,best)?u:best,null)
 }
-const armorHunter=u=>u.kind==='rocket'||u.kit==='atKit';
+const armorHunter=u=>u.kind==='hunter'||u.kind==='rocket'||u.kit==='atKit';
 export const roleOrders=[
  {id:'hunt',name:'By role',key:1,hint:'Anti-tank troops hunt armor. Other troops hunt infantry.'},
  {id:'armor',name:'Hunt tanks',key:2,hint:'Hunt the nearest tank. Infantry close to grenade range.'},

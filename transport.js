@@ -3,7 +3,7 @@ import {rayBox} from './navigation.js';
 import {canStep} from './ridge-physics.js';
 
 export const seats=5;
-export const vehicle=u=>u.kind==='tank'||u.kind==='transport'||u.kind==='plane';
+export const vehicle=u=>u.kind==='hunter'||u.kind==='tank'||u.kind==='transport'||u.kind==='plane';
 export const loadCount=t=>t.cargo?.length??t.passengers??0;
 export const aboardCount=(s,k)=>s.men.reduce((n,u)=>n+(u.side===k&&u.kind==='transport'?loadCount(u):0),0);
 const eligible=(u,t)=>u.hp>0&&u.side===t.side&&!u.building&&!vehicle(u)&&!u.climb&&!u.deck&&!u.vault&&!u.lift&&!u.aboard;

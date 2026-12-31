@@ -80,7 +80,7 @@ export function route(s,u,dest,recover=false){
  const coord=i=>({x:(i%W)*2-X,z:Math.floor(i/W)*2-Z});
  // The two-metre grid can skip a thin doorway or wall. Route reinforcements
  // around completed bases, keeping normal infantry orders free to enter them.
- const key=u.kind==='tank'||u.kind==='transport'?'armor':dest.rally?'rally':'foot';
+ const key=u.kind==='hunter'||u.kind==='tank'||u.kind==='transport'?'armor':dest.rally?'rally':'foot';
  const barriers=key==='armor'?(s.grids.gates??=s.routeBlocks.concat(s.tankGates||[],s.rooms)):
   key==='rally'?(s.grids.baseBlocks??=s.routeBlocks.concat(s.rooms.filter(r=>r.owner))):s.routeBlocks;
  let pad=u.r+.085,grid=s.grids[key];

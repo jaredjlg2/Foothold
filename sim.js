@@ -25,6 +25,7 @@ export const spec={
  sniper:{name:'Sniper',gun:'M43 · 4–12×',price:98,fuel:8,hp:78,speed:4.05,r:.39,range:155,damage:82,delay:1.58,clip:5,reload:3.65,time:12,from:'barracks',tip:'155 m standard AI range. 320 m scoped reach. Scroll while scoped to zoom. V marks a target. Two per team. Use grenades against nearby tanks.'},
  rifle:{name:'Rifleman',gun:'M1 Garand',price:46,fuel:0,hp:100,speed:4.7,r:.39,range:51,damage:47,delay:.23,clip:8,reload:1.95,time:5,from:'hq',tip:'Long-range infantry. Fight from cover and screen your anti-tank team.'},
  assault:{name:'Assault',gun:'M1A1 Thompson',price:65,fuel:0,hp:118,speed:5.1,r:.4,range:26,damage:24,delay:.094,clip:30,reload:2.2,time:6,from:'barracks',tip:'Close-range specialist. Cross open ground under smoke, then rush rifles.'},
+ hunter:{name:'Tank Hunter',gun:'75 mm field gun',price:190,fuel:26,hp:100,speed:2.85,r:1.1,range:78,damage:282,delay:.6,clip:1,reload:2.85,time:16,from:'barracks',tip:'Wheeled anti-tank gun. Stop to fire. Shield reduces tank cannon damage by 64%. Exposed crew is weak to infantry. Cannot capture or enter buildings.'},
  rocket:{name:'Anti-tank',gun:'M1 Bazooka',price:82,fuel:9,hp:100,speed:4.15,r:.42,range:57,damage:205,delay:.6,clip:1,reload:3.45,time:9,from:'barracks',tip:'Ambush vehicles from cover. Aim for the rear. Reloads slowly.'},
  mg:{name:'MG team',gun:'Belt-fed LMG',price:148,fuel:8,hp:105,speed:3.55,r:.43,range:60,damage:22,delay:.105,clip:48,reload:4,time:14,from:'barracks',tip:'Gunner and rifle escort. Two slots. Settle or go prone for accurate suppressive bursts. Slow to move and reload.'},
  engineer:{name:'Engineer',gun:'Field carbine',price:75,fuel:5,hp:95,speed:4.45,r:.4,range:34,damage:28,delay:.32,clip:12,reload:2.1,time:8,from:'barracks',tip:'Build a watchtower or MG nest within 10 m anywhere on dry open ground. Stay nearby to build twice as fast. H for nest, Y for tower in first person.'},
@@ -68,7 +69,7 @@ export function equip(s,k,selected,kind){
 export const TICKETS=720;
 export const ARTILLERY=false;
 export const support=ARTILLERY?['smoke','research','ap','skirts','barrage']:['smoke','ap','skirts'];
-export const units=['rifle','assault','rocket','tank','sniper','transport','mg','engineer','plane'],buildings=['barracks','supply','motor','bunker','tower','cannon'];
+export const units=['rifle','assault','rocket','tank','sniper','transport','mg','engineer','plane','hunter'],buildings=['barracks','supply','motor','bunker','tower','cannon'];
 export const inside=(x,z,o,pad=0)=>Math.abs(x-o.x)<o.w/2+pad&&Math.abs(z-o.z)<o.d/2+pad;
 function gap(x,z,o){return Math.hypot(Math.max(0,Math.abs(x-o.x)-o.w/2),Math.max(0,Math.abs(z-o.z)-o.d/2))}
 export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occupied=null,tanks=true){
@@ -120,6 +121,7 @@ function makeBase(s,side,kind,x,z,ready=false,facing=side*2){
 export function spawn(s,side,kind,x,z){
  let a=spec[kind],u={id:s.next++,side,kind,x,z,kills:0,suppressed:0,smoke:0,angle:side?Math.PI:0,hull:side?Math.PI:0,pitch:0,hp:a.hp,max:a.hp,r:a.r,ammo:a.clip,reload:0,cd:.2,grenade:0,coax:0,hit:0,quiet:0,walk:0,moving:false,posture:"stand",height:1.61,lift:0,vy:0,landing:0,vault:0,swing:0,meleeWait:0,heat:0,flinch:0,fireAge:kind==='sniper'?10:1,aim:null,order:null,path:[],repath:0,scan:0,crouch:false,burst:0};
  if(s.ffa)u.angle=u.hull=angle(side);
+ if(kind==='hunter')u.settle=0;
  if(kind==='plane'){u.deck=16;u.pitch=-.22;u.patrol={x,z}}
  s.men.push(u);return u
 }
@@ -133,7 +135,7 @@ export function income(s,k){
  return {sup,fuel}
 }
 function pay(s,k,type){let a=spec[type];s.sides[k].sup-=a.price;s.sides[k].fuel-=a.fuel}
-export const armorOnly=type=>['motor','tank','ap','skirts'].includes(type);
+export const armorOnly=type=>['motor','tank','ap','skirts','hunter'].includes(type);
 export const produces=(b,type)=>b.kind===spec[type].from||type==='rifle'&&b.kind==='barracks';
 function productionPool(s,k,type,site){
  return site==null?ready(s,k,spec[type].from):bases(s,k).filter(b=>b.id===site&&produces(b,type))
@@ -340,10 +342,10 @@ export function travel(s,u,dx,dz){
  let x=clamp(ox+dx,-s.X,s.X),z=clamp(oz+dz,-s.Z,s.Z);
  if(free(x,oz))u.x=x;if(free(u.x,z))u.z=z;
  if(s.ridge&&!room)u.deck=levelAt(u.x,u.z,u.deck);
- let d=dist({x:ox,z:oz},u);if(d>.00001){u.walk+=d;u.moving=true;u.hull=Math.atan2(dx,-dz)}
+ let d=dist({x:ox,z:oz},u);if(d>.00001){u.walk+=d;u.moving=true;if(u.kind==='hunter')u.settle=.45;u.hull=Math.atan2(dx,-dz)}
  return d
 }
-export function eye(u){return u.kind==='cannon'?2.55:u.building?1.55:u.kind==='transport'?2.07:u.kind==='tank'?2.42:(u.height??1.61)+(u.lift||0)}
+export function eye(u){return u.kind==='hunter'?1.29:u.kind==='cannon'?2.55:u.building?1.55:u.kind==='transport'?2.07:u.kind==='tank'?2.42:(u.height??1.61)+(u.lift||0)}
 export function posture(u,pose){
  if(vehicle(u)||u.vault>0||u.lift>0||!['stand','kneel','prone'].includes(pose))return false;
  u.posture=pose;u.crouch=pose!=='stand';return true
@@ -548,6 +550,8 @@ function blast(s,x,z,k,damage,r,by,direct,fragment=false,attack,impactY){
   if(d>=r)continue;
   if(!s.ridge&&fragment&&!item.building&&s.sightBlocks.some(o=>o.h>1.6&&rayBox(x,z,item.x-x,item.z-z,o)<1))continue;
   let scale=item.building?.83:item.kind==='tank'&&d>0?.56:1;
+  if(item.kind==='hunter'&&by?.kind==='tank'&&!fragment)scale*=.36;
+  if(by?.kind==='hunter'&&item.kind!=='tank')scale*=item.building?.23:.12;
   if(fragment&&item.kind==='tank'){
    // Full damage needs a hull hit. Ordinary grenades lose punch at range.
    const at=attack.kit==='atKit',range=Math.hypot(x-attack.sx,z-attack.sz);
@@ -568,7 +572,7 @@ export function reloadPhase(u){return u.reload>0?1-u.reload/(u.reloadTime||spec[
 export function spreadFor(u,ads,mg=false){
  if(u.kind==='plane')return ads?.009:.014;
  if(u.kind==='mg')return (u.moving?.048:u.posture==='prone'?.0027:u.crouch?.0045:.008)*(ads?1:1.8)*(1+.47*u.heat)*(u.suppressed>0?2:1);
- const automatic=u.kind==='assault',heavy=u.kind==='tank'||u.kind==='rocket';
+ const automatic=u.kind==='assault',heavy=u.kind==='tank'||antiTank(u);
  let base=!mg&&u.kind==='sniper'?(ads?(u.moving?.0052:.00024):.058):mg?.018:heavy?.002:ads?(automatic?.0034:.00088):automatic?.023:.016;
  if(u.kind==='tank')return base;
  return base*(1+u.heat*(ads?1.6:1.14))*(u.suppressed>0?2.85:1)*(u.moving?1.45:1)*(u.posture==='prone'?.44:u.crouch?.67:1)*(u.lift>0?4.5:1+u.landing*5)
@@ -613,10 +617,10 @@ export function trace(s,u,yaw,pitch,maxDist=185,origin=u){
    }
   }
   let x=o.x-origin.x,z=o.z-origin.z,along=dx*x+dz*z,off=Math.abs(dx*z-dz*x),tank=vehicle(o);
-  if(along<.06||along-o.r>d||off>(tank?1.83:.48))continue;
+  if(along<.06||along-o.r>d||off>(o.kind==='hunter'?1.1:tank?1.83:.48))continue;
   let t=Math.max(.04,along-Math.sqrt(Math.max(0,o.r*o.r-off*off))*.8);
   if(t>=d)continue;
-  let h=y+dy*t-feet(s,o),top=tank?2.98:eye(o)+.24;
+  let h=y+dy*t-feet(s,o),top=o.kind==='hunter'?1.8:tank?2.98:eye(o)+.24;
   if(h<-.08||h>top)continue;
   if(!tank&&h>top-.35&&off>.3)continue;
   head=!tank&&h>top-.39;result=o;d=t;
@@ -682,8 +686,9 @@ function flight(s,dt){
  }
 }
 export function shoot(s,u,yaw,pitch,ads=false,coax=false){
+ if(u.kind==='hunter'&&u.settle>0)return false;
  if(u.kind==='transport'||u.aboard)return false;
- let a=spec[u.kind],mg=coax&&(u.kind==='tank'||emplaced(s,u)),heavy=!mg&&(u.kind==='rocket'||u.kind==='tank');
+ let a=spec[u.kind],mg=coax&&(u.kind==='tank'||emplaced(s,u)),heavy=!mg&&(antiTank(u)||u.kind==='tank');
  if(u.climb||u.hp<=0||s.over||u.swing>0||u.vault>0||(!mg&&(u.cd>0||u.reload>0||u.ammo===0))||(mg&&u.coax>0))return false;
  if(mg)u.coax=.092+clamp(u.coax,-.019,0);
  else{u.cd=a.delay+(u.kind==='assault'&&u.fireAge<.15?clamp(u.cd,-.024,0):0);u.ammo--;if(!u.ammo)reload(u)}
@@ -700,7 +705,7 @@ export function shoot(s,u,yaw,pitch,ads=false,coax=false){
  let v=result.target;
  s.events.push({type:'shot',from:u,to:result,heavy,coax:mg,own:u===s.controlled||!!u.pilot});
  if(heavy){
-  if(result.y-s.ground(result.x,result.z)<7||v)blast(s,result.x,result.z,u.side,a.damage*clamp(2-result.d/a.range,.23,1),u.kind==='rocket'?2.65:s.sides[u.side].ap?3.25:5.8,u,v,false,null,result.y);
+  if(result.y-s.ground(result.x,result.z)<7||v)blast(s,result.x,result.z,u.side,a.damage*clamp(2-result.d/a.range,.23,1),antiTank(u)?2.65:s.sides[u.side].ap?3.25:5.8,u,v,false,null,result.y);
  }else if(v&&v.side!=null&&v.side!==u.side){
   let power=(mg?28:a.damage)*clamp(1.61-result.d/(mg?59:a.range),.27,1);
   if(v.building)power*=v.kind==='hq'?.12:.23;
@@ -749,7 +754,8 @@ const preferred=(o,v)=>!v.building&&(v.kind==='tank')===(o.mission==='armor');
 // A seen muzzle flash gives small arms a longer, less accurate return shot.
 const counterRange=u=>u.kind==='rifle'?65:u.kind==='assault'?41:0;
 const grenadeRange=u=>u.kit==='atKit'?20:14;
-const needsGrenade=(u,v)=>v.kind==='tank'&&!u.building&&u.kind!=='rocket'&&u.kind!=='tank';
+const antiTank=u=>u.kind==='rocket'||u.kind==='hunter';
+const needsGrenade=(u,v)=>v.kind==='tank'&&!u.building&&!antiTank(u)&&u.kind!=='tank';
 // Keep the opening lanes in the teaching scenarios safe from longer AI shots.
 export const engagementRange=(s,u)=>u.kind==='sniper'&&s.level<0?110:spec[u.kind].range;
 // Track one target through the traverse. Recheck the shot at the muzzle
@@ -796,14 +802,14 @@ function acquire(s,u){
   if(u.kind==='bunker'&&(Math.cos(heading(u,o)-mgAngle(u.facing??u.side*2))<MG_COS||o.kind==='tank'||o.building))continue;
   // An explicit map target takes precedence over autonomous role scoring.
   if(u.order?.byMap&&!hunting(u.order)&&u.order.target===o&&sight(s,u,o))return o;
-  let heavy=u.kind==='rocket'||u.kind==='tank';
+  let heavy=antiTank(u)||u.kind==='tank';
   let score;
   if(blood){
-   score=blood.score(d,!!o.building,o.kind==='bunker',o.kind==='tank',u.kind==='rocket',heavy,
+   score=blood.score(d,!!o.building,o.kind==='bunker',o.kind==='tank',antiTank(u),heavy,
     u.kit==='atKit'&&u.grenade<=0,u.order?.target===o||u.order?.focusId===o.id)
   }else{
-   score=d+(o.building?(o.kind==='bunker'?3:13):0)+(o.kind==='tank'?(u.kind==='rocket'?-76:heavy?-19:41):0);
-   if(u.kind==='rocket'&&!o.building&&o.kind!=='tank')score+=65;
+   score=d+(o.building?(o.kind==='bunker'?3:13):0)+(o.kind==='tank'?(antiTank(u)?-76:heavy?-19:41):0);
+   if(antiTank(u)&&!o.building&&o.kind!=='tank')score+=65;
    if(u.kit==='atKit'&&u.grenade<=0&&o.kind==='tank'&&d<=20)score-=97;
    if(u.order?.target===o||u.order?.focusId===o.id)score-=70;
   }
@@ -840,7 +846,8 @@ function aimedShot(s,u,v,d){
  }
 }
 function autoFire(s,u,v,d){
- let a=spec[u.kind],b=u.kind==='bunker',heavy=u.kind==='tank'||u.kind==='rocket';
+ if(u.kind==='hunter'&&u.settle>0)return;
+ let a=spec[u.kind],b=u.kind==='bunker',heavy=u.kind==='tank'||antiTank(u);
  const precise=u.kind==='sniper';
  if(u.cd>0||u.reload>0||u.readyAt>s.t||precise&&(v.building||d>engagementRange(s,u)))return;
  // Recheck geometry at the firing instant, including a newly lowered target.
@@ -890,7 +897,7 @@ function autoFire(s,u,v,d){
  if(u.task&&u.order&&u.task.role!=='focus')chance*=.72;
  if(u.suppressed>0)chance*=.31;
  if(u.kills>=3)chance=Math.min(1,chance+.085);
- if(heavy&&v.kind!=='tank'&&!v.building)chance*=u.kind==='rocket'?.34:.73;
+ if(heavy&&v.kind!=='tank'&&!v.building)chance*=antiTank(u)?.34:.73;
  if(u.kind==='mg')chance*=u.moving?.32:.86;
  if(v.kind==='plane')chance=Math.min(.8,chance*(u.kind==='mg'?1.45:u.kind==='rifle'?.86:.73));
  chance*=1-concealment(s,v)*.45;
@@ -922,7 +929,7 @@ function autoFire(s,u,v,d){
   incoming(s,u,to)
  }
  s.events.push({type:'shot',from:u,to,heavy,own:false});
- if(heavy)blast(s,x,z,u.side,a.damage*.83,u.kind==='rocket'?2.3:s.sides[u.side].ap?3.12:4.66,u,hit?v:null,false,null,to.y);
+ if(heavy)blast(s,x,z,u.side,a.damage*.83,antiTank(u)?2.3:s.sides[u.side].ap?3.12:4.66,u,hit?v:null,false,null,to.y);
  else if(hit)hurt(s,v,(b?16:precise?57:a.damage*.61)*(v.kind==='tank'?.009:v.building?.19:1),u.side,u);
 }
 export function vault(s,u){
@@ -1163,7 +1170,7 @@ function updateBot(s,u,dt){
   if(u.sideStep&&u.moving)return;
   const pushing=u.order?.push&&u.suppressed<=0&&!u.reload&&d>9&&
    !returningFire(s,u,v)&&dist(u,u.order)>4;
-  if(!pushing&&!defending&&!closing&&!trailing&&!['follow','wide','close','move'].includes(u.task?.role)&&(!u.order||((!u.order.target||u.order.target===v)&&!(u.kind==='assault'&&d>13&&u.suppressed<=0)&&!(v.kind==='tank'&&!['tank','rocket'].includes(u.kind)&&!u.order.target))))return;
+  if(!pushing&&!defending&&!closing&&!trailing&&!['follow','wide','close','move'].includes(u.task?.role)&&(!u.order||((!u.order.target||u.order.target===v)&&!(u.kind==='assault'&&d>13&&u.suppressed<=0)&&!(v.kind==='tank'&&!['tank','rocket','hunter'].includes(u.kind)&&!u.order.target))))return;
  }
  let o=u.order;if(local||!o||securing)return;
  // Hold throwing distance between volleys instead of walking into the hull.
@@ -1218,8 +1225,8 @@ function sixPlan(s,k,force,level){
  const depot=s.points[3+k],attack=s.t>185-30*level&&enemy;
  for(const [i,u] of force.entries()){
   let target=danger&&(i<3||dist(u,home)<55)?danger:null;
-  if(!target&&u.kind==='rocket')target=foes.find(a=>a.kind==='tank'&&dist(u,a)<67);
-  if(!target&&attack&&(u.kind==='tank'||u.kind==='rocket'||i%4===0))target=enemy;
+  if(!target&&antiTank(u))target=foes.find(a=>a.kind==='tank'&&dist(u,a)<67);
+  if(!target&&attack&&(u.kind==='tank'||antiTank(u)||i%4===0))target=enemy;
   if(target){
    if(u.order?.target!==target)order(s,u,target.x,target.z,target);
    continue
@@ -1258,8 +1265,8 @@ function fieldPlan(s,k,force,level){
  const threats=contacts.filter(v=>dist(home,v)<42);
  if(threats.length){
   const armor=threats.some(v=>v.kind==='tank');
-  assign(home,Math.max(3,threats.length+1),u=>armor&&['tank','rocket'].includes(u.kind)?-60:0,u=>{
-   const target=threats.find(v=>armor&&u.kind==='rocket'&&v.kind==='tank')||threats[0];
+  assign(home,Math.max(3,threats.length+1),u=>armor&&['tank','rocket','hunter'].includes(u.kind)?-60:0,u=>{
+   const target=threats.find(v=>armor&&antiTank(u)&&v.kind==='tank')||threats[0];
    if(dist(u,home)<28)post(u,home,true);
    else post(u,{x:target.x,z:target.z})
   })
@@ -1291,7 +1298,7 @@ function fieldPlan(s,k,force,level){
     Math.min(...available.map(a=>dist(a,p)-(a.order?.objective===p?25:0)))}
  }).sort((a,b)=>a.cost-b.cost);
  const lead=zones.filter(z=>z.defending&&!z.p.contested).length>=2;
- const role=z=>u=>(u.order?.objective===z.p?-30:0)+(z.armor&&['rocket','tank'].includes(u.kind)?-70:0);
+ const role=z=>u=>(u.order?.objective===z.p?-30:0)+(z.armor&&['rocket','tank','hunter'].includes(u.kind)?-70:0);
  for(const z of zones.filter(z=>z.defending)){
   const n=z.urgent?3:lead?2:1;
   assign(z.p,Math.min(n,Math.max(0,available.length-(lead?0:2))),role(z),u=>post(u,z.p,true))
@@ -1346,7 +1353,7 @@ export function plan(s,k=1,force=army(s,k),level=s.level){
    let alt=s.major.filter(a=>a.owner!==k||a.contested).sort((a,b)=>dist(a,u)-dist(b,u));
    if(alt.length&&i%3!==0)p=alt[0]
   }
-  if(u.kind==='rocket'){
+  if(antiTank(u)){
    let armor=front.find(a=>a.kind==='tank'&&dist(a,u)<81);
    if(armor){order(s,u,armor.x,armor.z,armor);continue}
   }
@@ -1408,6 +1415,7 @@ export function purchase(s,k=1,level=s.level,commander){
  // Include units already paid for. Upgrades do not occupy a soldier slot.
  const reserved=force.concat(bases(s,k).flatMap(b=>b.queue.filter(q=>!spec[q.kind].tech).flatMap(q=>q.kind==='mg'?[q,{kind:'rifle'}]:[q])));
  if(reserved.length>=Math.min(s.limit,rules.limit))return;
+ if(level>=1&&enemyArmor&&!reserved.some(u=>u.kind==='hunter')&&enlist('hunter'))return;
  const armor=reserved.filter(a=>a.kind==='tank').length;
  const canBuyArmor=s.tanks&&armor<rules.maxTanks&&count('motor');
  if(canBuyArmor&&enlist('tank'))return;
@@ -1415,8 +1423,8 @@ export function purchase(s,k=1,level=s.level,commander){
  if(level>=1&&s.t>125&&!reserved.some(a=>a.kind==='plane')&&enlist('plane'))return;
  if(level>=1&&s.t>62&&reserved.length+2<=rules.limit&&!reserved.some(a=>a.kind==='mg')&&enlist('mg'))return;
  if(level>=1&&s.t>85&&!reserved.some(a=>a.kind==='sniper')&&enlist('sniper'))return;
- let choices=force.filter(u=>u.kind==='rocket').length<enemyArmor||s.random()<.31?['rocket','assault','rifle']:['assault','rifle','rocket'];
- if(!force.some(u=>u.kind==='rocket'))choices.unshift('rocket');
+ let choices=force.filter(u=>antiTank(u)).length<enemyArmor||s.random()<.31?['rocket','assault','rifle']:['assault','rifle','rocket'];
+ if(!force.some(u=>antiTank(u)))choices.unshift('rocket');
  for(let kind of choices)if(enlist(kind))return
 }
 // Only uncontested victory sectors count. Points already lost stay lost.
@@ -1441,7 +1449,7 @@ export function victory(s,dt){
 function economy(s,dt){
  for(let p of s.points){
   let k=-1,n=0;p.contested=false;
-  for(const u of s.men)if(u.hp>0&&u.kind!=='transport'&&u.kind!=='plane'&&(u.x-p.x)**2+(u.z-p.z)**2<CAP*CAP){
+  for(const u of s.men)if(u.hp>0&&u.kind!=='hunter'&&u.kind!=='transport'&&u.kind!=='plane'&&(u.x-p.x)**2+(u.z-p.z)**2<CAP*CAP){
    if(k!==-1&&k!==u.side){p.contested=true;break}
    k=u.side;n++
   }
@@ -1460,7 +1468,7 @@ function economy(s,dt){
    }
    if(Math.abs(p.value)>=1&&p.owner!==k){
     p.owner=k;
-    s.scores.capture(k,s.men.filter(u=>u.side===k&&u.hp>0&&u.kind!=='transport'&&u.kind!=='plane'&&dist(u,p)<CAP));
+    s.scores.capture(k,s.men.filter(u=>u.side===k&&u.hp>0&&u.kind!=='hunter'&&u.kind!=='transport'&&u.kind!=='plane'&&dist(u,p)<CAP));
     if(!k)s.captures++;
     if(s.teamCaptures)s.teamCaptures[k]++;
     let present=s.online?s.men.some(a=>a.side===k&&a.pilot&&a.hp>0&&dist(a,p)<CAP):!k&&s.controlled?.hp>0&&dist(s.controlled,p)<CAP;
@@ -1525,6 +1533,7 @@ export function tick(s,dt,control){
  for(let u of s.men){
   if(u.hp<=0)continue;
   if(u.vault>0)u.vault=Math.max(0,u.vault-dt);
+  if(u.kind==='hunter')u.settle=Math.max(0,u.settle-dt);
   u.suppressed-=dt;u.smoke-=dt;u.cd-=dt;u.coax-=dt;u.hit=Math.max(0,u.hit-dt);u.grenade-=dt;u.quiet+=dt;u.moving=false;
   bodyTick(s,u,dt);
   if(u.reload>0&&!u.swing){

@@ -9,6 +9,7 @@ const modes={
  sniper:{raise:6.5,up:.049,side:.012,bloom:1.23},
  rifle:{raise:15,up:.033,side:.009,bloom:.85},
  assault:{raise:19,up:.013,side:.006,bloom:.61},
+ hunter:{raise:7,up:.025,side:.006,bloom:1.6},
  rocket:{raise:10,up:.051,side:.017,bloom:1.41},
  tank:{raise:10,up:.021,side:.008,bloom:1.52}
 };
@@ -85,7 +86,7 @@ export function drive(s,f,u,keys,dt){
   return
  }
  if(u.climb){f.travelX=f.travelZ=f.ads=0;return}
- const held=k=>keys.has(k),tank=u.kind==='tank'||u.kind==='transport',lat=u.kind==='transport'?0:+held('KeyD')-held('KeyA'),forward=+held('KeyW')-held('KeyS');
+ const held=k=>keys.has(k),tank=u.kind==='tank'||u.kind==='hunter'||u.kind==='transport',lat=u.kind==='transport'?0:+held('KeyD')-held('KeyA'),forward=+held('KeyW')-held('KeyS');
  let shift=held('ShiftLeft')||held('ShiftRight'),blocked=f.frag||u.vault>0||u.swing>0||f.throwTime>.1;
  f.run=!tank&&shift&&forward>0&&!f.aim&&!f.held&&!blocked&&!u.crouch&&!u.reload&&u.suppressed<=0&&f.trigger<=0;
  f.sprint=damp(f.sprint,+f.run,f.run?8.7:f.held||f.aim?18:12,dt);
@@ -115,7 +116,7 @@ export function drive(s,f,u,keys,dt){
  (u.swing>0?.45:u.reload>0?.82:1);
  let l=speed/Math.max(1,len),c=Math.cos(u.angle),v=Math.sin(u.angle);
  const oldForward=v*f.travelX-c*f.travelZ;
- let accel=u.lift>0?3.3:tank?7:u.posture==='prone'?14:len?f.run?11:19:22;
+ let accel=u.lift>0?3.3:u.kind==='hunter'&&!len?24:tank?7:u.posture==='prone'?14:len?f.run?11:19:22;
  f.travelX=damp(f.travelX,l*(c*lat+v*forward),accel,dt);
  f.travelZ=damp(f.travelZ,l*(v*lat-c*forward),accel,dt);
  f.strafe=damp(f.strafe,lat,12,dt);
@@ -157,7 +158,7 @@ export function drive(s,f,u,keys,dt){
  if(f.trigger>0||f.held&&(u.kind!=='rifle'&&u.kind!=='sniper'||emplaced(s,u))){
   if(fire(s,f,u))f.trigger=0;else f.trigger=Math.max(0,f.trigger-dt)
  }
- if(tank&&held('KeyG'))fire(s,f,u,true)
+ if(u.kind==='tank'&&held('KeyG'))fire(s,f,u,true)
 }
 // Optional quick start. Both armies still use the ordinary economy, orders and victory rules.
 // Let the player orient at spawn, then bring the patrol online together.

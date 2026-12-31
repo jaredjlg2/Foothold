@@ -135,7 +135,8 @@ test('only armed units can hunt stationary armor',()=>{
    assert.ok(u.deck>=14&&v.hp>0&&v.hp<v.max&&u.ammo<M.spec.plane.clip);
    advance(s,90);assert.equal(v.hp,0);continue
   }
-  if(!['rocket','tank'].includes(kind)){
+  if(kind==='hunter')assert.ok(u.z>20&&v.hp<v.max);
+  if(!['rocket','tank','hunter'].includes(kind)){
    assert.ok(u.z>12&&u.z<=14,kind+' stops at grenade range '+u.z);
    assert.ok(v.hp>v.max/2&&v.hp<v.max,kind+' damages without one-shotting');
    assert.equal(u.ammo,M.spec[kind].clip)
@@ -776,4 +777,45 @@ test('Troops recover around a new barracks without dropping the next waypoint',(
  sendTeam(s,team,end,{fast:true,append:true});advance(s,1);
  assert.ok(M.build(s,0,'barracks',-17,157));advance(s,36);
  for(const u of team)assert.ok(M.dist(u,end)<6,u.kind+' stalled at '+u.x+', '+u.z)
+});
+
+test('Wheeled Tank Hunters train at a Barracks and replicate online',()=>{
+ const m=duel(),s=m.s;
+ s.men=[];s.props=[];s.ground=()=>0;refresh(s);
+ const side=s.sides[0];side.sup=side.fuel=2000;
+ assert.ok(!M.train(s,0,'hunter'));
+ const home=M.hq(s,0);
+ assert.ok(M.build(s,0,'barracks',-17,home.z-4));advance(s,10);
+ side.sup=190;side.fuel=26;
+ m.action(1,{op:'train',kind:'hunter'});
+ assert.equal(side.sup,0);assert.equal(side.fuel,0);advance(s,17);
+ const h=M.army(s,0).find(u=>u.kind==='hunter');
+ assert.ok(h);assert.equal(M.jump(s,h),false);assert.ok(!M.grenade(s,h,0,0));
+ const client=duel().s;receive(client,m.frame(0),1);
+ assert.equal(client.men.find(u=>u.id===h.id).kind,'hunter');
+ s.tanks=false;assert.equal(M.reason(s,0,'hunter'),'Tanks disabled')
+});
+test('Shield withstands a direct tank shell but does not block coaxial bullets',()=>{
+ const s=quiet(),h=M.spawn(s,0,'hunter',0,20),tank=M.spawn(s,1,'tank',0,0);
+ tank.cd=0;s.controlled=tank;
+ const pitch=Math.atan2(1.1-M.eye(tank),20);
+ assert.ok(M.shoot(s,tank,Math.PI,pitch,true));
+ assert.ok(h.hp>35&&h.hp<45);
+ const before=h.hp;
+ assert.ok(M.shoot(s,tank,Math.PI,pitch,true,true));
+ assert.ok(before-h.hp>26)
+});
+test('Tank Hunters beat unsupported tanks and lose to riflemen in open ground',()=>{
+ for(const foe of ['tank','rifle']){
+  let wins=0,losses=0;
+  for(let i=0;i<20;i++){
+   const s=M.create(1,47+i,0,true);
+   s.men=[];s.props=[];s.ground=()=>0;s.aiBuy=s.aiOrders=Infinity;refresh(s);
+   const h=M.spawn(s,0,'hunter',0,40),e=M.spawn(s,1,foe,0,0);
+   M.order(s,h,e.x,e.z,e);M.order(s,e,h.x,h.z,h);
+   for(let t=0;t<640&&e.hp&&h.hp;t++)M.tick(s,1/32);
+   if(!e.hp)wins++;if(!h.hp)losses++
+  }
+  assert.ok(foe==='tank'?wins>=12:losses>=16)
+ }
 });

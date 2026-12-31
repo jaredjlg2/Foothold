@@ -22,7 +22,7 @@ export const ranks=[
 export const newLeader=()=>({xp:0,rank:0,rally:0,shock:0,last:null,serial:0});
 const leadership=(s,k)=>s.leads?.[k]||s.lead;
 export const radius=(s,k=s.controlled?.side??0)=>leadership(s,k).rank>=1?34:24;
-const foot=a=>!a.building&&a.kind!=='tank'&&a.kind!=='transport'&&a.kind!=='plane';
+const foot=a=>a.kind!=='hunter'&&!a.building&&a.kind!=='tank'&&a.kind!=='transport'&&a.kind!=='plane';
 const eligible=(s,a)=>!a.pilot&&a!==s.controlled&&a.hp>0&&foot(a);
 export function inAura(s,a){
  if(!eligible(s,a)||leadership(s,a.side).shock>0)return false;
