@@ -78,6 +78,15 @@ export function issueCommand(s,selected,action,append=false,focus=null){
   sendTeam(s,troops,null,{halt:true});
   return {message:'Halted · '+troops.length,marks:[]}
  }
+ if(action==='defend'&&!focus){
+  const count=sendTeam(s,troops,null,{mission:'defend',append});
+  if(count<1)return {message:count<0?'Route full · 12 orders':'No eligible troops'};
+  const marks=troops.map(u=>{
+   const p=append?(u.order?.next?.at(-1)||u.order||u):u;
+   return {x:p.x,z:p.z,t:1.35,attack:false}
+  });
+  return {marks,message:(append?'Defend queued':'Defending here')+' · '+count+' assigned'}
+ }
  if(['defend','retreat','escort'].includes(action)){
   const p=action==='retreat'?hq(s,0):focus;
   if(!p)return {message:'No destination available'};

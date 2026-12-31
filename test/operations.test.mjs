@@ -314,3 +314,43 @@ test('AI screens itself with smoke under distant fire after losing its target',(
  advance(s,3);
  assert.equal(s.smokes.length,1)
 });
+
+test('New troops use their own building’s latest rally point at completion',()=>{
+ const s=quiet(),hq=M.hq(s,0);
+ s.sides[0].sup=s.sides[0].fuel=2000;
+ assert.ok(M.build(s,0,'barracks',-17,157));
+ assert.ok(M.build(s,0,'motor',18,157));
+ advance(s,25);
+ const sites=s.bases.filter(b=>b.side===0&&M.canRally(b));
+ assert.equal(sites.length,3);
+ for(const b of sites){
+  const kind={hq:'rifle',barracks:'assault',motor:'tank'}[b.kind];
+  assert.ok(M.train(s,0,kind,undefined,b.id));
+  M.setRallyPoint(s,0,[b.id],b.x,115)
+ }
+ M.setRallyPoint(s,0,[hq.id],0,130);
+ advance(s,5.1);
+ const rifle=s.men.find(u=>u.kind==='rifle');
+ assert.equal(rifle.order.z,130);
+ M.setRallyPoint(s,0,[hq.id],hq.x,hq.z);
+ assert.equal(rifle.order.z,130);
+ assert.ok(M.train(s,0,'rifle'));
+ advance(s,11);
+ assert.ok(M.dist(rifle,{x:0,z:130})<3);
+ assert.ok(!s.men.find(u=>u.kind==='rifle'&&u!==rifle).order);
+ for(const u of s.men.filter(u=>u.kind!=='rifle')){
+  const dest={x:u.kind==='tank'?18:-17,z:115};
+  assert.ok(M.dist(u.order||u,dest)<3)
+ }
+});
+test('Online rally points are team-only, validated, and clear on clients',()=>{
+ const m=duel(),s=m.s,a=M.hq(s,0),b=M.hq(s,1),c=M.create(1,79,0,true,'pass');
+ const cmd={op:'setRallyPoint',ids:[a.id,b.id],x:12,z:13};
+ m.action(1,{...cmd,x:Infinity});assert.ok(!a.rallyPoint);
+ m.action(1,cmd);assert.ok(!b.rallyPoint);
+ receive(c,m.frame(0),1);
+ assert.deepEqual(M.hq(c,0).rallyPoint,{x:12,z:13});
+ assert.ok(!m.frame(1).bases.find(o=>o.id===a.id).rallyPoint);
+ m.action(1,{...cmd,x:a.x,z:a.z});
+ receive(c,m.frame(0),1);assert.ok(!M.hq(c,0).rallyPoint)
+});

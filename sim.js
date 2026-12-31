@@ -173,6 +173,16 @@ export function build(s,k,type,x,z,commander,facing=s.sides[k].facing??k*2){
  pay(s,k,type);const site=makeBase(s,k,type,x,z,false,facing);
  s.scores.assign(site,commander,k);s.sides[k].built++;return true
 }
+const trainingSites=new Set(units.map(kind=>spec[kind].from));
+export const canRally=b=>b.hp>0&&trainingSites.has(b.kind);
+export function setRallyPoint(s,side,ids,x,z){
+ const sites=s.bases.filter(b=>b.side===side&&canRally(b)&&ids.includes(b.id));
+ if(!sites.length)return 'Select a training building';
+ if(!Number.isFinite(x)||!Number.isFinite(z)||Math.abs(x)>s.X||Math.abs(z)>s.Z)return 'Choose a location on the battlefield';
+ const clear=sites.some(b=>inside(x,z,b));
+ for(const site of sites)site.rallyPoint=clear?null:{x,z};
+ return (clear?'Rally point cleared':'Rally point set')+' · '+(sites.length===1?spec[sites[0].kind].name:sites.length+' buildings')
+}
 export function train(s,k,type,commander,site){
  if(!spec[type]?.from||reason(s,k,type))return false;
  const pool=ready(s,k,spec[type].from).filter(b=>b.queue.length<4);
@@ -196,7 +206,13 @@ function finish(s,b,q){
  for(let i=0;i<90;i++){
   let a=(s.ffa?angle(b.side):b.side?Math.PI:0)+i*2.4,l=Math.max(b.w,b.d)/2+r+.5+i*.07,x=b.x+Math.sin(a)*l,z=b.z-Math.cos(a)*l;
   if(Math.abs(x)>=s.X||Math.abs(z)>=s.Z||s.blocks.some(o=>inside(x,z,o,r+.2))||s.men.some(u=>dist({x,z},u)<u.r+r))continue;
-  s.scores.finish(q,spawn(s,b.side,q.kind,x,z));s.sides[b.side].trained++;message(s,b.side,spec[q.kind].name+' deployed');return true
+  const u=spawn(s,b.side,q.kind,x,z);
+  if(b.rallyPoint){
+   const leg=order(s,u,b.rallyPoint.x,b.rallyPoint.z);
+   leg.byMap=true;
+   if(s.leads)u.humanOrder=true
+  }
+  s.scores.finish(q,u);s.sides[b.side].trained++;message(s,b.side,spec[q.kind].name+' deployed');return true
  }
  return false
 }
@@ -928,8 +944,13 @@ function updateBot(s,u,dt){
  const defending=leg?.mission==='defend';
  const guarding=u.task?.role==='guard'&&['hold','move','cover'].includes(u.task.id);
  const anchor=defending?leg:guarding?u:u.guardHere;
- const local=anchor&&!u.deck&&(!!u.post||dist(u,anchor)<=12);
- if(local){
+ const holdLevel=defending&&leg.here&&u.deck>0;
+ const local=holdLevel||anchor&&!u.deck&&(!!u.post||dist(u,anchor)<=12);
+ if(holdLevel){
+  if(leg.next?.length){nextLeg(u);return}
+  u.ducking=!v||u.reload>0;
+  posture(u,u.ducking?'kneel':'stand')
+ }else if(local){
   if(guardArea(s,u,anchor,v,dt)&&leg?.next?.length){nextLeg(u);return}
  }else if(!defending&&!(u.deck&&roomAt(s,u)?.tower)&&maneuver(s,u,v,dt))return;
  if(local&&v?.building)v=null;

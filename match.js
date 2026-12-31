@@ -2,7 +2,7 @@ import {isFFA} from './frontiers.js';
 import {inRange} from './transfer.js';
 import {Scorebook} from './score.js';
 import {difficulty} from './difficulty.js';
-import {equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,garrison,buildings,build,canPlace,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
+import {equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,garrison,setRallyPoint,buildings,build,canPlace,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
 import {interruptReload,drive,readyHands,forwardStart,releaseUnit} from './combat.js';
 import {newLeader,handoff,dismiss,issue,orders,rally,markAt} from './squad.js';
 import {sendTeam} from './maporders.js';
@@ -108,12 +108,13 @@ export class Match{
   if(m.op==='garrison'&&Array.isArray(m.ids)&&m.ids.length<=30&&validPoint(s,m)){
    return garrison(s,k,available(s,k).filter(a=>m.ids.includes(a.id)),m,p.id)
   }
-  if(m.op==='order'&&Array.isArray(m.ids)&&m.ids.length<=30&&(validPoint(s,m)||m.halt===true)){
+  const here=m.mission==='defend'&&m.here===true;
+  if(m.op==='order'&&Array.isArray(m.ids)&&m.ids.length<=30&&(validPoint(s,m)||m.halt===true||here)){
    const selected=available(s,k).filter(a=>m.ids.includes(a.id));
    const target=[...s.men,...s.bases].find(a=>a.id===m.target&&a.side!==k&&a.hp>0);
    const mission=['armor','infantry','retreat','escort','defend'].includes(m.mission)?m.mission:null;
    const escort=mission==='escort'?s.men.find(a=>a.side===k&&a.id===m.escort):null;
-   const count=sendTeam(s,selected,m,{side:k,target,mission,escort,fast:m.fast===true,append:m.append===true,halt:m.halt===true,contact:Number.isInteger(m.contact)?{id:m.contact}:null});
+   const count=sendTeam(s,selected,here?null:m,{side:k,target,mission,escort,fast:m.fast===true,append:m.append===true,halt:m.halt===true,contact:Number.isInteger(m.contact)?{id:m.contact}:null});
    if(count<0)return 'Route full · 12 orders';
    if(!count)return 'Select unoccupied troops first';
    for(const soldier of selected)s.scores.assign(soldier,p.id,k);
@@ -121,6 +122,9 @@ export class Match{
   }
   if(m.op==='equip'&&Array.isArray(m.ids)&&m.ids.length<=s.limit&&typeof m.kind==='string'){
    return equip(s,k,available(s,k).filter(a=>m.ids.includes(a.id)),m.kind)
+  }
+  if(m.op==='setRallyPoint'&&validPoint(s,m)&&Array.isArray(m.ids)&&m.ids.length<=s.bases.length){
+   return setRallyPoint(s,k,m.ids,m.x,m.z)
   }
   if(m.op==='train'&&[...units,...support].includes(m.kind)){
    return train(s,k,m.kind,p.id,m.site)?spec[m.kind].name+' queued':reason(s,k,m.kind)||'Cannot queue that unit'
