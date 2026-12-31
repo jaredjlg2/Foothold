@@ -130,13 +130,14 @@ export class View {
   this.resolution()
  }
  adapt(elapsed){
-  // Give cinematic presets more time per frame before dropping resolution.
-  if(this.budget.sample(elapsed*(this.quality.effects?.58:1)))this.resolution()
+  // Measure real frame time even on cinematic presets. Counting 30 FPS as
+  // 52 kept the heaviest effects at full resolution during online battles.
+  if(this.budget.sample(elapsed))this.resolution()
  }
  resolution(){
   const w=this.width,h=this.height,q=this.quality;
   const ratio=Math.min(devicePixelRatio,1.35,Math.sqrt(q.pixels/(w*h)));
-  const scale=q.scale*Math.max(q.effects?.74:.64,this.budget.scale);
+  const scale=q.scale*this.budget.scale;
   this.renderer.setDrawingBufferSize(w,h,ratio*scale);
   this.cinema?.resize()
  }

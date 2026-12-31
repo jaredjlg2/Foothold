@@ -26,7 +26,7 @@ Choose **Multiplayer → Create Room → Free-for-all**, or pick **Six Roads** u
 
 Start with **2–6 commanders**. For four friends, wait until the lobby shows four players and zero AI, then click **Start 4-way match**. Empty posts have no troops, HQ or victory points. Use **Fill with AI** only if you want all six posts occupied. Joining players replace fill-ins until launch. Select **+ AI** at a specific post to reserve it for a bot. All commanders start at HQ. The nearby S depot provides both resources. The ring roads lead to your neighbors, while the inner roads connect the chapel, foundry and orchard.
 
-The last surviving commander wins. Eliminated commanders can watch from command view. Leaving or disconnecting after launch forfeits your post. The host can regroup everyone after the match. **Team maps** returns the room to team play.
+The last surviving commander wins. Eliminated commanders can watch from command view. Choosing Leave after launch forfeits your post. A dropped connection reserves it for 45 seconds. Keep the tab open while it reconnects automatically. The server saves a recovery point every five seconds during play. A room restart may rewind the last few seconds. Reloading the page discards the private reconnect credential. The host can regroup everyone after the match. **Team maps** returns the room to team play.
 
 On any map, select **Build → MG nest**. Press **R** or click **Rotate 90°** to turn clockwise. **Shift+R** turns counterclockwise. The arrow and shaded arc show the firing direction. Left-click to build, Shift-click to keep placing, or right-click to cancel. The direction locks when you place the nest. Outside placement, R still orders a retreat or reloads in first person.
 

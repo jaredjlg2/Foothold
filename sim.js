@@ -21,7 +21,10 @@ export {X,Z,CAP,LIMIT,BUILD,HQ,ground,battlefield,refresh,rayBox};
 // Coordinates in metres. North is negative Z. Simulation has no renderer dependency.
 export const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)), dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 export const heading=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
-export function rng(seed=42){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
+export function rng(seed=42){
+ const next=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+ next.state=()=>seed;return next
+}
 export const spec={
  sniper:{name:'Sniper',gun:'M43 · 4–12×',price:98,fuel:8,hp:78,speed:4.05,r:.39,range:155,damage:82,delay:1.58,clip:5,reload:3.65,time:12,from:'barracks',tip:'155 m standard AI range. 320 m scoped reach. Scroll while scoped to zoom. V marks a target. Two per team. Use grenades against nearby tanks.'},
  rifle:{name:'Rifleman',gun:'M1 Garand',price:46,fuel:0,hp:100,speed:4.7,r:.39,range:51,damage:47,delay:.23,clip:8,reload:1.95,time:5,from:'hq',tip:'Long-range infantry. Fight from cover and screen your anti-tank team.'},
@@ -139,7 +142,7 @@ export function spawn(s,side,kind,x,z){
  if(s.ffa)u.angle=u.hull=angle(side);
  if(kind==='hunter')u.settle=0;
  if(kind==='plane'){u.deck=16;u.pitch=-.22;u.patrol={x,z}}
- for(const kit of s.sides[side].kits)issueKit(u,kit);
+ for(const kit of s.sides[side].kits||[])issueKit(u,kit);
  s.men.push(u);return u
 }
 export const army=(s,k)=>s.men.filter(u=>u.side===k&&u.hp>0);
@@ -1589,7 +1592,9 @@ export function tick(s,dt,control){
   if(u.pilot||u===s.controlled){if(control)control(u,dt)}else updateBot(s,u,dt);
  }
  for(let i=0;i<s.men.length;i++)for(let j=i+1;j<s.men.length;j++){
-  let a=s.men[i],b=s.men[j],d=dist(a,b),r=a.r+b.r+.21;
+  let a=s.men[i],b=s.men[j],r=a.r+b.r+.21;
+  if(Math.abs(a.x-b.x)>=r||Math.abs(a.z-b.z)>=r)continue;
+  let d=dist(a,b);
   if(d<r&&(!s.ridge&&!a.deck&&!b.deck||Math.abs(feet(s,a)-feet(s,b))<1.7)){
    let l=Math.min((r-d)*.5,dt*2.5),dx=d?(a.x-b.x)*l/d:l,dz=d?(a.z-b.z)*l/d:0;
    let ah=a.hull,bh=b.hull;
