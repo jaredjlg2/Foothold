@@ -16,7 +16,9 @@ On every map, each side starts with **720 victory points**. Holding two uncontes
 
 In command view or on the **N** field map, choose **G** for Move or **F** for Attack-move. Right-click a destination. Hold **Shift** and right-click more destinations to queue up to 12 stops. You can change modes between stops. Blue legs pass enemies without engaging. Orange legs fight along the way. Target an uncontested flag with Attack-move to finish capturing it before continuing. Press **X** to clear the route. Without Shift, a new destination replaces the route.
 
-Shift-click infantry cards in command view and open **Kits**. The price covers eligible soldiers in the selection. Each can carry one kit for the rest of that soldier’s life. Grenadier and AT grenades work on rifle and assault troops, HEAT rockets on bazooka teams, and field dressings on all infantry. After a first-person death the camera returns to command view by default. Enable Switch on death in solo setup to take over the nearest free infantry within 45 m. The brief report identifies the attacker, weapon or unit type, and distance when available.
+Open **Kits** in command view. Buy once to equip every eligible soldier on your team for the match, including reinforcements. No selection is needed. Choose either **Grenadier** or **AT grenades** for all rifle and assault troops. That choice lasts the entire match. **HEAT rockets** upgrade all bazooka teams. **Field dressings** work alongside weapon kits on all infantry.
+
+After a first-person death the camera returns to command view by default. Enable Switch on death in solo setup to take over the nearest free infantry within 45 m. The brief report identifies the attacker, weapon or unit type, and distance when available.
 
 ## Six Roads and rotating MG nests
 

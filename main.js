@@ -23,7 +23,7 @@ import {markAt,issue,rally,handoff,releaseSquad,orders,ranks,squad} from './squa
 import {steer,active,radial,selectOrder,pointOrder,description,waypoints} from './wheel.js';
 import {View} from './view.js';
 import {readyAssets} from './library.js';
-import {QUEUE_LIMIT,takeControl,atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,engineerNear,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,changeStance,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
+import {QUEUE_LIMIT,takeControl,atBase,armorOnly,majority,kits,equip,kitOffer,hasDressings,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,engineerNear,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,changeStance,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
 import {FieldMap,chart} from './fieldmap.js';
 import {changeZoom,readyHands,releaseUnit,look,drive,fire,aimAngles,forwardStart} from './combat.js';
 import {Sound,flyby} from './sound.js';
@@ -383,13 +383,17 @@ $('turnNest').onclick=e=>{turnNest(e.shiftKey);e.currentTarget.blur()};
 function trainingAt(kind){
  return trainingSite(f.sites,kind,f.rallyBarracks==null?null:s.bases.find(b=>b.id===f.rallyBarracks&&!b.side))
 }
+function kitLabel(u){
+ if(!u.kit)return '';
+ return ' · '+kits[u.kit].name+(u.kit!=='medic'&&hasDressings(s,u)?' + Dressings':'')
+}
 function buy(kind){
  f.pendingOrder=false;
  if(kits[kind]){
-  const offer=kitOffer(s,0,f.selected,kind);
+  const offer=kitOffer(s,0,kind);
   if(offer.error)return toast(offer.error);
-  if(s.client)net.send('equip',{kind,ids:offer.troops.map(u=>u.id)});
-  else toast(equip(s,0,f.selected,kind));
+  if(s.client)net.send('equip',{kind});
+  else toast(equip(s,0,kind));
   sound.click();return
  }
  const site=trainingAt(kind)?.id;
@@ -1285,7 +1289,7 @@ function field(u){
  if(mg){circle(c,x,y,2.7,'#ffe3a7',0);circle(c,x,y,12+u.heat*6,'#ffe3a7ad',1.5)}
  const bomb=u.grenade>0?'Grenade in '+Math.ceil(u.grenade)+'s':u.kit==='atKit'?'G  AT grenade · 20 m':(u.kit==='fragKit'?'G  Heavy frag':'G  Grenade')+' · vs armor ≤14 m';
  const help=scout?'<b>RMB</b> '+(f.aim?'Lower scope　 <b>Wheel</b> '+f.zoom+'×':'Scope in')+'　 <b>SHIFT</b> Steady　 <b>V</b> Spot　 '+bomb:mg?'Hold fire · Step away to release':tank?'G  Coax MG':bomb;
- const hpInfo='YOU  ·  '+a.name.toUpperCase()+(u.kit?' · '+kits[u.kit].name.toUpperCase():'')+(u.disabledUntil>s.t?' · TRACKS HIT':'')+(u.kills>=3?' ★':'')+(u.suppressed>0?' · SUPPRESSED':'')+(cover(s,u)?' · COVER':'')+(state?' · '+state:'')+(f.autoRun?' · AUTO':'');
+ const hpInfo='YOU  ·  '+a.name.toUpperCase()+kitLabel(u).toUpperCase()+(u.disabledUntil>s.t?' · TRACKS HIT':'')+(u.kills>=3?' ★':'')+(u.suppressed>0?' · SUPPRESSED':'')+(cover(s,u)?' · COVER':'')+(state?' · '+state:'')+(f.autoRun?' · AUTO':'');
  const life=u.hp/u.max;
  combatMeter('vitals',life<=.3?'LOW HEALTH':'HEALTH',Math.ceil(u.hp),u.max,hpInfo,life,life<=.3?'critical':life<=.55?'warn':'');
  if(u.kind==='transport')combatMeter('weapon','ABOARD',loadCount(u),seats,'UNARMED TRANSPORT',loadCount(u)/seats);
@@ -1364,27 +1368,27 @@ function updateUI(){
  c.clearRect(0,0,innerWidth,innerHeight);
  if(s.controlled){field(s.controlled);return}
  tactical();drawGroups();roster.push(...bases(s,0));
- let key=roster.map(u=>u.id+':'+u.kit+':'+Math.round(u.hp/u.max*10)).join(';')+'/'+selection().map(u=>u.id).join();
+ let key=(a.kits||[]).join(',')+'/'+roster.map(u=>u.id+':'+u.kit+':'+Math.round(u.hp/u.max*10)).join(';')+'/'+selection().map(u=>u.id).join();
  if(key!==cardState){
   cardState=key;let n=f.selected.length,m=f.sites.length;
   const sites=m+' building'+(m===1?'':'s');
   const troops=n+' unit'+(n===1?'':'s');
   const first=f.selected[0];
   write('sel',m?(n?troops+' + '+sites:m===1?spec[f.sites[0].kind].name:sites):
-   !n?'Click to fight · Drag to select':n===1?spec[first.kind].name+(first.kit?' · '+kits[first.kit].name:''):troops+' selected');
+   !n?'Click to fight · Drag to select':n===1?spec[first.kind].name+kitLabel(first):troops+' selected');
   $('possess').disabled=!n&&!m&&!roster.some(u=>!u.building);
   $('possess').innerHTML=(!n&&m?'CENTER SITES':'TAKE CONTROL')+' <kbd>TAB</kbd>';
   $('cards').classList.toggle('large',roster.length>12);
-  html('cards',roster.map(o=>'<button '+(o.kit?'data-kit="'+o.kit+'" ':'')+'title="'+spec[o.kind].name+(o.kit?' · '+kits[o.kit].name:'')+' '+o.id+'" data-id="'+o.id+'" class="'+(o.building?'site ':'')+((o.building?f.sites:f.selected).includes(o)?'picked':'')+'">'+icon(o.kind==='hq'?'motor':o.kind)+'<i style="width:'+Math.round(100*o.hp/o.max)+'%"></i></button>').join(''))
+  html('cards',roster.map(o=>'<button '+(o.kit?'data-kit="'+o.kit+'" ':'')+'title="'+spec[o.kind].name+kitLabel(o)+' '+o.id+'" data-id="'+o.id+'" class="'+(o.building?'site ':'')+((o.building?f.sites:f.selected).includes(o)?'picked':'')+'">'+icon(o.kind==='hq'?'motor':o.kind)+'<i style="width:'+Math.round(100*o.hp/o.max)+'%"></i></button>').join(''))
  }
  for(let b of $('actions').children){
   let k=b.dataset.buy;
   if(kits[k]){
-   const offer=kitOffer(s,0,f.selected,k);
-   b.classList.toggle('locked',!!offer.error);
-   b.classList.toggle('active',f.selected.some(u=>u.kit===k));
-   const n=offer.troops?.length||1;
-   const d=kits[k],cost='<i class="supply"></i>'+d.price*n+(d.fuel?' &nbsp; <i class="fuel"></i>'+d.fuel*n:'')+(n>1?' · '+n+' troops':'');
+   const offer=kitOffer(s,0,k);
+   b.classList.toggle('locked',!!offer.error&&!offer.active);
+   b.classList.toggle('active',!!offer.active);
+   const d=kits[k],cost=offer.active?'TEAM ACTIVE':offer.blocked?'LOCKED':
+    '<i class="supply"></i>'+d.price+(d.fuel?' &nbsp; <i class="fuel"></i>'+d.fuel:'')+' · once';
    const small=b.querySelector('small');if(small._cost!==cost){small.innerHTML=cost;small._cost=cost}
    continue
   }
@@ -1393,7 +1397,7 @@ function updateUI(){
  $('tip').hidden=!f.hot||f.place==='bunker';$('turnNest').hidden=f.place!=='bunker';
  if(f.hot){
   const site=kits[f.hot]?null:trainingAt(f.hot);
-  let d=kits[f.hot]||spec[f.hot],r=kits[f.hot]?kitOffer(s,0,f.selected,f.hot).error:reason(s,0,f.hot,site?.id);
+  let d=kits[f.hot]||spec[f.hot],r=kits[f.hot]?kitOffer(s,0,f.hot).error:reason(s,0,f.hot,site?.id);
   html('tip','<b>'+(r||d.name+(site?' · '+spec[site.kind].name+' #'+site.id:'')+(d.time?' · '+d.time+'s':'')).toUpperCase()+'</b>'+(d.tip||d.gun+' · '+d.hp+' HP. Trained at '+spec[d.from].name+'.'))
  }
  const sites=f.sites.length?f.sites:bases(s,0);
@@ -1405,7 +1409,7 @@ function updateUI(){
  if(a.radio&&a.cool>0)q.push('Artillery '+Math.ceil(a.cool)+'s');
  const mission=missionStatus(s,f.selected);if(mission)q.unshift(mission);
  if(f.sites.length&&!q.length)q.push(f.sites.map(b=>spec[b.kind].name+' '+Math.ceil(b.hp)+' HP').join(' · '));
- if(f.tab===3){write('queue','Shift-click troops · One kit per soldier · Prices cover eligible troops selected');return}
+ if(f.tab===3){write('queue','Buy once for all eligible troops and reinforcements · No selection needed');return}
  write('queue',q.join('    /    ')||'Ready for orders   ·   '+(f.tab===1?'Build near HQ or a held sector':f.tab===2?(s.tanks?'Choose AP shells or side skirts at Tank works':'Research smoke at the barracks'):'Barracks unlocks specialist infantry'))
 }
 function events(){
