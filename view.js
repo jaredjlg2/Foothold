@@ -367,7 +367,7 @@ export class View {
    let y=s.ridge||s.ffa?this.ground(rts.x,rts.z):0;
    cam.position.set(rts.x,rts.zoom+y,rts.z+rts.zoom*.568);cam.lookAt(rts.x,y,rts.z);cam.fov=52
   }
-  const scoped=fp&&u.kind==='sniper'&&!emplaced(s,u)&&f.ads>.43;
+  const marksman=fp&&u.kind==='sniper'&&!emplaced(s,u),scoped=marksman&&f.ads>.43;
   cam.far=scoped?REACH+36:fp||title?176:s.ffa?2200:s.large?1500:900;
   cam.updateProjectionMatrix();cam.updateMatrixWorld();this.sky.position.copy(cam.position);this.sky.scale.setScalar(.71);
   let a=fp?u:title?cam.position:rts;
@@ -399,9 +399,9 @@ export class View {
   }
   this.sky.visible=fp||title;this.scene.background.set(fp||title?0xd8c5aa:0x222a25);
   this.scene.fog.color.set(fp||title?(s.ridge?0xb8c2c7:s.map==='saire'?0xd8c9ae:0xc3ccd1):0x797d72);
-  const haze=title&&s.large?.0085:s.map==='saire'?.0115:.0144;
+  const haze=marksman?.0065:title&&s.large?.0085:s.map==='saire'?.0115:.0144;
   const clear=scoped?clamp((f.ads-.43)/.51,0,1):0;
-  this.scene.fog.density=fp||title?haze+(.00265-haze)*clear:.0043*Math.min(1,52/rts.zoom);
+  this.scene.fog.density=fp||title?haze+(.0019-haze)*clear:.0043*Math.min(1,52/rts.zoom);
   let alt=fp||title?2:rts.zoom;
   const lighter=this.fast||this.budget.level>=2;
   if(this.brush)this.brush.visible=!lighter&&alt<60;

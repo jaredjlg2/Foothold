@@ -132,5 +132,5 @@ export function concealment(s,u){
 export function hiddenByGrass(s,a,b,d){
  if(d<12)return false;
  const strength=concealment(s,b);
- return strength>.15&&d>(a.kind==='sniper'?60:38)*(1-strength)*(a.deck?1.6:1)
+ return strength>.15&&d>(a.kind==='sniper'?88:38)*(1-strength)*(a.deck?1.6:1)
 }
