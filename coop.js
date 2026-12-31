@@ -425,11 +425,12 @@ export class Coop{
   // a view change or a direct action immediately. Heartbeat before idle timeout.
   const last=this.lastInput,now=performance.now();
   const held=!stop&&f.held,aim=!stop&&f.aim,frag=!stop&&!!f.frag;
+  const angle=u.kind==='tank'?f.tankYaw??u.angle:u.angle,pitch=u.kind==='tank'?f.tankPitch??u.pitch:u.pitch;
   if(periodic&&last&&last.unit===u.id&&!mask&&!last.keys&&!held&&!last.held&&
      !frag&&!last.frag&&last.aim===aim&&last.clear===stop&&!last.trigger&&
-     last.angle===u.angle&&last.pitch===u.pitch&&now-this.lastSent<155)return;
+     last.angle===angle&&last.pitch===pitch&&now-this.lastSent<155)return;
   this.lastSent=now;
-  this.lastInput={seq:this.motion.input(u),angle:u.angle,pitch:u.pitch,unit:u.id,keys:mask,trigger:!stop&&trigger,clear:stop,held,aim,frag};
+  this.lastInput={seq:this.motion.input(u),angle,pitch,unit:u.id,keys:mask,trigger:!stop&&trigger,clear:stop,held,aim,frag};
   this.send('input',this.lastInput)
  }
  update(dt){
