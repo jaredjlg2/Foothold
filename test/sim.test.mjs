@@ -41,7 +41,9 @@ test('Controlled tank can destroy the opposing headquarters with a clear shot',(
  let s=quiet(M.create());let u=M.spawn(s,0,'tank',0,130);s.men=[u];s.controlled=u;
  u.x=0;u.z=-138;u.angle=0;s.points[1].owner=0;s.points[1].value=1;
  let b=M.hq(s,1);assert.equal(M.trace(s,u,0,0).target,b);
- advance(s,64,u=>M.shoot(s,u,0,0,true));assert.equal(s.over.winner,0);assert.equal(b.hp,0)
+ const fire=u=>M.shoot(s,u,0,0,true);
+ advance(s,64,fire);assert.ok(b.hp>0&&b.hp<b.max);assert.equal(s.over,null);
+ advance(s,80,fire);assert.equal(s.over.winner,0);assert.equal(b.hp,0)
 });
 test('Cover obstructs a shot, taking control cancels orders, vault clears bags',()=>{
  let s=quiet(M.create()),u=s.men[0];s.men=[u];

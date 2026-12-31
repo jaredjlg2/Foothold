@@ -32,7 +32,7 @@ export const spec={
  plane:{name:'Striker',gun:'Wing guns',price:275,fuel:95,hp:115,speed:28,r:1.65,range:80,damage:18,delay:.098,clip:32,reload:4,time:21,from:'hq',tip:'One light aircraft per team. Automatic low flight. Mouse steers, W boosts, S slows, A/D turn. Strafe with left click. Vulnerable to small arms. Cannot capture.'},
  transport:{name:'Transport',gun:'Unarmed truck',price:135,fuel:35,hp:210,speed:12,r:1.65,range:0,damage:0,delay:1,clip:0,reload:0,time:12,from:'barracks',tip:'Carries 5 infantry. Select troops and right-click this truck to board. U unloads. Unarmed and vulnerable to rifle fire. Limit 2.'},
  tank:{name:'Medium tank',gun:'M4 Sherman · 75 mm',price:300,fuel:85,hp:490,speed:6.7,r:1.73,range:77,damage:171,delay:.6,clip:1,reload:3.95,time:22,from:'motor',tip:'Strong front armor, slow turret (50°/s). Use infantry to guard its flanks. Repair near HQ.'},
- hq:{name:'Headquarters',hp:1650,w:10,d:8,h:5,building:true},
+ hq:{name:'Headquarters',hp:3600,w:10,d:8,h:5,building:true},
  supply:{name:'Supply depot',hp:445,w:6,d:5,h:3.1,price:90,fuel:0,building:true,time:8,tip:'+2 supplies and +0.3 fuel per second. Two per side.'},
  barracks:{name:'Barracks',hp:580,w:9,d:5.8,h:4,price:110,fuel:0,building:true,time:9,tip:'Trains infantry, MG teams, engineers and transports. Set a rally point to use this Barracks for reinforcements.'},
  motor:{name:'Tank works',hp:750,w:9,d:8,h:5.2,price:650,fuel:170,building:true,time:18,tip:'Builds medium tanks. Each tank takes 22 seconds to train.'},
