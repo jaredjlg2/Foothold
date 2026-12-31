@@ -60,6 +60,13 @@ await k.down('Control');await p.mouse.click(638,300);await k.up('Control');await
 assert(await p.locator('#cards .picked').count()>1)
 await p.mouse.click(714,269);await p.waitForSelector('#vitals:visible')
 assert.match(await p.locator('#weapon').innerText(),/Garand/i)
+for(const [panel,label,max] of [['vitals','HEALTH',100],['weapon','AMMO',8]]){
+ const meter=p.locator('#'+panel)
+ assert.equal(await meter.locator('b').innerText(),label)
+ assert.equal(await meter.locator('strong').innerText(),String(max))
+ assert.equal(await meter.locator('span').innerText(),'/ '+max)
+ assert.ok(await meter.locator('i').isVisible())
+}
 await k.press('Tab');await p.waitForSelector('#dock:visible')
 // Direct control cancels the selected rifleman's mission, even after leaving.
 await k.press('y')

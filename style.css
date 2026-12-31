@@ -747,3 +747,32 @@ body:has(#game:not([hidden]) #tactical:not([hidden])) #grade {
  #brief .armorChoice{white-space:normal;font-size:12px}
  #atlasKeys{gap:6px}
 }
+
+/* Keep the first-person instruments legible against sun, smoke and scopes. */
+#first{--inset:clamp(12px,2vw,30px);--foot:48px}
+#first :is(#vitals,#weapon){
+ --signal:#98ebca;bottom:var(--foot);width:clamp(220px,21vw,310px);
+ padding:7px 13px 9px;background:linear-gradient(105deg,#0b1417f5,#101a1cef);
+ border:1px solid #dfedee38;border-radius:3px;box-shadow:0 3px 12px #0004;
+ font:600 14px/1 var(--face);font-variant-numeric:tabular-nums;letter-spacing:.04em;
+ text-shadow:none;color:#fcf9ec
+}
+#first :is(#vitals,#weapon):empty{display:none}
+#first #vitals{left:var(--inset)}
+#first #weapon{right:var(--inset);--signal:#f7cc80}
+#first :is(#vitals,#weapon)[data-tone=warn]{--signal:#ffc259}
+#first :is(#vitals,#weapon)[data-tone=critical]{--signal:#ff826c}
+#first :is(#vitals,#weapon)>div{display:flex;align-items:center;gap:7px;height:32px}
+#first :is(#vitals,#weapon) b{margin-right:auto;color:var(--signal);font-size:13px;letter-spacing:.1em}
+#first :is(#vitals,#weapon) strong{font:normal 32px/1 var(--narrow);letter-spacing:.02em}
+#first :is(#vitals,#weapon) span{color:#ccd4d2;font-size:16px}
+#first :is(#vitals,#weapon) i{display:block;margin:5px 0 7px;height:6px;background:linear-gradient(to right,var(--signal) var(--fill),#ffffff2e var(--fill))}
+#first :is(#vitals,#weapon) small{display:block;font-size:12px;line-height:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.025em;text-align:left}
+#first #squad{bottom:calc(var(--foot) + 89px);left:var(--inset)}
+@media(max-width:1100px){#first{--foot:58px}}
+@media(max-width:735px){
+ #first{--foot:72px}#first #fpkeys{font-size:10px;line-height:12px;padding:3px 6px}
+ #first :is(#vitals,#weapon){width:min(44vw,220px);padding:6px 8px}
+ #first :is(#vitals,#weapon) strong{font-size:25px}
+ #first :is(#vitals,#weapon) b{font-size:11px;letter-spacing:.03em}
+}
