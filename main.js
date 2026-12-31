@@ -319,6 +319,23 @@ function reset(play=true,front=false,town=false,occupied=null,tanks=$('soloTanks
  else if(play){toast('4  West     /     5  Center     /     6  East      ·      Right-click the minimap to advance');sound.start()}
  last=performance.now()
 }
+const guideTabs=Array.from($('guideTabs').children);
+function showGuide(id){
+ for(const tab of guideTabs){
+  const panel=$(tab.getAttribute('aria-controls')),active=panel.id===id;
+  tab.setAttribute('aria-selected',String(active));tab.tabIndex=active?0:-1;
+  panel.hidden=!active;
+  if(active)panel.scrollTop=0
+ }
+}
+for(const [i,tab] of guideTabs.entries()){
+ tab.onclick=()=>showGuide(tab.getAttribute('aria-controls'));
+ tab.onkeydown=e=>{
+  const n=guideTabs.length,j={ArrowLeft:(i+n-1)%n,ArrowRight:(i+1)%n,Home:0,End:n-1}[e.key];
+  if(j==null)return;
+  e.preventDefault();guideTabs[j].click();guideTabs[j].focus()
+ }
+}
 function pause(manual=false){
  closeScores();
  if(f.screen==='paused'&&!s.over)return;
@@ -332,7 +349,13 @@ function pause(manual=false){
   $('restart').hidden=!net.host;
   if(!s.over)write('heading',s.versus?'VERSUS  /  BATTLE LIVE':'CO-OP  /  BATTLE LIVE')
  }
- $('controls').hidden=$('help').hidden=$('logistics').hidden=!!s.over;
+ $('guide').hidden=!!s.over;
+ $('pauseTime').hidden=manual||!!s.over||!!s.client;
+ write('pauseTime',fmt(s.t));
+ if(!s.over){
+  showGuide(!manual&&s.controlled?'onFoot':'help');
+  $('resume').focus({preventScroll:true})
+ }
  $('finalScores').hidden=!s.over;
  $('modal').classList.toggle('result',!!s.over);
  write('summary',s.over?(s.ffa&&s.over.winner>=0?(s.client?net.owner(postName(s.over.winner)):postName(s.over.winner))+' wins   ·   ':'')+s.over.why+'   ·   '+fmt(s.t)+' in combat   ·   '+ranks[s.lead.rank].name+'   ·   '+s.lead.xp+' leadership XP':'');
@@ -719,6 +742,14 @@ function throwFrag(){
 }
 const movementKey=code=>/^(Key[WASD]|ShiftLeft|ShiftRight)$/.test(code);
 function keydown(e){
+ if(f.screen==='paused'&&e.key==='Tab'){
+  const items=[...$('modal').querySelectorAll('button,summary,input,select,[tabindex]')].filter(el=>el.tabIndex>=0&&!el.disabled&&el.getClientRects().length);
+  const i=items.indexOf(document.activeElement);
+  if(items.length&&(i<0||i===(e.shiftKey?0:items.length-1))){
+   e.preventDefault();items.at(e.shiftKey?-1:0).focus()
+  }
+  return
+ }
  if($('fieldPicker').open)return;
  if($('comparison').open)return;
  if(e.metaKey||!$('lobby').hidden)return;

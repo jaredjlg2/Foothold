@@ -170,45 +170,119 @@
   <div class="roomfoot"><button id="quitLobby">‹ &nbsp; MAIN MENU</button><span id="roomFootnote">ONE BASE PER TEAM &nbsp; • &nbsp; LIVE BATTLE</span></div>
  </div>
 </section>
-<div id="modal" hidden>
+<div id="modal" role="dialog" aria-modal="true" aria-labelledby="heading" hidden>
  <div class="sheet">
   <div class="eyeline"><i></i> ABLE COMPANY &nbsp; / &nbsp; <span id="reportMap">VAL DE SAIRE</span></div>
-  <h2 id="heading">FIELD MANUAL</h2><div id="summary"></div>
+  <div class="guideTitle"><h2 id="heading">FIELD MANUAL</h2><time id="pauseTime" aria-label="Elapsed battle time"></time></div><div id="summary"></div>
   <section id="finalScores" aria-label="After-action report" hidden></section>
-  <div id="controls">
+  <div id="guide">
+   <div id="guideTabs" role="tablist" aria-label="Field manual">
+    <button id="helpTab" role="tab" aria-controls="help" aria-selected="false">Command</button>
+    <button id="onFootTab" role="tab" aria-controls="onFoot" aria-selected="false">First person</button>
+    <button id="specialistsTab" role="tab" aria-controls="specialists" aria-selected="false">Units</button>
+    <button id="logisticsTab" role="tab" aria-controls="logistics" aria-selected="false">Field notes</button>
+    <button id="controlsTab" role="tab" aria-controls="controls" aria-selected="false">Settings</button>
+   </div>
+   <section id="help" class="keyGuide" role="tabpanel" aria-labelledby="helpTab" tabindex="0" hidden>
+    <div><h4>Select & navigate</h4><dl>
+     <dt><kbd>Click unit</kbd></dt><dd>Take control of a soldier or vehicle</dd>
+     <dt><kbd>Tab</kbd></dt><dd>Switch views</dd>
+     <dt><kbd>Drag box</kbd></dt><dd>Select troops without taking control</dd>
+     <dt><kbd>Shift + click</kbd></dt><dd>Add or remove a unit</dd>
+     <dt><kbd>Ctrl + unit click</kbd></dt><dd>Select the same type</dd>
+     <dt><kbd>WASD / Wheel</kbd></dt><dd>Pan / zoom</dd>
+     <dt><kbd>Space / H</kbd></dt><dd>Select all / go to HQ</dd>
+     <dt><kbd>4 / 5 / 6</kbd></dt><dd>Select west / center / east</dd>
+     <dt><kbd>Ctrl + 1–9</kbd></dt><dd>Save group. Tap number to recall</dd>
+    </dl></div>
+    <div><h4>Give orders</h4><dl>
+     <dt><kbd>Right-click</kbd></dt><dd>Order troops or set a base rally point</dd>
+     <dt><kbd>G / F</kbd></dt><dd>Move / attack-move</dd>
+     <dt><kbd>Shift + order</kbd></dt><dd>Queue up to 12 stops</dd>
+     <dt><kbd>Y / Shift + Y</kbd></dt><dd>Defend here / at route end</dd>
+     <dt><kbd>Ctrl + click</kbd></dt><dd>Defend terrain or guard windows</dd>
+     <dt><kbd>C / Q</kbd></dt><dd>Capture nearest flag / hunt by role</dd>
+     <dt><kbd>T / N / Z</kbd></dt><dd>Hunt armor / infantry / focus fire</dd>
+     <dt><kbd>R / X / E</kbd></dt><dd>Retreat / halt / smoke</dd>
+     <dt><kbd>1 / 2 / 3</kbd></dt><dd>Reinforce / build / support</dd>
+    </dl></div>
+   </section>
+   <section id="onFoot" class="keyGuide" role="tabpanel" aria-labelledby="onFootTab" tabindex="0" hidden>
+    <div><h4>Movement & combat</h4><dl>
+     <dt><kbd>WASD / Shift</kbd></dt><dd>Move / sprint or steady aim</dd>
+     <dt><kbd>X</kbd></dt><dd>Auto-run. Stop with X, W or S</dd>
+     <dt><kbd>C / Z</kbd></dt><dd>Kneel / go prone</dd>
+     <dt><kbd>Space</kbd></dt><dd>Jump, vault or use a ladder</dd>
+     <dt><kbd>Click / Hold</kbd></dt><dd>Fire once / automatic fire</dd>
+     <dt><kbd>Right-click / R</kbd></dt><dd>Aim / reload</dd>
+     <dt><kbd>G</kbd></dt><dd>Throw grenade. Hold to aim</dd>
+     <dt><kbd>B / Middle click</kbd></dt><dd>Quick knife</dd>
+     <dt><kbd>Right-click</kbd></dt><dd>Cancel a grenade throw</dd>
+    </dl></div>
+    <div><h4>Squad & orders</h4><dl>
+     <dt><kbd>Tab</kbd></dt><dd>Return to command</dd>
+     <dt><kbd>Q / Hold Q</kbd></dt><dd>Switch nearby / open roster</dd>
+     <dt><kbd>Wheel up</kbd></dt><dd>Switch within 45 m with orders closed</dd>
+     <dt><kbd>Wheel down</kbd></dt><dd>Open orders. Scroll either way</dd>
+     <dt><kbd>Click / 1–8</kbd></dt><dd>Issue order. Right-click cancels</dd>
+     <dt><kbd>F / Hold F</kbd></dt><dd>Follow / open squad orders</dd>
+     <dt><kbd>N / T</kbd></dt><dd>Field orders / rally</dd>
+     <dt><kbd>E</kbd></dt><dd>Smoke at crosshair after research</dd>
+     <dt><kbd>L</kbd></dt><dd>Show battle scores</dd>
+    </dl></div>
+   </section>
+   <section id="specialists" class="keyGuide" role="tabpanel" aria-labelledby="specialistsTab" tabindex="0" hidden>
+    <div><h4>Infantry</h4><dl>
+     <dt><kbd>Engineer · H</kbd></dt><dd>Build an MG nest 6 m ahead</dd>
+     <dt><kbd>Engineer · Y</kbd></dt><dd>Build a tower. Stay within 10 m</dd>
+     <dt><kbd>MG team</kbd></dt><dd>Kneel or go prone for accurate bursts</dd>
+     <dt><kbd>V</kbd></dt><dd>Switch to an available sniper</dd>
+     <dt><kbd>Right-click</kbd></dt><dd>Toggle the sniper scope</dd>
+     <dt><kbd>Wheel / + −</kbd></dt><dd>Change scope to 4×, 8× or 12×</dd>
+     <dt><kbd>Shift / V</kbd></dt><dd>Steady / mark a target while scoped</dd>
+     <dt><kbd>G</kbd></dt><dd>Hold to aim, release to throw at armor</dd>
+    </dl></div>
+    <div><h4>Vehicles</h4><dl>
+     <dt><kbd>J</kbd></dt><dd>Board a nearby transport</dd>
+     <dt><kbd>J / U</kbd></dt><dd>Load / unload as driver</dd>
+     <dt><kbd>Right-click truck</kbd></dt><dd>Board selected infantry</dd>
+     <dt><kbd>Tank · Mouse</kbd></dt><dd>Aim the turret. Allow time to turn</dd>
+     <dt><kbd>Tank · G</kbd></dt><dd>Fire the machine gun</dd>
+     <dt><kbd>Plane · Mouse</kbd></dt><dd>Steer and aim. Altitude is automatic</dd>
+     <dt><kbd>W / S</kbd></dt><dd>Boost / slow down in flight</dd>
+     <dt><kbd>A / D</kbd></dt><dd>Turn. Hold left click to strafe</dd>
+    </dl></div>
+   </section>
+   <div id="logistics" role="tabpanel" aria-labelledby="logisticsTab" tabindex="0" hidden>
+    <details><summary>Control groups</summary><p>Save selected units with Ctrl or Alt + 1–9, or right-click a group. Shift + right-click clears it. Press a number to recall, double-tap to center, or hold Shift to add. Unassigned keys keep their shortcuts.</p></details>
+    <details><summary>Production</summary><p>Use 1 for reinforcements, 2 for buildings and 3 for support. Select a base and right-click to set its rally point. Ctrl-click a building with infantry selected to defend its windows.</p></details>
+   <details><summary>Close combat</summary><p>Fire short Thompson bursts to control the climb. Kneel with <b>C</b> or go prone with <b>Z</b> for a steadier shot. If you still have rounds, firing just as you start to reload keeps your current magazine. Red arcs around the sights point toward incoming hits. An arc below the sights means you were hit from behind. A grenade warning points toward its landing spot. Get clear before the ring runs down.</p></details>
+   <details><summary>Minimap</summary><p>Your white arrow faces up. The compass rotates with you. Mint dots mark squadmates, blue dots mark allies and red contacts fade when lost. Scroll to zoom. Press <b>N</b> to open Field Orders and release the mouse. Click or drag over allies, then right-click a flag or terrain. Press N to return. Online matches stay live. In solo, Training and Easy pause the fight and the other levels slow it to 20%.</p></details>
+   <details><summary>Training and Easy</summary><p>On Frontline, a small patrol fights at B. The flanks wait for your orders. Press N, select West and right-click A. Select East and right-click C. Then press N to rejoin your squad.</p></details>
+   <details><summary>Squad orders</summary><p>Defend sends troops to the nearest sandbags, wall corner or building near your mark. They crouch, guard the position and fire on visible enemies. Hold Here uses cover near the squad. Aim and scroll down to open orders for your numbered squad, including tanks. Without a squad, orders go to nearby units and your followers. Scroll either way to browse. Click an order or press its number (1–8) to issue it. Right-click to cancel. With the wheel closed, scroll up to switch directly to the next available soldier or tank within 45 m. Q and V use the same limit in first person. If nobody is nearby, switching returns you to command view with “Squad wiped”. Tap <b>F</b> to have up to six nearby infantry follow. Aim at a position, hold <b>F</b>, move the mouse toward an order and release. Right-click to cancel. Flank splits your squad into a moving team and covering fire. Hold Shift + F for tactical orders, or scroll between wheels while holding F. Pick with the mouse or press 1–8. Alt + 1–9 selects a saved group, Alt + 0 returns to nearby infantry. Double-tap F to regroup. Retreat brings troops to HQ. Each unit heals over its training time within 17 m of HQ.</p>
+   <div class="quick"><span>1 Follow</span><span>2 Cover</span><span>3 Suppress</span><span>4 / 5 Flank left / right</span><span>6 Move</span><span>7 Hold</span><span>8 Focus fire</span></div></details>
+   <details><summary>Leadership</summary><p>Troops within 24 m shoot faster, aim better and recover sooner from suppression. Destroy a tank to inspire them. Kills and captures earn XP. At 3 XP your reach grows to 34 m. At 6 XP press <b>T</b> to rally. At 10 XP your squad moves faster. Losing your soldier disrupts leadership for 12 seconds.</p></details>
+   <details><summary>Operation Iron Ridge</summary><p>At A enter the double-door houses and follow the stairs to the upper windows. At B use the trench ramps or face the lip and press Space to vault. Stand behind a bunker MG facing downhill to mount it. Hold fire for a burst. Step away to release. C has open tank lanes between the hedges. Rockets and tank rounds can breach masonry and cover.</p></details>
+   <details><summary>Battle score</summary><p>Hold <b>L</b> for a quick look or tap it to pin the scoreboard. The green column counts first-person kills. Troop kills are credited to the commander. Every commander at a point gets one capture. Trained troops and buildings count when ready.</p></details>
+   <details><summary>Multiplayer</summary><p>Press <b>I</b> to hide or show other players’ ping and FPS. Allies are blue and enemies are red on the map. Each team shares one base. Gold numbers mark other players on your team. Your orders take priority over AI teammates. A player can only occupy a free unit on their own side.</p></details>
+   <details><summary>Objectives</summary><p>Bring troops within 10 m of a flag. Each side starts with 720 VP. Hold two uncontested sectors to drain 1 VP per second from all opponents. Hold all three to drain 3. At zero VP or on losing its HQ, a side is eliminated. Holding one of these sectors stops enemy HQ repairs. S and F provide extra supplies and fuel. Build at HQ or near any held flag.</p></details>
+   <details><summary>Sniper &amp; recon</summary><p>Press V to take a free sniper nearby, or any free sniper from command view. Right-click to toggle the scope. While aiming, scroll or press +/− for 4×, 8× or 12×. Lower the scope to switch units or give wheel orders. Shots reach 320 m. The rifle is zeroed at 75 m, so aim higher at long range. It returns after each shot and reload. Stop moving and hold Shift to steady for up to 3.6 seconds. Press V through the scope to share a position for 7 seconds. A visible muzzle flash gives you away for 3 seconds. Lead runners, duck between shots and relocate. Recruit a second sniper at the barracks.</p></details>
+   <details><summary>Troop kits</summary><p>Shift-click soldier cards and open Kits. A purchase equips all eligible selected soldiers. One kit per life. Grenadiers get heavier frags. AT grenades slow armor. HEAT rockets hit tanks harder. Dressings speed healing.</p></details>
+   <details><summary>Combined arms</summary><p>Use rifles in cover, assault troops in close quarters and bazookas against tank flanks. Keep a friendly soldier within 10 m of an MG nest until construction finishes. If the soldier leaves, another can resume the work. Press R to rotate the nest 90° before placing it. The highlighted arc shows where it pins infantry. Research smoke at the barracks, then press E to break sight for 11 seconds. Three kills earn a veteran star and faster reloads.</p></details>
+   <details><summary>Armor</summary><p>All infantry can destroy tanks. Hold G to aim and release to throw. Land grenades on the rear within 14 m for full damage. AT grenades work from any angle up to 20 m. Reverse with S to keep your strongest armor forward. Repair at HQ. At the tank works, choose AP shells for tank duels or side skirts to protect your flanks. The choice lasts all match.</p></details>
+   <details><summary>Model credits and licenses</summary><!-- CREDITS --></details>
+  </div>
+  <div id="controls" role="tabpanel" aria-labelledby="controlsTab" tabindex="0" hidden>
+   <section><h4>Mouse &amp; aim</h4>
    <label for="sensitivity">Look sensitivity <output id="lookValue" for="sensitivity">100%</output></label>
    <input id="sensitivity" type="range" min="50" max="250" value="100" step="5">
-   <label><input type="checkbox" id="tapAim"> Toggle aim on other weapons</label>
+   <label><input type="checkbox" id="tapAim"> Toggle aim on non-sniper weapons</label>
+   </section>
+   <section><h4>Display</h4>
    <label>Graphics <select id="graphics"><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="ultra" selected>Ultra</option></select></label>
    <label><input type="checkbox" id="showStats"> Show FPS and resolution</label>
-   <span><kbd>X</kbd> Auto-run · X, W or S to stop</span>
+   </section>
   </div>
-  <div id="help">
-   <div><h4>COMMAND <kbd>TAB</kbd></h4>
-    <p>Click a friendly soldier, tank or unit card to fight immediately. Tab returns to command. Drag a box to select troops and buildings without taking control, even for one unit. Shift-click toggles one, Ctrl-click selects its type. Save with Ctrl or Alt + 1–9, or right-click a group. Shift + right-click a group clears it. Press its number to recall, double-tap to center. Shift adds to selection. Unassigned numbers keep their shortcuts.</p>
-    <dl><dt>W A S D · Wheel</dt><dd>Pan · Zoom</dd><dt>Space · H</dt><dd>Select all · Go to HQ</dd><dt>4 · 5 · 6</dt><dd>Select west · center · east</dd><dt>R · X · E</dt><dd>Retreat · Halt · Smoke at cursor</dd><dt>1 · 2 · 3</dt><dd>Reinforce · Build · Support</dd><dt>G · F</dt><dd>Move · Attack-move. Right-click to order. Shift queues up to 12 stops.</dd><dt>H · Y</dt><dd>Engineer builds an MG nest or watchtower 6 m ahead. Stay within 10 m to finish field construction.</dd><dt>Striker</dt><dd>Mouse to steer and aim. W boosts, S slows, A / D turn. Hold fire to strafe. Altitude is automatic.</dd><dt>MG team</dt><dd>Two soldiers. Fire from a crouch or prone to suppress enemies.</dd><dt>J · U</dt><dd>Train a Transport at the Barracks. Right-click it with infantry selected, or press J near it to board. Select or drive the truck and press J to load nearby troops, U to unload.</dd><dt>Y</dt><dd>Defend immediately from nearby cover. Ctrl-click the ground or minimap to move and defend there. Shift + Y guards the end of each route.</dd><dt>C · Q</dt><dd>Capture nearest objective · Hunt by role</dd><dt>T · N · Z</dt><dd>Hunt armor · Hunt infantry · Focus fire on click</dd></dl>
-   </div>
-   <div><h4>FIRST PERSON <kbd>TAB</kbd></h4>
-    <p>Click to capture the mouse. Click for each rifle shot or hold to fire the Thompson. Shift steadies your aim. Tap G to throw or hold G to see the arc. Release to throw or right-click to cancel.</p>
-    <dl><dt>W A S D · Shift</dt><dd>Move · Sprint</dd><dt>C · Z · Space</dt><dd>Kneel · Prone / crawl · Jump / vault</dd><dt>B · Middle click</dt><dd>Quick knife</dd><dt>Mouse L / R · R</dt><dd>Fire / Aim · Reload</dd><dt>G · Q</dt><dd>Grenade / tank MG · Tap to switch, hold for roster</dd><dt>E</dt><dd>Smoke at crosshair after research</dd><dt>N · Wheel</dt><dd>Field orders · Wheel up switches units, wheel down cycles squad orders (Alt + wheel zooms)</dd><dt>F · T</dt><dd>Squad orders · Rally</dd></dl>
-   </div>
-  </div>
-  <div id="logistics">
-   <p><b>Close combat</b> &nbsp; Fire short Thompson bursts to control the climb. Kneel with <b>C</b> or go prone with <b>Z</b> for a steadier shot. If you still have rounds, firing just as you start to reload keeps your current magazine. Red arcs around the sights point toward incoming hits. An arc below the sights means you were hit from behind. A grenade warning points toward its landing spot. Get clear before the ring runs down.</p>
-   <p><b>Minimap</b> &nbsp; Your white arrow faces up. The compass rotates with you. Mint dots mark squadmates, blue dots mark allies and red contacts fade when lost. Scroll to zoom. Press <b>N</b> to open Field Orders and release the mouse. Click or drag over allies, then right-click a flag or terrain. Press N to return. Online matches stay live. In solo, Training and Easy pause the fight and the other levels slow it to 20%.</p>
-   <p><b>Training and Easy</b> &nbsp; On Frontline, a small patrol fights at B. The flanks wait for your orders. Press N, select West and right-click A. Select East and right-click C. Then press N to rejoin your squad.</p>
-   <p><b>Squad orders</b> &nbsp; Defend sends troops to the nearest sandbags, wall corner or building near your mark. They crouch, guard the position and fire on visible enemies. Hold Here uses cover near the squad. Aim and scroll down to open orders for your numbered squad, including tanks. Without a squad, orders go to nearby units and your followers. Scroll either way to browse. Click an order or press its number (1–8) to issue it. Right-click to cancel. With the wheel closed, scroll up to switch directly to the next available soldier or tank within 45 m. Q and V use the same limit in first person. If nobody is nearby, switching returns you to command view with “Squad wiped”. Tap <b>F</b> to have up to six nearby infantry follow. Aim at a position, hold <b>F</b>, move the mouse toward an order and release. Right-click to cancel. Flank splits your squad into a moving team and covering fire. Hold Shift + F for tactical orders, or scroll between wheels while holding F. Pick with the mouse or press 1–8. Alt + 1–9 selects a saved group, Alt + 0 returns to nearby infantry. Double-tap F to regroup. Retreat brings troops to HQ. Each unit heals over its training time within 17 m of HQ.</p>
-   <div class="quick"><span>1 Follow</span><span>2 Cover</span><span>3 Suppress</span><span>4 / 5 Flank left / right</span><span>6 Move</span><span>7 Hold</span><span>8 Focus fire</span></div>
-   <p><b>Leadership</b> &nbsp; Troops within 24 m shoot faster, aim better and recover sooner from suppression. Destroy a tank to inspire them. Kills and captures earn XP. At 3 XP your reach grows to 34 m. At 6 XP press <b>T</b> to rally. At 10 XP your squad moves faster. Losing your soldier disrupts leadership for 12 seconds.</p>
-   <p><b>Operation Iron Ridge</b> &nbsp; At A enter the double-door houses and follow the stairs to the upper windows. At B use the trench ramps or face the lip and press Space to vault. Stand behind a bunker MG facing downhill to mount it. Hold fire for a burst. Step away to release. C has open tank lanes between the hedges. Rockets and tank rounds can breach masonry and cover.</p>
-   <p><b>Battle score</b> &nbsp; Hold <b>L</b> for a quick look or tap it to pin the scoreboard. The green column counts first-person kills. Troop kills are credited to the commander. Every commander at a point gets one capture. Trained troops and buildings count when ready.</p>
-   <p><b>Multiplayer</b> &nbsp; Press <b>I</b> to hide or show other players’ ping and FPS. Allies are blue and enemies are red on the map. Each team shares one base. Gold numbers mark other players on your team. Your orders take priority over AI teammates. A player can only occupy a free unit on their own side.</p>
-   <p><b>Objectives</b> &nbsp; Bring troops within 10 m of a flag. Each side starts with 720 VP. Hold two uncontested sectors to drain 1 VP per second from all opponents. Hold all three to drain 3. At zero VP or on losing its HQ, a side is eliminated. Holding one of these sectors stops enemy HQ repairs. S and F provide extra supplies and fuel. Build at HQ or near any held flag.</p>
-   <p><b>Sniper &amp; recon</b> &nbsp; Press V to take a free sniper nearby, or any free sniper from command view. Right-click to toggle the scope. While aiming, scroll or press +/− for 4×, 8× or 12×. Lower the scope to switch units or give wheel orders. Shots reach 320 m. The rifle is zeroed at 75 m, so aim higher at long range. It returns after each shot and reload. Stop moving and hold Shift to steady for up to 3.6 seconds. Press V through the scope to share a position for 7 seconds. A visible muzzle flash gives you away for 3 seconds. Lead runners, duck between shots and relocate. Recruit a second sniper at the barracks.</p>
-   <p><b>Troop kits</b> &nbsp; Shift-click soldier cards and open Kits. A purchase equips all eligible selected soldiers. One kit per life. Grenadiers get heavier frags. AT grenades slow armor. HEAT rockets hit tanks harder. Dressings speed healing.</p>
-   <p><b>Combined arms</b> &nbsp; Use rifles in cover, assault troops in close quarters and bazookas against tank flanks. Keep a friendly soldier within 10 m of an MG nest until construction finishes. If the soldier leaves, another can resume the work. Press R to rotate the nest 90° before placing it. The highlighted arc shows where it pins infantry. Research smoke at the barracks, then press E to break sight for 11 seconds. Three kills earn a veteran star and faster reloads.</p>
-   <p><b>Armor</b> &nbsp; All infantry can destroy tanks. Hold G to aim and release to throw. Land grenades on the rear within 14 m for full damage. AT grenades work from any angle up to 20 m. Reverse with S to keep your strongest armor forward. Repair at HQ. At the tank works, choose AP shells for tank duels or side skirts to protect your flanks. The choice lasts all match.</p>
-   <details><summary>Model credits and licenses</summary><!-- CREDITS --></details>
   </div>
   <div id="onlineMenu" hidden><span id="partners"></span><button id="copyLive">COPY INVITE</button></div>
   <div id="buttons"><button class="gold" id="resume">BACK</button><button class="outline" id="restart">RESTART</button><button class="outline" id="exit">MAIN MENU</button></div>

@@ -37,11 +37,8 @@ h1{font:400 clamp(80px,min(10.2vw,16.6vh),202px)/1.11 var(--narrow);letter-spaci
 details{font:13px/1.5 var(--face);color:#cfcec2;margin-top:13px;border-top:1px solid var(--line);padding-top:10px}details summary{color:var(--gold);cursor:pointer}details a{color:#afd4e6}details ul{padding-left:20px}#modal{display:grid;place-items:center;background:#080d0ec7;backdrop-filter:blur(6px)}
 .sheet{background:linear-gradient(120deg,#292e28,#181d1c);border:1px solid #aaa9976e;padding:clamp(20px,3.9vh,48px);width:min(785px,96%);max-height:96%;overflow:auto;box-shadow:0 12px 80px #0007}
 .sheet h2{font:normal clamp(32px,6vh,68px)/1.2 var(--narrow);letter-spacing:.035em;margin:.3em 0}
-#help{display:grid;grid-template-columns:1fr 1fr;gap:27px;padding:16px 0 0;border-top:1px solid var(--line)}
-#help h4{display:flex;align-items:center;justify-content:space-between;font-size:14px;letter-spacing:.11em;color:var(--gold)}
 .sheet p,dd{color:#cfcec2;font-size:14px;line-height:1.42;margin:9px 0 0}
 dl{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center}dd,dt{margin:0;font-size:13px}dt{color:var(--blue)}dd{text-align:right}
-#logistics{border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
 #buttons{margin-top:22px}#summary{line-height:1.6;margin-bottom:16px}
 .panel{background:var(--panel);border:1px solid #ebe3c941;box-shadow:0 4px 18px #0b0e113b;pointer-events:auto}
 #top{position:absolute;inset:15px 18px auto;display:flex;justify-content:space-between;height:42px;align-items:center;font-variant-numeric:tabular-nums}
@@ -103,12 +100,12 @@ body.infp #objective{display:none}
 #error{position:absolute;inset:0;background:#111918;padding:9vw;font-size:18px}
 @media(max-height:615px){#dock{height:140px;bottom:7px}#keyline,#turnNest{bottom:152px}#tip{bottom:160px}#unit{padding:7px}#commands{gap:3px}#footline,.topline{display:none}#brief p{margin:9px 0}#difficulty{margin-bottom:10px}}
 @media(max-width:1010px){#top{inset:8px 8px auto}#resources>div{font-size:14px;padding:0 7px;gap:4px}#control{left:55%}#dock{height:148px;gap:3px}#chart{width:131px}#unit{width:203px;padding:9px}#actions button{font-size:12px}#commands{padding:0 6px 6px}#keyline,#turnNest{font-size:11px;bottom:169px}#fpkeys{bottom:4px;font-size:10px}#first strong{font-size:30px}#vitals,#weapon{bottom:39px}#pop{display:none!important}nav{gap:8px}nav button{font-size:11px}}
-@media(max-width:735px){#chart{width:106px;height:120px}#dock{height:127px}#unit{width:156px;padding:5px}#unit .minor{font-size:9px}#all{display:none}#actions button{font-size:11px}#actions{gap:2px}#commands{gap:2px}#sel{font-size:15px}#possess{font-size:10px;padding:4px}nav button{padding:0 2px}#keyline,#footline{display:none}#resources small{display:none}#help{grid-template-columns:1fr}#menu h1{font-size:17vw}#go .gold,#go .outline{min-width:0;padding:13px}#brief p{max-width:88vw}#options button{padding:0 6px}#control{padding:0 6px;gap:5px}#flags{gap:4px}#feed{font-size:12px;top:89px}#fpkeys{white-space:normal;width:95%;text-align:center}}
+@media(max-width:735px){#chart{width:106px;height:120px}#dock{height:127px}#unit{width:156px;padding:5px}#unit .minor{font-size:9px}#all{display:none}#actions button{font-size:11px}#actions{gap:2px}#commands{gap:2px}#sel{font-size:15px}#possess{font-size:10px;padding:4px}nav button{padding:0 2px}#keyline,#footline{display:none}#resources small{display:none}#menu h1{font-size:17vw}#go .gold,#go .outline{min-width:0;padding:13px}#brief p{max-width:88vw}#options button{padding:0 6px}#control{padding:0 6px;gap:5px}#flags{gap:4px}#feed{font-size:12px;top:89px}#fpkeys{white-space:normal;width:95%;text-align:center}}
 #buttons{position:sticky;bottom:-1px;background:#1c211f;margin-top:12px;padding:9px 0 5px}
 @media(max-height:800px){
  .sheet{padding:18px 24px;width:min(865px,96%)}.sheet h2{font-size:34px;margin:6px 0}
- #help{padding-top:9px}#summary:empty{margin-bottom:9px}dl{gap:4px 10px;margin:10px 0}
- #logistics{padding-top:5px}.sheet p{font-size:13px;line-height:1.38;margin-top:7px}
+ #summary:empty{margin-bottom:9px}dl{gap:4px 10px;margin:10px 0}
+ .sheet p{font-size:13px;line-height:1.38;margin-top:7px}
  #buttons button{padding:11px 22px}details{padding-top:8px;margin-top:9px}
 }
 #frontline{min-width:192px;border-color:#dbb76d99;color:#f4deb0;justify-content:space-between}#frontline span{font:24px/14px Arial}
@@ -147,7 +144,7 @@ body.ordering #top,body.ordering #vitals,body.ordering #weapon{opacity:.36}
 #controls,#help,#buttons,.sheet h2,.sheet>.eyeline,#summary{flex:none}
 #summary:empty{display:none}#logistics{overflow:auto;scrollbar-color:#c2ae7f #171b19;scrollbar-width:thin;padding-right:8px}
 #buttons{position:static;margin-top:8px;padding:6px 0 0;background:none}
-#help{padding-top:10px}#logistics{padding-top:4px}
+
 .sheet h2{font-size:clamp(28px,4.6vh,46px);margin:.22em 0}
 dl{gap:5px 10px;margin:12px 0}
 @media(max-height:700px),(max-width:735px){.sheet{overflow:auto;display:block}#logistics{overflow:visible}#buttons{position:sticky;bottom:0;background:#1c211f;padding:8px 0}}
@@ -775,4 +772,68 @@ body:has(#game:not([hidden]) #tactical:not([hidden])) #grade {
  #first :is(#vitals,#weapon){width:min(44vw,220px);padding:6px 8px}
  #first :is(#vitals,#weapon) strong{font-size:25px}
  #first :is(#vitals,#weapon) b{font-size:11px;letter-spacing:.03em}
+}
+
+/* Keep the title, tabs and actions in view while reading the manual. */
+body:has(#modal:not([hidden])) #renderStats{display:none}
+#modal .sheet{display:flex;flex-direction:column;overflow:hidden;max-height:calc(100dvh - 24px);padding:clamp(14px,2.6vh,26px) clamp(16px,2.4vw,32px)}
+#modal:not(.result) .sheet{width:min(1020px,96vw);height:min(668px,94dvh);background:linear-gradient(120deg,#242e29,#151e1c);border:1px solid #98a79572;box-shadow:0 22px 80px #0009}
+.guideTitle{display:flex;align-items:center;justify-content:space-between;flex:none}
+#modal .sheet h2{font-size:clamp(28px,4.6vh,42px);line-height:1.1;margin:7px 0 14px}
+#pauseTime{color:#c6d4ca;font-size:19px;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+#guide{min-height:0;flex:1;display:flex;flex-direction:column}
+#guideTabs{display:grid;grid-template-columns:repeat(5,1fr);background:#10181599;border-block:1px solid var(--line)}
+#guideTabs button{padding:13px 3px;font:600 15px var(--face);color:#c3cdc6;outline-offset:-3px}
+#guideTabs button:hover{background:#fff1;color:white}
+#guideTabs [aria-selected=true]{background:#e7be7417;color:#ffdb96;box-shadow:inset 0 -3px var(--gold)}
+#guide [role=tabpanel]{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#beaa7d #151d19;border:0;margin:0;padding:clamp(10px,2.3vh,21px) 5px 8px;outline-offset:-2px}
+#guide .keyGuide{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:clamp(16px,3vw,40px)}
+#guide h4{font:700 13px var(--face);text-transform:uppercase;letter-spacing:.13em;color:var(--gold);margin:0 0 9px}
+#guide dl{display:grid;grid-template-columns:auto 1fr;gap:0;margin:0;align-items:stretch}
+#guide dt,#guide dd{display:flex;align-items:center;text-align:left;margin:0;padding:clamp(4px,.75vh,8px) 0;border-bottom:1px solid #d0dcc21a;font:15px/1.25 var(--face);color:#e6e7dc}
+#guide dt{padding-right:14px}
+#guide kbd{font:600 13px/1.25 var(--face);padding:3px 7px;white-space:nowrap;color:#bfe4f4;border:1px solid #92b5c54d;border-radius:4px;background:#203036;box-shadow:0 1px 1px #0004}
+#guide #controls{display:grid;align-items:start;grid-template-columns:1fr 1fr;align-content:start;gap:0 36px}
+#guide #controls label,#guide #controls input[type=range]{padding:17px 0;font-size:16px}
+#guide #controls label{border-bottom:1px solid var(--line);gap:12px}
+#guide #controls label[for=sensitivity]{justify-content:space-between}
+#guide #controls input[type=range]{width:100%;min-width:0}
+#guide #controls select{margin-left:auto}
+#guide #controls input[type=checkbox]{width:18px;height:18px}
+#guide #logistics{padding-right:14px}
+#logistics details{margin:0;border:0;border-bottom:1px solid var(--line);padding:0}
+#logistics summary{font:600 16px var(--face);padding:12px 0;color:var(--paper)}
+#logistics summary:hover,#logistics details[open] summary{color:var(--gold)}
+#logistics details p{max-width:78ch;line-height:1.55;font-size:15px;margin:0 0 16px}
+#modal #buttons{border-top:1px solid var(--line);padding:14px 0 0;margin:0;position:static;background:none;gap:10px}
+#modal #buttons button{font-size:14px;padding:13px 23px;letter-spacing:.065em;min-width:0}
+#modal #buttons #resume{min-width:155px}
+#modal #exit{margin-left:auto}
+#modal #onlineMenu{flex:none;font-size:13px}
+#partners{max-height:3em;overflow:auto;overflow-wrap:anywhere}
+#copyLive{flex:none}
+@media(max-width:900px){
+ #guide dd{font-size:14px}#guide dt{padding-right:8px}#guide kbd{font-size:12px;padding:3px 5px}
+}
+@media(max-width:760px){
+ #guide .keyGuide,#guide #controls{grid-template-columns:1fr}
+ #guideTabs button{font-size:13px;padding:9px 2px}
+ #modal #buttons{gap:6px}
+ #modal #buttons button{font-size:12px;flex:1;padding:12px 3px;letter-spacing:.025em}
+ #modal #buttons #resume{min-width:0}
+ #modal .eyeline{font-size:10px;letter-spacing:.09em;gap:6px}
+ #guide #controls label,#guide #controls input[type=range]{padding:11px 0;font-size:14px}
+}
+@media(max-height:650px){
+ #modal .sheet{padding-block:10px}
+ #modal .sheet h2{font-size:25px;margin:3px 0 7px}
+ #guideTabs button,#modal #buttons button{padding-block:8px}
+ #modal #buttons{padding-top:8px}
+ #guide [role=tabpanel]{padding-top:9px}
+ #guide dt,#guide dd{padding-block:3px}
+}
+@media(max-height:470px){
+ #modal .sheet>.eyeline{display:none}
+ #modal .sheet h2{font-size:20px}
+ #modal #onlineMenu{padding:2px 0}
 }
