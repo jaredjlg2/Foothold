@@ -1,4 +1,4 @@
-import {handhold} from './mantle.js';
+import {windowExit,handhold} from './mantle.js';
 import {vehicle,boardTeam,loadCount,seats,unload,canEmbark,embark,aboardCount} from './transport.js';
 import {setupAtlas,previewField} from './atlas.js';
 import {arenas,isFFA,arenaPlan} from './frontiers.js';
@@ -1257,7 +1257,9 @@ function field(u){
   let tip='';
   const room=roomAt(s,u);
   const hold=!vehicle(u)&&!room&&handhold(s,u);
-  if(u.climb)tip='ON LADDER';
+  if(u.perch?.o.kind==='tree'||u.onRoof===2)tip=u.climb?'CLIMBING TREE':'SPACE   /   Drop from tree';
+  else if(u.climb)tip='ON LADDER';
+  else if(!vehicle(u)&&!ladderNear(s,u)&&windowExit(s,u))tip=u.deck?'SPACE   /   Vault out and drop':'SPACE   /   Vault through window';
   else if(u.perch||u.onRoof)tip=u.vault?'CLIMBING':'SPACE   /   Jump  ·  Walk off to drop';
   else if(hold)tip='SPACE   /   Climb '+({transport:'truck',cargo:'crates',freight:'freight car'}[hold.o.kind]||hold.o.kind)+(hold.o.kind==='transport'&&nearbyTruck(u)?'   ·   J to board':'');
   else if(!vehicle(u)&&nearbyTruck(u))tip='J   /   Board transport';
