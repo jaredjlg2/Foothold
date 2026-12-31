@@ -5,10 +5,10 @@ export const theaters={
  ...teamFronts,
  pass:{name:'Blackpine Pass',X:264,Z:308,HQ:266,lane:162,
   names:['Abbey','High pass','Logging camp'],
-  brief:'Cross the valley below the alpine peaks, climb the wooded pass or flank through the logging camp. Ten supply and fuel sites support the long push to HQ.'},
+  brief:'Cross the valley below the alpine peaks, climb the wooded pass or flank through the logging camp. Fourteen supply and fuel sites support the long push to HQ.'},
  canal:{name:'Canal Works',X:240,Z:280,HQ:240,lane:144,
   names:['Docks','Lock bridge','Foundry'],
-  brief:'Fight through city blocks to the lock or flank along the outer bridges. Capture ten supply and fuel sites among the quays, rail yards and warehouses.'}
+  brief:'Fight through city blocks to the lock or flank along the outer bridges. Capture fourteen supply and fuel sites among the quays, rail yards and warehouses.'}
 };
 export const isTheater=map=>Object.hasOwn(theaters,map);
 export const crossings=[-214,-144,-76,0,76,144,214];

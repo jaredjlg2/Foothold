@@ -174,3 +174,22 @@ export function arenaTerrain(id){
  };
  return region
 }
+
+// Extra caches use mirrored lanes or rotated spokes. Keep these separate from
+// terrain generation so the existing roads, obstacle layout and spawns stay put.
+// Team maps use [x, z], arenas use [lateral offset, radial distance].
+const cacheSites={
+ saire:[[116,42],[-108,50]],ridge:[[110,42],[-102,46]],
+ fort:[[30,47],[-30,47]],delta:[[35,63],[-57,41]],
+ canal:[[43,52],[-43,52]],pass:[[49,88],[-49,88]],
+ six:[[135,274],[-75,191]],crown:[[82,164],[-1,113]],estuary:[[109,218],[-29,158]]
+};
+export function extraCaches(map){
+ const arena=isFFA(map);
+ return (arena?posts:['South','North']).flatMap((name,k)=>
+  cacheSites[map].map(([x,z],fuel)=>({
+   ...(arena?spoke(k,z,x):{x,z:k?-z:z}),aux:true,sector:k,
+   name:name+(fuel?' fuel reserve':' supply post'),code:fuel?'F':'S',
+   sup:fuel?0:.8,fuel:fuel?.26:0
+  })))
+}

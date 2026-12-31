@@ -1,4 +1,4 @@
-import {isFFA,arenas,arenaPlan} from './frontiers.js';
+import {isFFA,arenas,arenaPlan,extraCaches} from './frontiers.js';
 import {emplaced,levelAt} from './ridge.js';
 import {theaters} from './theaters.js';
 import {colors,posts,relativeSide} from './six.js';
@@ -308,7 +308,7 @@ export class Coop{
    c.strokeStyle=c.fillStyle=tint;c.lineWidth=3;c.stroke();
    c.textAlign='center';c.textBaseline='middle';c.font='bold 22px Arial';c.fillText(label,x,z+1)
   }
-  for(const p of sectors)dot(p,p.aux?5:17,'#f0d9a9',p.aux?'':p.code);
+  for(const p of sectors.concat(extraCaches(data.map)))dot(p,p.aux?5:17,'#f0d9a9',p.aux?'':p.code);
   for(const k of [2,3,1,4,0,5]){
    const p=all.find(a=>a.side===k),mine=this.side===k;
    const color=colors[relativeSide(k,this.side,6)];
