@@ -70,7 +70,15 @@ export function fieldKit(root,side,kind){
  ell(p,-.199,1.011,.092,.099,.18,.142,0x646045,'cloth',-.18);
  cyl(p,-.199,1.111,.077,.028,.03,iron,'steel',10);
  // Field equipment follows the pack and folds with the torso.
- if(kind==='assault'){
+ if(kind==='engineer'){
+  box(p,0,1.28,.355,.41,.35,.15,0x805e39,'wood');
+  for(const k of [-1,1])box(p,k*.14,1.28,.438,.038,.36,.02,iron,'steel');
+  box(p,.05,1.31,.473,.044,.67,.04,0x8c6538,'wood',0,0,-.62);
+  box(p,.23,1.55,.47,.25,.09,.08,iron,'steel',0,0,-.62)
+ }else if(kind==='mg'){
+  box(p,0,1.24,.36,.41,.37,.16,0x494f32,'steel');
+  for(let i=-4;i<=4;i++)cyl(p,i*.04,1.29,.46,.017,.14,0xb38b47,'steel',7)
+ }else if(kind==='assault'){
   box(p,0,1.265,.36,.28,.32,.09,0x454b36,'steel');
   cyl(p,-.09,1.63,.36,.006,.47,0x302f27,'steel',5);
   for(let i=0;i<5;i++)box(p,0,1.29+i*.019,.411,.19,.01,.012,0x24251c)

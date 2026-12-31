@@ -8,7 +8,7 @@ import {samples} from './sound.js';
 import {clamp} from './sim.js';
 
 export const art={},maps={};
-const guns={rifle:'garand',rocket:'bazooka',assault:'thompson'};
+const guns={engineer:'garand',mg:'thompson',rifle:'garand',rocket:'bazooka',assault:'thompson'};
 export function stride(g){
  let p=g.attributes.position;
  const target=sign=>{
@@ -143,9 +143,19 @@ export async function readyAssets(){
   }
  })
 }
+function beltGun(p){
+ const kit=group();
+ cyl(kit,0,.001,-.84,.026,.62,metal,'steel',16,1,PI/2);
+ for(let i=0;i<11;i++)cyl(kit,0,0,-.61-.036*i,.032,.014,0x262922,'steel',12,1,PI/2);
+ for(const k of [-1,1])bar(kit,V(0,-.02,-.89),V(k*.09,-.11,-.59),.008,metal,'steel');
+ box(kit,-.091,-.073,-.42,.12,.142,.16,olive,'steel');
+ for(let j=0;j<8;j++)cyl(kit,-.037-j*.014,.016-Math.pow(j*.021,2),-.417,.007,.075,0xc79446,'steel',8,1,PI/2);
+ p.add(bake(kit))
+}
 export function soldier(side,kind){
  const p=group(),body=infantryBody(art,side),gun=kind==='sniper'?marksman():art[guns[kind]].clone();p.add(body,gun);
  if(kind!=='sniper')gun.traverse(m=>{if(m.isMesh)gunFinish(m,kind)});
+ if(kind==='mg')beltGun(gun);
  gun.position.set(.095,1.427,-.196);
  if(kind==='rocket')gun.position.set(.117,1.517,-.109);
  fieldKit(p,side,kind);
@@ -204,6 +214,7 @@ function openSight(mesh,kind){
  pos.needsUpdate=true
 }
 export function weapon(kind){
+ if(kind==='mg'){const w=weapon('assault');beltGun(w);return w}
  let p=group(),hands=group();
  if(kind==='sniper'){p.add(marksman(true));return p}
  if(kind==='tank'){

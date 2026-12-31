@@ -1,8 +1,11 @@
 import {emplaced} from './ridge.js';
-import {clamp,army,command,travel,spec,posture,shoot,dist,ground,eye} from './sim.js';
+import {fly,clamp,army,command,travel,spec,posture,shoot,dist,ground,eye} from './sim.js';
 
 export const damp=(a,b,rate,dt)=>b+(a-b)*Math.exp(-rate*dt);
 const modes={
+ mg:{raise:8,up:.018,side:.012,bloom:.77},
+ engineer:{raise:16,up:.024,side:.009,bloom:.75},
+ plane:{raise:9,up:0,side:0,bloom:.12},
  sniper:{raise:6.5,up:.049,side:.012,bloom:1.23},
  rifle:{raise:15,up:.033,side:.009,bloom:.85},
  assault:{raise:19,up:.013,side:.006,bloom:.61},
@@ -30,6 +33,7 @@ export function look(f,u,dx,dy){
  let k=.00212*(f.sensitivity??1)*(1-f.ads*(u.kind==='sniper'?.824:u.kind==='tank'?.68:.49))*(u.kind==='tank'?.8:1);
  if(u.kind==='sniper')k*=1-f.ads*(1-4/(f.zoom||4));
  u.angle+=dx*k;u.pitch=clamp(u.pitch-dy*k,u.kind==='tank'?-.36:-1.32,u.kind==='tank'?.47:1.3);
+ if(u.kind==='plane')u.pitch=clamp(u.pitch,-.96,.24);
  f.swayX=clamp(f.swayX-dx*k*.19,-.047,.047);f.swayY=clamp(f.swayY+dy*k*.16,-.042,.042)
 }
 export function aimAngles(f,u){return [u.angle+f.drift+f.breathYaw,u.pitch+f.rise+f.breath]}
@@ -64,6 +68,18 @@ export function recoil(f,u,mg=false){
  return true
 }
 export function drive(s,f,u,keys,dt){
+ if(u.kind==='plane'){
+  u.angle+=(+keys.has('KeyD')-keys.has('KeyA'))*1.6*dt;
+  u.pitch=clamp(u.pitch,-.96,.24);
+  const speed=keys.has('KeyS')?18:keys.has('KeyW')?38:spec.plane.speed;
+  fly(s,u,dt,speed);
+  f.ads=damp(f.ads,+f.aim,9,dt);f.tilt=damp(f.tilt,-.31*Math.sin(u.angle-u.hull),8,dt);
+  f.kick*=Math.exp(-15*dt);f.shake*=Math.exp(-13*dt);f.shock*=Math.exp(-7*dt);
+  if(!s.client&&(f.held||f.trigger>0)){
+   if(fire(s,f,u))f.trigger=0;else f.trigger=Math.max(0,f.trigger-dt)
+  }
+  return
+ }
  if(u.climb){f.travelX=f.travelZ=f.ads=0;return}
  const held=k=>keys.has(k),tank=u.kind==='tank'||u.kind==='transport',lat=u.kind==='transport'?0:+held('KeyD')-held('KeyA'),forward=+held('KeyW')-held('KeyS');
  let shift=held('ShiftLeft')||held('ShiftRight'),blocked=f.frag||u.vault>0||u.swing>0||f.throwTime>.1;
