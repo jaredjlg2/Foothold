@@ -1,3 +1,4 @@
+import {boardTeam,unload,embark,canEmbark} from './transport.js';
 import {isFFA} from './frontiers.js';
 import {inRange} from './transfer.js';
 import {Scorebook} from './score.js';
@@ -103,7 +104,21 @@ export class Match{
    let next=available(s,k).find(a=>a.id===m.unit);
    if(!next)return 'Unit already occupied or lost';
    if(u&&!inRange(u,next))return 'Unit out of switching range';
+   if(m.board===true){
+    if(!u||!canEmbark(s,u,next))return 'Move closer to an available truck';
+    this.claim(p,next);embark(s,u,next);s.men=s.men.filter(a=>a!==u);return
+   }
    this.claim(p,next);return
+  }
+  if(m.op==='board'||m.op==='unload'){
+   const truck=s.men.find(a=>a.id===m.truck&&a.kind==='transport'&&a.hp>0&&a.side===k);
+   if(!truck)return 'Choose a friendly truck';
+   if(m.op==='unload'){
+    if(truck.pilot&&truck!==u)return 'Driver controls unloading';
+    return unload(s,truck)
+   }
+   if(Array.isArray(m.ids)&&m.ids.length<=s.limit)return boardTeam(s,k,truck,available(s,k).filter(a=>m.ids.includes(a.id)),p.id);
+   return
   }
   if(m.op==='garrison'&&Array.isArray(m.ids)&&m.ids.length<=30&&validPoint(s,m)){
    return garrison(s,k,available(s,k).filter(a=>m.ids.includes(a.id)),m,p.id)

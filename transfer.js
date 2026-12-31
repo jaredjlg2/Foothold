@@ -1,3 +1,5 @@
+import {loadCount,seats} from './transport.js';
+const payload=a=>a.kind==='transport'?loadCount(a)+'/'+seats+' aboard':a.ammo+' rounds';
 import {army,dist,eye,sight,spec} from './sim.js';
 import {feet} from './ridge-physics.js';
 
@@ -58,7 +60,7 @@ export function hint(c,t){
  const px=Math.max(116,Math.min(innerWidth-116,x)),py=Math.max(24,y-r*.4-20);
  c.fillStyle='#0c1922ed';c.fillRect(px-112,py-14,224,28);
  c.fillStyle='#a7e6ff';c.font='bold 14px Arial';c.textAlign='center';
- c.fillText('Q   '+spec[a.kind].name+'   '+hp(a)+'   ·   '+a.ammo+' rounds',px,py+5);
+ c.fillText('Q   '+spec[a.kind].name+'   '+hp(a)+'   ·   '+payload(a),px,py+5);
  c.restore()
 }
 export function drawRoster(c,w,u){
@@ -74,7 +76,7 @@ export function drawRoster(c,w,u){
  label((w.squad>=0?'SQUAD '+(w.squad+1)+'   ·   ':'TAKE CONTROL  ')+(Math.floor(Math.max(0,w.index)/8)+1)+' / '+Math.ceil(w.list.length/8),-75,'#e4c382',14);
  label(a?spec[a.kind].name:'Select a unit',-37,'#fff9e7',23);
  label(a?spec[a.kind].gun:'Move mouse or scroll',-9,'#bce4ef');
- label(a?hp(a)+' HP   ·   '+a.ammo+' rounds   ·   '+Math.round(dist(a,u))+' m':'',16,'#e2eadb');
+ label(a?hp(a)+' HP   ·   '+payload(a)+'   ·   '+Math.round(dist(a,u))+' m':'',16,'#e2eadb');
  label(a?'Release Q to switch':'Release Q to cancel',61,'#f4ddaa');
  label('Scroll roster · RMB cancels',84,'#b4c5c5',12);
  for(let i=0;i<n;i++){

@@ -1,3 +1,4 @@
+import {vehicle,boarding,unload,aboardCount} from './transport.js';
 import {isFFA,arenaTerrain} from './frontiers.js';
 import {landscape,paceAt,terrainAt,concealment,hiddenByGrass} from './biomes.js';
 import {prepare,TOWER_LIMIT,towerLoad,roomAt,roomHit,ladderNear,climbStep,touchesPanel} from './interiors.js';
@@ -23,6 +24,7 @@ export const spec={
  rifle:{name:'Rifleman',gun:'M1 Garand',price:46,fuel:0,hp:100,speed:4.7,r:.39,range:51,damage:47,delay:.23,clip:8,reload:1.95,time:5,from:'hq',tip:'Long-range infantry. Fight from cover and screen your anti-tank team.'},
  assault:{name:'Assault',gun:'M1A1 Thompson',price:65,fuel:0,hp:118,speed:5.1,r:.4,range:26,damage:24,delay:.094,clip:30,reload:2.2,time:6,from:'barracks',tip:'Close-range specialist. Cross open ground under smoke, then rush rifles.'},
  rocket:{name:'Anti-tank',gun:'M1 Bazooka',price:82,fuel:9,hp:100,speed:4.15,r:.42,range:57,damage:205,delay:.6,clip:1,reload:3.45,time:9,from:'barracks',tip:'Ambush vehicles from cover. Aim for the rear. Reloads slowly.'},
+ transport:{name:'Transport',gun:'Unarmed truck',price:135,fuel:35,hp:210,speed:12,r:1.65,range:0,damage:0,delay:1,clip:0,reload:0,time:12,from:'barracks',tip:'Carries 5 infantry. Select troops and right-click this truck to board. U unloads. Unarmed and vulnerable to rifle fire. Limit 2.'},
  tank:{name:'Medium tank',gun:'M4 Sherman · 75 mm',price:240,fuel:85,hp:490,speed:6.7,r:1.73,range:77,damage:171,delay:.6,clip:1,reload:3.95,time:22,from:'motor',tip:'Strong front armor. Use infantry to guard its flanks. Repair near HQ.'},
  hq:{name:'Headquarters',hp:1650,w:10,d:8,h:5,building:true},
  supply:{name:'Supply depot',hp:445,w:6,d:5,h:3.1,price:90,fuel:0,building:true,time:8,tip:'+2 supplies and +0.3 fuel per second. Two per side.'},
@@ -60,7 +62,7 @@ export function equip(s,k,selected,kind){
 export const TICKETS=720;
 export const ARTILLERY=false;
 export const support=ARTILLERY?['smoke','research','ap','skirts','barrage']:['smoke','ap','skirts'];
-export const units=['rifle','assault','rocket','tank','sniper'],buildings=['barracks','supply','motor','bunker','tower'];
+export const units=['rifle','assault','rocket','tank','sniper','transport'],buildings=['barracks','supply','motor','bunker','tower'];
 export const inside=(x,z,o,pad=0)=>Math.abs(x-o.x)<o.w/2+pad&&Math.abs(z-o.z)<o.d/2+pad;
 function gap(x,z,o){return Math.hypot(Math.max(0,Math.abs(x-o.x)-o.w/2),Math.max(0,Math.abs(z-o.z)-o.d/2))}
 export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occupied=null,tanks=true){
@@ -136,12 +138,13 @@ export function reason(s,k,type){
  }
  if(type==='barrage'){if(!side.radio)return 'Research Field radio';if(side.cool>0)return 'Ready in '+Math.ceil(side.cool)+'s'}
  if(type==='supply'&&bases(s,k,type).length>=2)return 'Depot limit reached';
+ if(type==='transport'&&army(s,k).filter(u=>u.kind===type).length+bs.reduce((n,b)=>n+b.queue.filter(q=>q.kind===type).length,0)>=2)return 'Two transports per team';
  if(type==='sniper'&&army(s,k).filter(u=>u.kind==='sniper').length+bs.reduce((n,b)=>n+b.queue.filter(q=>q.kind==='sniper').length,0)>=2)return 'Two snipers per team';
  if(a.from){
   let pool=ready(s,k,a.from);
   if(!pool.length)return 'Requires '+spec[a.from].name;
   if(pool.every(b=>b.queue.length>=4))return 'Production queue full';
-  if(!a.tech&&army(s,k).length+bs.reduce((n,b)=>n+b.queue.filter(q=>!spec[q.kind].tech).length,0)>=s.limit)return 'Company at capacity'
+  if(!a.tech&&army(s,k).length+aboardCount(s,k)+bs.reduce((n,b)=>n+b.queue.filter(q=>!spec[q.kind].tech).length,0)>=s.limit)return 'Company at capacity'
  }
  if(side.sup<a.price)return 'Need '+Math.ceil(a.price-side.sup)+' supplies';
  if(side.fuel<a.fuel)return 'Need '+Math.ceil(a.fuel-side.fuel)+' fuel';
@@ -149,7 +152,7 @@ export function reason(s,k,type){
 }
 export const NEST_RADIUS=10;
 export const hasBuilder=(s,side,site)=>s.men.some(u=>
- u.side===side&&u.hp>0&&u.kind!=='tank'&&dist(u,site)<=NEST_RADIUS);
+ u.side===side&&u.hp>0&&!vehicle(u)&&dist(u,site)<=NEST_RADIUS);
 export function canPlace(s,k,type,x,z,facing=s.sides[k].facing??k*2){
  if(s.sides[k].out)return 'HQ destroyed · Spectating';
  if(type==='bunker'&&(!Number.isInteger(facing)||facing<0||facing>3))return 'Invalid MG facing';
@@ -211,7 +214,7 @@ function finish(s,b,q){
   const l=point?Math.min((b.w/2+r+.65)/Math.abs(dx),(b.d/2+r+.65)/Math.abs(dz))+i*.07:
    Math.max(b.w,b.d)/2+r+.5+i*.07;
   const x=b.x+dx*l,z=b.z+dz*l;
-  if(point&&s.rooms.some(room=>inside(x,z,room,r+.2)))continue;
+  if((point||q.kind==='transport')&&s.rooms.some(room=>inside(x,z,room,r+.2)))continue;
   if(Math.abs(x)>=s.X||Math.abs(z)>=s.Z||s.blocks.some(o=>inside(x,z,o,r+.2))||s.men.some(u=>dist({x,z},u)<u.r+r))continue;
   if(!point){exit={x,z};break}
   // A physically empty gap may still be a dead end for a tank. Check a
@@ -258,7 +261,7 @@ function nextLeg(u){
 export function order(s,u,x,z,target=null,move=false,append=false){
  if(u.hp<=0||u.building)return;
  dismiss(u);
- if(s.ridge&&u.kind==='tank'&&!target&&bay(x,z)){
+ if(s.ridge&&vehicle(u)&&!target&&bay(x,z)){
   // Armor covers the nearest entrance instead of trying to fit through a trench.
   const gate=s.tankGates.reduce((a,b)=>dist(b,u)+dist(b,{x,z})<dist(a,u)+dist(a,{x,z})?b:a);
   const [i,j]=bay(gate.x,gate.z).ramp;x=gate.x+5*i;z=gate.z+5*j
@@ -284,16 +287,16 @@ export function travel(s,u,dx,dz){
  let ox=u.x,oz=u.z;
  const room=u.deck>0&&roomAt(s,u);
  const free=(x,z)=>room?inside(x,z,room,-.3-u.r):
-  (u.kind!=='tank'||!s.rooms.some(r=>inside(x,z,r,u.r)))&&canStep(s,u,x,z)&&!near(s,x,z).some(o=>!(u.deck>=DECK-.01&&o.kind==='partition')&&inside(x,z,o,u.r));
+  (!vehicle(u)||!s.rooms.some(r=>inside(x,z,r,u.r)))&&canStep(s,u,x,z)&&!near(s,x,z).some(o=>!(u.deck>=DECK-.01&&o.kind==='partition')&&inside(x,z,o,u.r));
  let x=clamp(ox+dx,-s.X,s.X),z=clamp(oz+dz,-s.Z,s.Z);
  if(free(x,oz))u.x=x;if(free(u.x,z))u.z=z;
  if(s.ridge&&!room)u.deck=levelAt(u.x,u.z,u.deck);
  let d=dist({x:ox,z:oz},u);if(d>.00001){u.walk+=d;u.moving=true;u.hull=Math.atan2(dx,-dz)}
  return d
 }
-export function eye(u){return u.building?1.55:u.kind==='tank'?2.42:(u.height??1.61)+(u.lift||0)}
+export function eye(u){return u.building?1.55:u.kind==='transport'?2.07:u.kind==='tank'?2.42:(u.height??1.61)+(u.lift||0)}
 export function posture(u,pose){
- if(u.kind==='tank'||u.vault>0||u.lift>0||!['stand','kneel','prone'].includes(pose))return false;
+ if(vehicle(u)||u.vault>0||u.lift>0||!['stand','kneel','prone'].includes(pose))return false;
  u.posture=pose;u.crouch=pose!=='stand';return true
 }
 export function garrison(s,side,selected,point,commander){
@@ -303,7 +306,7 @@ export function garrison(s,side,selected,point,commander){
  const pending=u=>u.hp>0&&!u.deck&&!u.climb&&u.order?.mission==='garrison'&&u.order.x===x&&u.order.z===z;
  const free=TOWER_LIMIT-towerLoad(s,room)-s.men.filter(pending).length;
  if(free<=0)return 'Tower full or all spots reserved';
- const group=selected.filter(u=>u.side===side&&u.hp>0&&!u.pilot&&u!==s.controlled&&!u.building&&u.kind!=='tank'&&!u.deck&&!u.climb&&!pending(u))
+ const group=selected.filter(u=>u.side===side&&u.hp>0&&!u.pilot&&u!==s.controlled&&!u.building&&!vehicle(u)&&!u.deck&&!u.climb&&!pending(u))
   .sort((a,b)=>dist(a,room.ladder)-dist(b,room.ladder)).slice(0,free);
  if(!group.length)return 'Select infantry on the ground';
  for(const u of group){
@@ -314,7 +317,7 @@ export function garrison(s,side,selected,point,commander){
  return 'Sent '+group.length+' to the tower'
 }
 export function jump(s,u){
- if(!u||u.climb||u.kind==='tank'||u.lift>0||u.vy>0||u.landing>0||u.vault>0||u.swing>0)return false;
+ if(!u||u.climb||vehicle(u)||u.lift>0||u.vy>0||u.landing>0||u.vault>0||u.swing>0)return false;
  if(u.posture==='prone')return posture(u,'kneel');
  posture(u,'stand');
  const ladder=ladderNear(s,u);
@@ -333,7 +336,7 @@ export function jump(s,u){
 export function closeTarget(s,u,controlled=true){
  let reach=controlled?(u.posture==='prone'?1.52:2.13):1.44,target=null;
  for(let v of s.men){
-  if(v.side===u.side||v.kind==='tank'||v.hp<=0)continue;
+  if(v.side===u.side||vehicle(v)||v.hp<=0)continue;
   let d=dist(u,v);if(d>reach||Math.cos(heading(u,v)-u.angle)<(controlled?.76:.65))continue;
   if(Math.abs(feet(s,u)+eye(u)-feet(s,v)-eye(v))>1.54)continue;
   if(near(s,u.x,u.z).some(o=>o.h>0&&rayBox(u.x,u.z,v.x-u.x,v.z-u.z,o)<1))continue;
@@ -342,7 +345,7 @@ export function closeTarget(s,u,controlled=true){
  return target
 }
 export function melee(s,u){
- if(!u||u.climb||u.hp<=0||u.kind==='tank'||u.swing>0||u.meleeWait>0||u.vault>0||s.over)return false;
+ if(!u||u.climb||u.hp<=0||vehicle(u)||u.swing>0||u.meleeWait>0||u.vault>0||s.over)return false;
  let own=!!u.pilot||s.controlled===u;
  s.scores.launched(s,u,u);
  u.knife=own;u.swing=u.swingTime=own?.62:.94;u.meleeWait=own?.66:1.24;u.struck=false;
@@ -350,7 +353,7 @@ export function melee(s,u){
 }
 function bodyTick(s,u,dt){
  u.landing=Math.max(0,u.landing-dt);u.fireAge+=dt;u.heat=Math.max(0,u.heat-dt*2.1);u.flinch=Math.max(0,u.flinch-dt);
- if(u.kind==='tank')return;
+ if(vehicle(u))return;
  if(u.posture==='prone'&&terrainAt(s,u)==='ford')posture(u,'kneel');
  let h=u.posture==='prone'?.49:u.posture==='kneel'?1.06:1.61;
  u.height+=clamp(h-u.height,-dt*3.5,dt*3.9);
@@ -373,7 +376,7 @@ function bodyTick(s,u,dt){
  }
 }
 export function smoke(s,u,x,z){
- if(!s.sides[u.side].smoke||u.smoke>0||u.kind==='tank'||u.hp<=0)return false;
+ if(!s.sides[u.side].smoke||u.smoke>0||vehicle(u)||u.hp<=0)return false;
  let k=Math.min(1,25/Math.max(.1,dist(u,{x,z})));
  s.smokes.push({x:u.x+(x-u.x)*k,z:u.z+(z-u.z)*k,t:11,r:7.8});u.smoke=32;u.suppressed=0;return true
 }
@@ -417,7 +420,8 @@ export function armorMultiplier(s,tank,attacker){
  return vs*(facing>.57?.7:facing<-.55?1.61:s.sides[tank.side].skirts?.72:1.11)
 }
 function hurt(s,v,amount,k,by,head=false,hand=false,attack){
- if(v.hp<=0||v.side===k)return;
+ if(v.hp<=0||v.aboard||v.side===k)return;
+ if(v.kind==='transport'&&!attack?.sniperRound&&by&&['rifle','assault','sniper'].includes(by.kind)&&!attack?.arc)amount*=.58;
  if(!hand&&!attack?.sniperRound&&!v.building&&v.kind!=='tank'&&!by?.pilot&&by!==s.controlled&&cover(s,v))amount*=.58;
  if(v.kind==='tank'){
   if(attack?.kit==='atKit'){
@@ -458,7 +462,7 @@ function hurt(s,v,amount,k,by,head=false,hand=false,attack){
   }
   combatCredit(s,v,by);
   if(by&&!by.building&&by.hp>0){by.kills++;if(by.kills===3)message(s,by.side,'Veteran '+spec[by.kind].name+'  /  Faster reloads')}
-  s.events.push({type:'dead',fall:v.fall,u:v,x:v.x,z:v.z,heavy:v.building||v.kind==='tank'});
+  s.events.push({type:'dead',fall:v.fall,u:v,x:v.x,z:v.z,heavy:v.building||vehicle(v)});
   if(!v.building){s.sides[k].kills++;s.sides[v.side].lost++}
   else{refresh(s);message(s,v.side,spec[v.kind].name+' lost')}
   if(v.kind==='hq'){
@@ -556,7 +560,7 @@ export function trace(s,u,yaw,pitch,maxDist=185,origin=u){
     if(t<d&&h>=-.02&&h<=.4-.036*j){d=t;head=false;result=o}
    }
   }
-  let x=o.x-origin.x,z=o.z-origin.z,along=dx*x+dz*z,off=Math.abs(dx*z-dz*x),tank=o.kind==='tank';
+  let x=o.x-origin.x,z=o.z-origin.z,along=dx*x+dz*z,off=Math.abs(dx*z-dz*x),tank=vehicle(o);
   if(along<.06||along-o.r>d||off>(tank?1.83:.48))continue;
   let t=Math.max(.04,along-Math.sqrt(Math.max(0,o.r*o.r-off*off))*.8);
   if(t>=d)continue;
@@ -626,6 +630,7 @@ function flight(s,dt){
  }
 }
 export function shoot(s,u,yaw,pitch,ads=false,coax=false){
+ if(u.kind==='transport'||u.aboard)return false;
  let a=spec[u.kind],mg=coax&&(u.kind==='tank'||emplaced(s,u)),heavy=!mg&&(u.kind==='rocket'||u.kind==='tank');
  if(u.climb||u.hp<=0||s.over||u.swing>0||u.vault>0||(!mg&&(u.cd>0||u.reload>0||u.ammo===0))||(mg&&u.coax>0))return false;
  if(mg)u.coax=.092+clamp(u.coax,-.019,0);
@@ -682,7 +687,7 @@ export function grenadePath(s,u,yaw,pitch){
  return g
 }
 export function grenade(s,u,yaw,pitch){
- if(u.climb||u.kind==='tank'||u.grenade>0||u.hp<=0||u.swing>0||u.vault>0||u.reload>0||s.over)return false;
+ if(u.climb||vehicle(u)||u.grenade>0||u.hp<=0||u.swing>0||u.vault>0||u.reload>0||s.over)return false;
  let g=grenadePath(s,u,yaw,pitch);if(dist(g,u)<.55)return false;
  s.scores.launched(s,g,u);u.grenade=u.kit==='atKit'?16:u.kit==='fragKit'?8:12;s.shells.push(g);return true
 }
@@ -698,7 +703,7 @@ function acquire(s,u){
  const support=u.task?.role==='support',mark=support?u.task.mark:null;
  const range=engagementRange(s,u);let best=Infinity,v=null;
  for(let o of [...s.men,...s.bases]){
-  if(o.hp<=0||o.side===u.side||o.building&&(u.post||u.order?.mission==='defend'))continue;
+  if(o.hp<=0||o.aboard||o.side===u.side||o.building&&(u.post||u.order?.mission==='defend'))continue;
   let d=dist(u,o);
   if(d>range+(o.building?o.w*.32:0)&&!(d<=counterRange(u)&&returningFire(s,u,o)))continue;
   if(u.kind==='sniper'&&o.building)continue;
@@ -826,7 +831,7 @@ function autoFire(s,u,v,d){
  else if(hit)hurt(s,v,(b?16:precise?57:a.damage*.61)*(v.kind==='tank'?.009:v.building?.19:1),u.side,u);
 }
 export function vault(s,u){
- if(!u||u.kind==='tank'||u.vault>0||u.swing>0||u.lift>0||u.vy>0)return false;
+ if(!u||vehicle(u)||u.vault>0||u.swing>0||u.lift>0||u.vy>0)return false;
  if(u.deck>0||u.climb)return false;
  let dx=Math.sin(u.angle),dz=-Math.cos(u.angle),d=Infinity,lip=null;
  for(let o of s.props){
@@ -899,7 +904,7 @@ function guardArea(s,u,anchor,v,dt){
   }
   if(!step||p.stuck>1.5){p.x=u.x;p.z=u.z;moving=false}
  }
- if(u.kind!=='tank'){
+ if(!vehicle(u)){
   const peek=threat&&!u.reload&&u.cd<.23&&!sight(s,{...u,height:1.06},threat);
   u.ducking=!moving&&!peek;
   posture(u,u.ducking?'kneel':'stand')
@@ -910,6 +915,7 @@ function updateBot(s,u,dt){
  if(u.swing>0||u.flinch>.1)return;
  if(u.task)guide(s,u,dt);
  let leg=u.order;
+ if(leg?.board&&boarding(s,u,leg))return;
  if(leg?.mission==='garrison'){
   const room=roomAt(s,leg);
   if(!room?.tower||room.owner&&room.owner.side!==u.side||u.deck){nextLeg(u);return}
@@ -951,10 +957,11 @@ function updateBot(s,u,dt){
  }
  leg=u.order;
  // An attack-move waypoint on a flag should finish the capture, even with a fast tank.
- const securing=leg?.capture&&leg.next?.length&&leg.capture.owner!==u.side&&
+ const securing=u.kind!=='transport'&&leg?.capture&&leg.next?.length&&leg.capture.owner!==u.side&&
   !leg.capture.contested&&!u.deck&&dist(u,leg.capture)<CAP-.2&&dist(u,leg)<2.2;
  if(leg&&leg.mission!=='defend'&&!u.task&&!securing&&!hunting(leg)&&leg.mission!=='escort'&&leg.mission!=='retreat'&&(leg.target?.hp<=0||!u.deck&&!leg.target&&dist(u,leg)<(leg.next?.length?2.2:.58)))nextLeg(u);
  u.scan-=dt;u.repath-=dt;
+ if(u.kind==='transport'){u.aim=null;u.scan=1}
  if(u.scan<=0){
   const last=u.aim;
   u.scan=.17+s.random()*.105;
@@ -974,7 +981,7 @@ function updateBot(s,u,dt){
   posture(u,u.ducking?'kneel':'stand')
  }else if(local){
   if(guardArea(s,u,anchor,v,dt)&&leg?.next?.length){nextLeg(u);return}
- }else if(!defending&&!(u.deck&&roomAt(s,u)?.tower)&&maneuver(s,u,v,dt))return;
+ }else if(u.kind!=='transport'&&!defending&&!(u.deck&&roomAt(s,u)?.tower)&&maneuver(s,u,v,dt))return;
  if(local&&v?.building)v=null;
  if(v&&v.hp>0&&!obscured(s,u,v)){
   let d=dist(u,v);u.angle=heading(u,v);u.pitch=Math.atan2(feet(s,v)+(v.building?1.5:eye(v)*.78)-feet(s,u)-eye(u),d);
@@ -1000,6 +1007,7 @@ function updateBot(s,u,dt){
  if(ladder&&ladderNear(s,u)){jump(s,u);return}
  let p=ladder||(s.ridge&&u.deck>0?stairsOut(u):u.path[0]);
  if(!p){
+  if(o.board){u.repath=Math.min(u.repath,.4);return}
   if(!u.task&&!o.target&&(dist(u,o)<3.5||o.next?.length&&(u.blockedTime=(u.blockedTime||0)+dt)>2))nextLeg(u);
   return
  }
@@ -1236,7 +1244,7 @@ export function victory(s,dt){
 function economy(s,dt){
  for(let p of s.points){
   let k=-1,n=0;p.contested=false;
-  for(const u of s.men)if(u.hp>0&&(u.x-p.x)**2+(u.z-p.z)**2<CAP*CAP){
+  for(const u of s.men)if(u.hp>0&&u.kind!=='transport'&&(u.x-p.x)**2+(u.z-p.z)**2<CAP*CAP){
    if(k!==-1&&k!==u.side){p.contested=true;break}
    k=u.side;n++
   }
@@ -1255,7 +1263,7 @@ function economy(s,dt){
    }
    if(Math.abs(p.value)>=1&&p.owner!==k){
     p.owner=k;
-    s.scores.capture(k,s.men.filter(u=>u.side===k&&u.hp>0&&dist(u,p)<CAP));
+    s.scores.capture(k,s.men.filter(u=>u.side===k&&u.hp>0&&u.kind!=='transport'&&dist(u,p)<CAP));
     if(!k)s.captures++;
     if(s.teamCaptures)s.teamCaptures[k]++;
     let present=s.online?s.men.some(a=>a.side===k&&a.pilot&&a.hp>0&&dist(a,p)<CAP):!k&&s.controlled?.hp>0&&dist(s.controlled,p)<CAP;
@@ -1339,5 +1347,6 @@ export function tick(s,dt,control){
    a.hull=ah;b.hull=bh
   }
  }
- s.men=s.men.filter(u=>u.hp>0);s.bases=s.bases.filter(b=>b.hp>0||!s.ffa&&b.kind==='hq')
+ for(const t of s.men)if(t.kind==='transport'&&t.hp<=0&&!s.sides[t.side].out)unload(s,t,true);
+ s.men=s.men.filter(u=>u.hp>0&&!u.aboard);s.bases=s.bases.filter(b=>b.hp>0||!s.ffa&&b.kind==='hq')
 }

@@ -80,6 +80,25 @@ export function lorry(p,o){
   const point=a=>[-.48+.205*Math.cos(a),1.78+.134*Math.sin(a),-.865-.15*Math.sin(a)];
   rod(point(i*PI/6),point((i+1)*PI/6),.021,soot)
  }
+ if(o.transport){
+  const cloth=o.side?0x826958:0x64704e;
+  plate(0,1.16,1.4,2.21,.19,2.67,paint);
+  box(p,0,1.95,1.41,2.19,1.34,2.63,cloth,'cloth');
+  for(const k of [-1,1]){
+   box(p,k*.55,2.77,1.41,1.16,.13,2.72,cloth,'cloth',0,0,-k*.28);
+   for(let i=0;i<3;i++)box(p,k*1.1,1.4+i*.19,1.41,.08,.16,2.66,paint,'wood');
+   for(const z of [.18,1.44,2.65]){
+    plate(k*1.12,1.98,z,.05,1.3,.072,soot);
+    box(p,k*.55,2.84,z,1.15,.043,.071,soot,'body',0,0,-k*.28)
+   }
+   for(const z of [.08,2.74])box(p,k*.49,2.68,z,1,.38,.045,cloth,'cloth');
+   plate(k*.84,1.04,2.75,.19,.12,.06,0xe75432);
+   plate(k*.86,1.61,-2.54,.2,.17,.04,0xffecad)
+  }
+  plate(0,2.03,2.755,1.58,1.09,.05,soot);
+  for(let i=0;i<3;i++)box(p,0,1.33+i*.17,2.79,2.18,.15,.09,paint,'wood');
+  return
+ }
  // Split slats, scorched cargo and twisted canvas hoops.
  plate(0,1.184,1.419,2.206,.158,2.656,soot);
  for(let i=-4;i<=4;i++)box(p,i*.233,1.286,1.431,.224,.067,2.593,i%3?0x3a2c22:ash,'wood');

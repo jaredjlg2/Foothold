@@ -72,7 +72,9 @@ function canHit(u,t){
 
 // Use the same validated order path as right-click, including online and queued orders.
 export function issueCommand(s,selected,action,append=false,focus=null){
- const troops=selectable(s).filter(u=>selected.includes(u));
+ const group=selectable(s).filter(u=>selected.includes(u));
+ const troops=['halt','retreat','escort'].includes(action)?group:group.filter(u=>u.kind!=='transport');
+ if(group.length&&!troops.length)return {message:'Unload infantry to fight or capture'};
  if(!troops.length)return {message:'Select unoccupied troops first'};
  if(action==='halt'){
   sendTeam(s,troops,null,{halt:true});

@@ -65,7 +65,7 @@ export function recoil(f,u,mg=false){
 }
 export function drive(s,f,u,keys,dt){
  if(u.climb){f.travelX=f.travelZ=f.ads=0;return}
- const held=k=>keys.has(k),tank=u.kind==='tank',lat=+held('KeyD')-held('KeyA'),forward=+held('KeyW')-held('KeyS');
+ const held=k=>keys.has(k),tank=u.kind==='tank'||u.kind==='transport',lat=u.kind==='transport'?0:+held('KeyD')-held('KeyA'),forward=+held('KeyW')-held('KeyS');
  let shift=held('ShiftLeft')||held('ShiftRight'),blocked=f.frag||u.vault>0||u.swing>0||f.throwTime>.1;
  f.run=!tank&&shift&&forward>0&&!f.aim&&!f.held&&!blocked&&!u.crouch&&!u.reload&&u.suppressed<=0&&f.trigger<=0;
  f.sprint=damp(f.sprint,+f.run,f.run?8.7:f.held||f.aim?18:12,dt);
@@ -73,7 +73,7 @@ export function drive(s,f,u,keys,dt){
  const marksman=u.kind==='sniper'&&!emplaced(s,u);
  const prev=f.boltAge;f.boltAge+=dt;
  if(marksman&&prev<.61&&f.boltAge>=.61)f.eject=true;
- let raising=f.aim&&!u.reload&&!blocked&&!f.run;
+ let raising=u.kind!=='transport'&&f.aim&&!u.reload&&!blocked&&!f.run;
  if(marksman&&f.boltAge>.23&&f.boltAge<1.07)raising=false;
  f.ads=damp(f.ads,raising?1-f.sprint*.52:0,raising?modes[u.kind].raise:20,dt);
  if(marksman){

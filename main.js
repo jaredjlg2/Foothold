@@ -1,3 +1,4 @@
+import {vehicle,boardTeam,loadCount,seats,unload,canEmbark,embark,aboardCount} from './transport.js';
 import {setupAtlas,previewField} from './atlas.js';
 import {arenas,isFFA,arenaPlan} from './frontiers.js';
 import {terrainAt,concealment} from './biomes.js';
@@ -39,6 +40,7 @@ const icons={
  rifle:'M2 20l8-8 3 1L27 2l2 2-9 9 1 2-4 3-3-1-8 7z',
  assault:'M1 9h9V6h13v2h8v3h-8v9h-4v-8h-5l-2 7H8l1-7-8 3z',
  rocket:'M1 18L26 3l3 5L5 23zm11-3 4-3 3 6-4 2z',
+ transport:'M1 5h18v12H1zm19 3h6l5 5v4H20zm2 2v3h6l-3-3zM4 19a3 3 0 1 0 6 0 3 3 0 0 0-6 0m17 0a3 3 0 1 0 6 0 3 3 0 0 0-6 0',
  tank:'M3 14h24l4 3-4 5H5l-5-5zm3-2 3-6h10l3 2h10v3H18v1z',
  barracks:'M1 19L11 5h10l10 14H15l-4-8-4 8zm17-2h10L20 7h-8z',
  supply:'M2 5h28v16H2z M6 8l10 6 10-6H6zm0 10h20l-10-4z',
@@ -203,6 +205,13 @@ function direct(action,append=false,target=null){
  toast(result.message)
 }
 for(const b of document.querySelectorAll('[data-direct]'))b.onclick=e=>{direct(b.dataset.direct,e.shiftKey);b.blur()};
+function nearbyTruck(u){
+ return army(s,u.side).filter(t=>!t.pilot&&canEmbark(s,u,t)).sort((a,b)=>dist(a,u)-dist(b,u))[0]
+}
+function transportOrder(t,board,group){
+ if(s.client)net.send(board?'board':'unload',{truck:t.id,ids:group?.map(a=>a.id)});
+ else toast(board?boardTeam(s,0,t,group):unload(s,t))
+}
 function enter(u,request=true,sync=false){
  if((f.screen!=='battle'&&!sync)||!u||u.building||u.side||u.hp<=0)return;
  if(s.client&&!sync){
@@ -457,6 +466,9 @@ function onDown(e){
   let target=board.fast?null:pickUnit(x,y,1);
   if(!target&&f.selected.length&&!e.shiftKey){
    const site=pickUnit(x,y,0);
+   if(site?.kind==='transport'&&f.selected.some(a=>!vehicle(a))){
+    transportOrder(site,true,f.selected);select([site]);return
+   }
    const tower=s.rooms.find(r=>{
     if(!r.tower||r.owner?.side)return false;
     const deck=v.project(r.x,r.base+r.top,r.z);
@@ -748,6 +760,19 @@ function keydown(e){
  if(e.code==='Tab'||e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
  if(e.repeat)return;keys.add(e.code);
  let u=s.controlled;
+ if(!fieldMap.overview&&!f.wheel&&['KeyJ','KeyU'].includes(e.code)){
+  if(u&&!vehicle(u)&&e.code==='KeyJ'){
+   const truck=nearbyTruck(u);
+   if(!truck)return toast('Move within 4.8 m of an available truck');
+   if(s.client)net.take(truck,true);
+   else{enter(truck);embark(s,u,truck);s.men=s.men.filter(a=>a!==u)}
+   return
+  }
+  const trucks=(u?[u]:f.selected).filter(t=>t.kind==='transport');
+  if(!trucks.length)return toast('Select a transport truck');
+  for(const t of trucks)transportOrder(t,e.code==='KeyJ',army(s,0).filter(a=>dist(t,a)<=9&&!vehicle(a)&&!a.pilot));
+  return
+ }
  if(!u&&['KeyO','KeyB'].includes(e.code)){
   $(e.code==='KeyO'?'foldOrders':'foldDock').click();return
  }
@@ -813,7 +838,7 @@ function keydown(e){
   if(!s.sides[0].smoke){toast('Research the smoke kit at the barracks');return}
   let p=u?trace(s,u,...aimAngles(f,u),26):v.pick(pointer.x,pointer.y);
   if(!p)return;
-  let group=(u?[u]:f.selected).filter(a=>a.kind!=='tank').sort((a,b)=>dist(a,p)-dist(b,p));
+  let group=(u?[u]:f.selected).filter(a=>!vehicle(a)).sort((a,b)=>dist(a,p)-dist(b,p));
   let soldier=group.find(a=>a.smoke<=0);
   if(!soldier)toast(group.length?'Smoke ready in '+Math.ceil(Math.min(...group.map(a=>a.smoke)))+'s':'Select infantry to throw smoke');
   else if(s.client){net.send('smoke',{soldier:soldier.id,x:p.x,z:p.z});if(u){f.tossedFrag=false;f.throwTime=.48}}
@@ -831,7 +856,7 @@ function keydown(e){
    if(s.client){net.send('pose',{unit:u.id,pose:u.posture===pose?'stand':pose});return}
    if(posture(u,u.posture===pose?'stand':pose))s.events.push({type:'gear',from:u})
   }
-  if(e.code==='KeyG'&&u.kind!=='tank'&&f.throwTime<=.1&&u.grenade<=0&&u.swing<=0&&u.vault<=0&&u.reload<=0){
+  if(e.code==='KeyG'&&!vehicle(u)&&f.throwTime<=.1&&u.grenade<=0&&u.swing<=0&&u.vault<=0&&u.reload<=0){
    f.frag=u;f.tossedFrag=false;sound.play('release',.32,1.29);f.held=f.run=f.aim=false;f.trigger=0
   }
   if(e.code==='KeyT'){if(s.client)net.send('rally',{unit:u.id});else toast(rally(s));sound.click()}
@@ -1015,7 +1040,11 @@ function tactical(){
    let color=sel?'#b2e2ff':u.side?'#863b2f':'#25516b';
    c.fillStyle=color;c.strokeStyle=sel?'white':col;c.lineWidth=1.2;c.beginPath();c.moveTo(x-11,y-9);c.lineTo(x+11,y-9);c.lineTo(x+11,y+4);c.lineTo(x,y+10);c.lineTo(x-11,y+4);c.closePath();c.fill();c.stroke();
    let ink=sel?'#122631':'#fff4e2';
-   if(tank){c.fillStyle=ink;c.fillRect(x-7,y-1,14,4);c.fillRect(x-4,y-4,8,3);c.fillRect(x,y-5,10,2)}
+   if(u.kind==='transport'){
+    c.fillStyle=ink;c.fillRect(x-8,y-6,10,6);c.fillRect(x+3,y-4,5,4);
+    for(const dx of [-5,5])circle(c,x+dx,y+2,2,ink,0);
+    if(!u.side)label('TRUCK  '+loadCount(u)+'/'+seats,x,y-23,'#ffdc94')
+   }else if(tank){c.fillStyle=ink;c.fillRect(x-7,y-1,14,4);c.fillRect(x-4,y-4,8,3);c.fillRect(x,y-5,10,2)}
    else{
     line(c,x-5,y+3,x+5,y-5,ink,2);
     if(u.kind==='assault')line(c,x+5,y+3,x-5,y-5,ink,2);
@@ -1122,7 +1151,7 @@ function field(u){
  if(scout)glass(c,s,f,u,w,h);
  markers(c,s,v,u,scout&&f.ads>.7);
  if(f.ads>=.77&&!tank&&!scout)circle(c,x,y,1.52,'#ffe9bc',0);
- if(f.ads<(scout?.52:.77)&&!tank&&(!scout||f.boltAge>1.25)&&!f.frag&&!f.run&&!u.swing&&!u.reload&&!u.vault){
+ if(f.ads<(scout?.52:.77)&&!vehicle(u)&&(!scout||f.boltAge>1.25)&&!f.frag&&!f.run&&!u.swing&&!u.reload&&!u.vault){
   let t=clamp(spreadFor(u,false)*h*.65,4,39)+f.kick*7;
   for(let i=0;i<4;i++){
    let k=Math.cos(i*PI/2),j=Math.sin(i*PI/2);
@@ -1144,13 +1173,14 @@ function field(u){
   circle(c,x,y+42,13,'#191a18c2',4);circle(c,x,y+42,13,'#f6e4b9',3,-PI/2,-PI/2+reloadPhase(u)*PI*2)
  }
  if(!fieldMap.overview&&f.incomingHits.length)drawHits(c,f,aimAngles(f,u)[0],x,y);
- const state=tank?'':u.climb?'CLIMBING':u.vault>0?'VAULT':u.lift>0?'AIRBORNE':u.posture==='prone'?(u.moving?'CRAWL':'PRONE'):u.crouch?'KNEEL':f.run?'SPRINT':'STAND';
+ const state=u.kind==='transport'?'DRIVER':tank?'':u.climb?'CLIMBING':u.vault>0?'VAULT':u.lift>0?'AIRBORNE':u.posture==='prone'?(u.moving?'CRAWL':'PRONE'):u.crouch?'KNEEL':f.run?'SPRINT':'STAND';
  const mg=emplaced(s,u);
  if(!tank&&f.ads<.4&&!f.frag&&!fieldMap.overview&&!active(f.wheel)){
   let tip='';
   const room=roomAt(s,u);
   if(u.climb)tip='ON LADDER';
-  else if(room?.tower&&u.kind!=='tank'){
+  else if(!vehicle(u)&&nearbyTruck(u))tip='J   /   Board transport';
+  else if(room?.tower&&!vehicle(u)){
    const n=towerLoad(s,room);
    tip=(ladderNear(s,u)?u.deck?'SPACE   /   Descend':n>=TOWER_LIMIT?'TOWER FULL':'SPACE   /   Climb ladder':
     u.deck?'TOWER   /   C to duck':'TOWER   /   Approach ladder')+'   ·   '+n+'/'+TOWER_LIMIT
@@ -1180,6 +1210,10 @@ function field(u){
  html('squad',description(s,u)+(summary?'<div class="roleStatus">'+summary+'</div>':''));
  $('squad').style.opacity=f.ads>.6&&!active(f.wheel)?'.68':'1';
  html('fpkeys',scout?help+'　 <b>Z</b> Prone　 <b>F</b> Orders　 <b>N</b> Map　 <b>Q</b> Roster'+(f.aim?'':' · ↑ Switch · ↓ Orders')+'　 <b>TAB</b> Command':'<b>F</b> Follow　 <b>Shift + F</b> Roles　 <b>TAB</b> Command　 <b>Q</b> Roster · ↑ Switch · ↓ Orders　 <b>V</b> Sniper　 <b>N</b> Field orders　 <b>X</b> '+(f.autoRun?'Stop':'Auto-run')+'　 '+(tank?'':'<b>B</b> Knife　 ')+help+(!tank&&s.sides[0].smoke?(u.smoke>0?'　 Smoke in '+Math.ceil(u.smoke)+'s':'　 <b>E</b> Smoke'):'')+(ARTILLERY&&s.sides[0].radio?'　 <b>V</b> Artillery':''));
+ if(u.kind==='transport'){
+  html('weapon','<small>UNARMED TRANSPORT</small><br><strong>'+loadCount(u)+' / '+seats+'</strong>  ABOARD');
+  html('fpkeys','<b>W / S</b> Drive · Mouse to steer　 <b>J</b> Load nearby　 <b>U</b> Unload　 <b>Tab</b> Command　 <b>Q</b> Switch')
+ }
  let showing=!!active(f.wheel);
  document.body.classList.toggle('ordering',showing);
  $('squadWheel').hidden=!showing;
@@ -1201,7 +1235,7 @@ function field(u){
 function updateUI(){
  const a=s.sides[0],rate=income(s,0),roster=army(s,0).filter(a=>!a.pilot);
  write('stock',Math.floor(a.sup));write('fuel',Math.floor(a.fuel));write('srate','+'+Number(rate.sup.toFixed(2))+'/s');write('frate','+'+rate.fuel.toFixed(1)+'/s');
- html('pop',icon('pop')+army(s,0).length+' / '+s.limit);
+ html('pop',icon('pop')+(army(s,0).length+aboardCount(s,0))+' / '+s.limit);
  html('flags',s.major.map((p,i)=>'<button data-i="'+i+'" style="--team:'+sideColor(p.owner)+'" title="'+p.name+' · +'+p.sup+' supplies / +'+p.fuel+' fuel per second · Right-click to advance">'+p.code+'</button>').join(''));
  write('time',fmt(s.t));html('feed',f.messages.map(m=>'<div>'+m.text+'</div>').join(''));
  const {side:lead,rate:drain}=majority(s);
@@ -1220,6 +1254,7 @@ function updateUI(){
  if(!text&&!s.ffa&&hq(s,1)?.repair)text='Enemy HQ repairing  /  Take a sector to cut supplies';
  if(!text&&hq(s,0)?.hit>0)text='Headquarters under attack';
 
+ if(!text&&!s.controlled&&f.selected.some(a=>a.kind==='transport'))text='J  Load nearby infantry   ·   Right-click to drive   ·   U  Unload';
  if(!text&&rallySites().length)text='Right-click to set a rally point · Right-click the base to clear';
  write('mid',f.pendingOrder?'FOCUS FIRE   /   Click an enemy   ·   Esc to cancel':text);
  $('advance').hidden=s.versus||s.level>=2||s.advanceStarted;
