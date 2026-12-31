@@ -5,6 +5,18 @@ import {rng} from './sim.js';
 
 // A shared alpha cutout for twig silhouettes. These are attached to the same
 // destructible hedge groups as the woody core.
+// Thin leaves transmit sunlight most strongly when viewed against the sun.
+function transmission(shader){
+ shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+  #if NUM_DIR_LIGHTS > 0
+   vec3 lightDir=directionalLights[0].direction;
+   float forward=pow(max(0.,dot(-normalize(vViewPosition),lightDir)),4.);
+   float thin=max(0.,-dot(normal,lightDir));
+   outgoingLight+=diffuseColor.rgb*directionalLights[0].color*vec3(.25,.31,.095)*thin*(.14+forward);
+  #endif
+  #include <opaque_fragment>
+ `)
+}
 let spray;
 function leafMaterial(){
  if(spray)return;
@@ -31,6 +43,7 @@ function leafMaterial(){
  });
  map.anisotropy=4;
  mats.twig=new T.MeshLambertMaterial({map,vertexColors:true,alphaTest:.44,side:T.DoubleSide});
+ mats.twig.onBeforeCompile=transmission;
  spray=new T.PlaneGeometry()
 }
 export function hedge(p,o,s,ground){
@@ -82,6 +95,7 @@ export function groundCover(parent,s,soil,span=512){
  blades.setAttribute('position',new T.Float32BufferAttribute(pos,3));blades.setAttribute('color',new T.Float32BufferAttribute(colors,3));blades.computeVertexNormals();
  const grass=new T.InstancedMesh(blades,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}),4600);
  grass.material.onBeforeCompile=sh=>{
+  transmission(sh);
   sh.uniforms.breeze=windTime;
   sh.vertexShader='uniform float breeze;\n'+sh.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>

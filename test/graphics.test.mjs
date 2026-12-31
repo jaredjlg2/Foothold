@@ -127,3 +127,30 @@ test('passing foot lifts without moving the planted boot or upper body',()=>{
  assert.ok(left.getY(1)>right.getY(1)&&left.getY(0)<right.getY(0));
  for(const pose of [left,right])assert.equal(pose.getY(2),g.attributes.position.getY(2))
 });
+
+import {flatWater,turnBlur} from '../lighting.js';
+
+test('turn blur skips pauses, camera cuts and small corrections and caps fast turns',()=>{
+ const v=new T.Vector2(),start=new T.Quaternion();
+ const yaw=a=>new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),a);
+ for(const [angle,dt] of [[.01,.016],[.1,0],[.3,.2],[1,.016]]){
+  assert.equal(turnBlur(v,start,yaw(angle),dt).length(),0)
+ }
+ assert.equal(turnBlur(v,start,yaw(.2),.016).length(),4);
+ assert.ok(turnBlur(v,start,yaw(-.04),.016).x<0)
+});
+
+test('river reflection is lazy, reuses its target and restores ordinary water outside the budget',()=>{
+ const parent=new T.Group(),base=new T.Mesh(new T.PlaneGeometry(10,510));
+ base.position.set(57,-.31,0);
+ parent.add(base);
+ flatWater(parent,base,false,new T.Texture());
+ const camera=new T.PerspectiveCamera(),sun=new T.Vector3(0,1,0);
+ const update=(x,enabled)=>{camera.position.set(x,2,0);parent.userData.updateWater(camera,sun,enabled,1)};
+ update(0,true);update(56,false);assert.equal(parent.children.length,1);
+ update(56,true);const mirror=parent.children[1];
+ assert.ok(mirror.visible&&!base.visible);
+ update(56,false);assert.ok(!mirror.visible&&base.visible);
+ update(55,true);assert.equal(parent.children.length,2);
+ update(100,true);assert.ok(!mirror.visible&&base.visible)
+});
