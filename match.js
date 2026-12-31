@@ -236,7 +236,9 @@ export class Match{
   if(s.over)return;
   this.direct(dt);
   tick(s,dt,(u,d)=>{
-   let p=this.players.get(u.pilot),f=p.hands;
+   const p=this.players.get(u.pilot);
+   if(!p||p.unit!==u){u.pilot=0;releaseUnit(u);return}
+   const f=p.hands;
    // A stale connection cannot keep shooting or walking.
    if(s.t-p.lastInput>.45){p.keys.clear();f.aim=f.frag=f.held=false;f.trigger=0}
    drive(s,f,u,p.keys,d)

@@ -60,7 +60,7 @@ export class Coop{
   };
   if(invite(location.hash))this.show();
   window.addEventListener('hashchange',()=>{if(!this.socket&&invite(location.hash)&&!$('menu').hidden)this.show()});
-  window.addEventListener('pagehide',()=>this.socket?.close())
+  window.addEventListener('pagehide',()=>{this.send('leave');this.socket?.close()})
  }
  stopBrowsing(){
   clearInterval(this.search);this.search=null;
@@ -126,24 +126,55 @@ export class Coop{
   let key=code||crypto.randomUUID().replaceAll('-','').slice(0,24);
   this.url=location.origin+'/#join='+key;
   let url=new URL('/room/'+key,location.href);url.protocol=location.protocol==='https:'?'wss:':'ws:';
-  url.searchParams.set('frames','2');
+  url.searchParams.set('frames','2');url.searchParams.set('recover','1');
+  this.resumeURL=url.origin+url.pathname+'?resume=1';
   url.searchParams.set('name',name);if(!code)url.searchParams.set('create','1');
   if(!code&&$('listRoom').checked)url.searchParams.set('list','1');
   if(listed)url.searchParams.set('open','1');
   this.note('Connecting to the squad…');$('connect').disabled=true;
-  const ws=this.socket=new WebSocket(url);this.epoch=0;this.joining=!code;
+  this.epoch=0;this.joining=!code;
+  this.listen(new WebSocket(url))
+ }
+ reconnect(){
+  clearInterval(this.pulse);clearTimeout(this.handshake);
+  const old=this.socket;this.socket=null;old?.close();
+  this.retrySince??=performance.now();
+  if(performance.now()-this.retrySince>=40000){
+   this.quit(false);this.show('Unable to reconnect. Check your connection and rejoin.');return
+  }
+  const delay=Math.min(3000,300*2**Math.min(this.attempt||0,4));
+  this.attempt=(this.attempt||0)+1;
+  this.retry=setTimeout(()=>{
+   const ws=new WebSocket(this.resumeURL);
+   this.listen(ws);
+   ws.onopen=()=>{if(this.socket===ws)ws.send(JSON.stringify({resume:this.secret}))};
+   this.handshake=setTimeout(()=>{if(this.socket===ws)this.reconnect()},4500)
+  },delay+Math.random()*180)
+ }
+ listen(ws){
+  this.socket=ws;
   ws.onclose=e=>{
    if(this.socket!==ws)return;
+   if(this.running&&this.secret&&e.code!==4001&&!this.s.over)return this.reconnect();
    this.quit(false);this.show(e.reason||'Connection lost. Rejoin with the invite or create another room.')
   };
   ws.onmessage=e=>{
    if(this.socket!==ws)return;
    const data=JSON.parse(e.data);
    if(data.type==='hello'){
+    clearTimeout(this.handshake);clearInterval(this.pulse);
+    this.secret=data.secret;this.retrySince=null;this.attempt=0;
     this.id=data.id;history.replaceState(null,'',this.url);$('inviteLink').value=this.url;
+    if(data.resumed){
+     this.rev=data.rev;this.motion=new NetMotion();this.stream=new UnitStream();
+     this.lastInput=this.pendingShot=null;this.lastPacket=performance.now();
+     this.hooks.f.held=false;this.hooks.toast('Connection restored')
+    }
     this.pingMs=null;this.pingSent=null;this.pingAt=null;
     const probe=()=>{
-     if(this.socket!==ws||this.pingSent!==null)return;
+     if(this.socket!==ws)return;
+     if(this.running&&this.secret&&!this.s.over&&this.lastPacket&&performance.now()-this.lastPacket>5000&&!document.hidden)return this.reconnect();
+     if(this.pingSent!==null)return;
      this.pingSent=performance.now();this.send('ping')
     };
     probe();this.pulse=setInterval(probe,3000)
@@ -156,10 +187,12 @@ export class Coop{
   }
  }
  send(op,payload={}){
-  if(this.socket?.readyState===1)this.socket.send(JSON.stringify({...payload,op,epoch:this.epoch}))
+  if(this.retrySince==null&&this.socket?.readyState===1)this.socket.send(JSON.stringify({...payload,op,epoch:this.epoch}))
  }
  quit(clean=true){
-  this.stopBrowsing();clearInterval(this.pulse);let socket=this.socket;this.socket=null;socket?.close();
+  clearTimeout(this.retry);clearTimeout(this.handshake);
+  this.retrySince=this.secret=null;this.attempt=0;
+  this.send('leave');this.stopBrowsing();clearInterval(this.pulse);let socket=this.socket;this.socket=null;socket?.close();
   if(clean)history.replaceState(null,'',location.pathname);
   if(this.running){this.running=false;this.hooks.exit()}
   if(isFFA(this.hooks.map()))this.hooks.preview(this.teamMap||'saire');
@@ -435,6 +468,12 @@ export class Coop{
  }
  update(dt){
   let s=this.s,u=s.controlled,{keys,f}=this.hooks;
+  if(this.retrySince!=null){
+   $('clickAim').hidden=false;
+   const hint='Reconnecting…  /  Attempt '+this.attempt;
+   if($('clickAim').textContent!==hint)$('clickAim').textContent=hint;
+   return
+  }
   this.clock-=dt;
   // Keep the average send rate stable at uneven refresh rates. Never send a backlog.
   if(this.clock<=0){this.input(false,false,true);this.clock=Math.max(0,this.clock+1/30)}

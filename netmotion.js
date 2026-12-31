@@ -24,8 +24,13 @@ export class NetMotion{
   let elapsed=now-this.arrival;
   const reset=!this.anchor||elapsed>.32||t<this.latest||t-this.latest>.25||!!s.countdown;
   if(reset){
+   this.delay=this.target=.045;this.playhead=-Infinity;
    this.anchor=t;this.samples=new WeakMap()
   }else{
+   // Buffer only remote motion. One late packet raises the reserve quickly.
+   // Decay it slowly so bursts don't repeatedly freeze and catch up.
+   const late=Math.max(0,elapsed-(t-this.latest));
+   this.target=Math.max(.045,this.target-.004*Math.max(0,elapsed),Math.min(.11,.045+late*.82));
    const expected=this.anchor+elapsed;
    // Follow sustained changes in arrival time without copying packet jitter.
    this.anchor=expected+clamp((t-expected)*.12,-.006,.006)
@@ -56,14 +61,14 @@ export class NetMotion{
    }
    if(list.length&&list.at(-1).t===t)list.pop();
    list.push({t,x:a.goalX,z:a.goalZ,walk:a.walk,angle:a.angle,pitch:a.pitch});
-   if(list.length>5)list.shift()
+   if(list.length>8)list.shift()
   }
  }
  draw(s,dt,now){
   if(!Number.isFinite(this.latest))return;
-  // Render a fraction of a tick behind the estimated room clock. For a late
-  // frame allow at most 75 ms of extrapolation and then wait for fresh data.
-  const time=Math.min(this.latest+.075,this.anchor+now-this.arrival-.045);
+  // Adjust the playback delay over several frames without rewinding soldiers.
+  this.delay+=clamp(this.target-this.delay,-dt*.02,dt*.08);
+  const time=this.playhead=Math.max(this.playhead,Math.min(this.latest+.075,this.anchor+now-this.arrival-this.delay));
   for(let a of s.men){
    if(a===s.controlled){
     if(a!==this.pilot||a.vault)continue;
