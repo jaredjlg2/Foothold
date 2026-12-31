@@ -1322,7 +1322,9 @@ function frame(t){
  requestAnimationFrame(frame)
 }
 function fail(e){
- console.error(e);$('error').hidden=false;write('error','Foothold could not start or continue. Open this file in desktop Chrome or Edge with graphics acceleration and WebGL 2 enabled. '+e.message)
+ console.error(e);$('error').hidden=false;
+ const hint=/WebGL|graphics context/i.test(e.message)?' Open this file in desktop Chrome or Edge with graphics acceleration and WebGL 2 enabled.':'';
+ write('error','Foothold could not start or continue. '+e.message+hint)
 }
 async function boot(){
  try{
