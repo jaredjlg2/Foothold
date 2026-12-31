@@ -1,3 +1,5 @@
+import {defendRoom} from './interiors.js';
+import {vehicle} from './transport.js';
 import {produces,spec,dist,MAX_STOPS,hq,atBase} from './sim.js';
 import {sendTeam,selectable} from './maporders.js';
 
@@ -102,7 +104,7 @@ export function issueCommand(s,selected,action,append=false,focus=null){
   if(!p)return {message:'No destination available'};
   const count=sendTeam(s,troops,p,{mission:action,escort:action==='escort'?p:null,append});
   if(count<1)return {message:count<0?'Route full · 12 orders':'No eligible troops'};
-  const defend=troops.every(u=>u.kind==='tank')?'Defend the position from cover':
+  const defend=action==='defend'&&defendRoom(s,p,0)&&troops.some(u=>!vehicle(u))?'Infantry will enter and cover the windows':troops.every(u=>u.kind==='tank')?'Defend the position from cover':
    'Move to the nearest sandbags, wall corner or building. Crouch and defend.';
   const label=action==='defend'?(append?'Queued · ':'')+'Move and defend · '+defend:action==='retreat'?'Retreating to HQ to heal':
    p===s.controlled?'Escorting you':'Escorting '+spec[p.kind].name;

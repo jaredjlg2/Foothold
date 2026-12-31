@@ -147,6 +147,20 @@ export class View {
   let a=V(x,y,z).project(this.camera);
   return {x:(a.x+1)*this.width*.5,y:(1-a.y)*this.height*.5,ok:a.z<1&&a.z>0&&Math.abs(a.x)<1.12&&Math.abs(a.y)<1.14}
  }
+ pickDefense(x,y,rooms){
+  const ground=this.pick(x,y);
+  if(!ground)return null;
+  const ray=this.ray.ray,hit=V();
+  let best=ray.origin.distanceTo(ground),point=ground;
+  for(const r of rooms){
+   if(r.tower||r.owner?.side)continue;
+   const box=new T.Box3(V(r.x-r.w/2,r.base,r.z-r.d/2),V(r.x+r.w/2,r.roof,r.z+r.d/2));
+   if(ray.intersectBox(box,hit)&&hit.distanceTo(ray.origin)<best){
+    best=hit.distanceTo(ray.origin);point={x:r.x,z:r.z}
+   }
+  }
+  return point
+ }
  pick(x,y){
   this.ray.setFromCamera(new T.Vector2(2*x/this.width-1,1-2*y/this.height),this.camera);
   // Take the first visible slope. Projecting onto successive flat planes

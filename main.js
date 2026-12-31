@@ -470,7 +470,7 @@ function onDown(e){
  if(!p)return;
  if(e.button===2){
   if(f.place){f.place=null;return}
-  if(e.ctrlKey&&f.selected.length)return direct('defend',e.shiftKey,p);
+  if(e.ctrlKey&&f.selected.length)return direct('defend',e.shiftKey,v.pickDefense(x,y,s.defenseRooms)||p);
   if(!f.selected.length&&placeRally(p,pickUnit(x,y,0)))return;
   let target=board.fast?null:pickUnit(x,y,1);
   if(!target&&f.selected.length&&!e.shiftKey){
@@ -516,8 +516,8 @@ function onUp(e){
  if(single){
   const u=a.unit==null?pickUnit(x,y,0):[...s.men,...s.bases].find(o=>o.id===a.unit&&o.hp>0&&!o.pilot&&!o.side);
   const ctrl=a.ctrl||e.ctrlKey;
-  if(ctrl&&!u&&f.selected.length){
-   const point=v.pick(a.x,a.y);
+  if(ctrl&&(!u||u.building)&&f.selected.length){
+   const point=v.pickDefense(a.x,a.y,s.defenseRooms);
    if(point)direct('defend',e.shiftKey,point);
    return
   }

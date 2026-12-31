@@ -4,6 +4,10 @@ import {obstacle} from './ridge-physics.js';
 const types=new Set(['home','farm','cabin','church','warehouse','shed','tower','waterTower']);
 const contains=(r,x,z,p=0)=>Math.abs(x-r.x)<r.w/2+p&&Math.abs(z-r.z)<r.d/2+p;
 export function roomAt(s,u){return s.rooms?.find(r=>contains(r,u.x,u.z))}
+export function defendRoom(s,p,side){
+ const r=(s.defenseRooms||s.rooms).find(r=>contains(r,p.x,p.z));
+ if(r?.ports?.length&&!r.tower&&(!r.owner||r.owner.side===side&&r.owner.hp>0))return r
+}
 export const TOWER_LIMIT=3;
 export function towerLoad(s,r){
  return s.men.filter(u=>u.hp>0&&u.kind!=='plane'&&(u.deck>0||u.climb)&&contains(r,u.x,u.z)).length
@@ -17,7 +21,7 @@ export function layout(o,base=0){
  const {kind,x,z,w,d}=o,nest=kind==='bunker',tower=kind==='tower'||kind==='waterTower';
  const top=tower?(kind==='tower'?4.83:7.2):3.2;
  const field=!!o.building&&!nest&&!tower,upper=!nest&&!field,parts=[],blocks=[],windows=[];
- const r={kind,x,z,w,d,base,parts,blocks,windows,top,tower,nest};
+ const r={kind,x,z,w,d,base,parts,blocks,windows,ports:[],doors:[],top,tower,nest};
  const swap=nest&&o.facing%2,sign=nest&&o.facing>=2?-1:1;
  function panel(a,b,y,width,depth,h,style){
   const p={x:x+sign*(swap?-b:a),z:z+sign*(swap?a:b),w:swap?depth:width,d:swap?width:depth,
@@ -61,6 +65,14 @@ export function layout(o,base=0){
    strip(cursor,a,0,height);
    if(sill)strip(a,b,0,sill);
    strip(a,b,lintel,height);
+   // Keep entry and firing points in world coordinates, including rotated nests.
+   if(!y){
+    const dx=sign*(swap?(side?0:-k):(side?k:0)),dz=sign*(swap?(side?k:0):(side?0:k));
+    const a=side?k*W:center,b=side?center:k*D;
+    const px=x+sign*(swap?-b:a),pz=z+sign*(swap?a:b);
+    if(sill)r.ports.push({x:px-dx,z:pz-dz,dx,dz});
+    else r.doors.push({x:px,z:pz,dx,dz})
+   }
    if(!nest)windows.push({side,k,y,center,size,sill,lintel});
    cursor=b
   }
@@ -91,8 +103,28 @@ export function layout(o,base=0){
  }
  if(kind==='hq')panel(0,0,0,3.4,.44,2.74,'command');
  if(field)panel(-W+1.16,D-1.13,0,1.44,1.36,1.22,'crate');
- if(!tower)panel(0,0,nest?2.1:field?2.74:top+3,w,d,nest?.3:.2,'cap');
+ if(!tower){
+  const roof=nest?2.1:field?2.74:top+3;
+  panel(0,0,roof,w,d,nest?.3:.2,'cap');
+  r.roof=base+roof+(nest?.3:.2)
+ }
  return r
+}
+// Ridge houses use separate destructible facade modules and stairs.
+export function defenseRooms(s){
+ const rooms=s.rooms.filter(r=>r.ports?.length);
+ if(!s.ridge)return rooms;
+ const houses=new Map();
+ for(const o of s.props){
+  if(o.kind!=='facade')continue;
+  const h=o.house;
+  if(!houses.has(h))houses.set(h,{x:h.x,z:h.z,w:12,d:12,base:o.y,roof:o.y+o.h,
+   ports:[],doors:[],blocks:s.blocks.filter(b=>b.house===h)});
+  const r=houses.get(h);
+  if(o.door)r.doors.push({x:o.x,z:o.z,dx:o.i,dz:o.j});
+  else if(o.i!==h.sign||o.t!==0)r.ports.push({x:o.x-o.i,z:o.z-o.j,dx:o.i,dz:o.j})
+ }
+ return rooms.concat([...houses.values()].filter(r=>r.doors.length))
 }
 export function prepare(s){
  const terrain=s.ground,cells=new Map(),key=(i,j)=>i+256*j;

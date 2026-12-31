@@ -1,3 +1,5 @@
+import {defendRoom} from './interiors.js';
+import {vehicle} from './transport.js';
 import {colors} from './six.js';
 // The north-up command sheet shares the minimap projection and the RTS order system.
 import {MAX_STOPS,X,Z,CAP,clamp,dist,army,spec,command,order,hq} from './sim.js';
@@ -76,10 +78,17 @@ export function sendTeam(s,chosen,p,{fast=false,target=null,contact=null,halt=fa
    leg.mission='defend';leg.byMap=true;leg.here=at===u
   }
  }else{
+  const room=mission==='defend'&&defendRoom(s,p,side);
+  if(room){
+   for(const u of troops)if(!vehicle(u)){
+    const leg=order(s,u,room.x,room.z,null,false,append);
+    leg.mission='defend';leg.byMap=leg.indoor=true
+   }
+  }
   // Enemy infantry orders use the last reported position. Only acquire a live target in sight.
   const flag=!mission&&!fast&&!contact&&!target&&s.points.reduce((best,a)=>
    dist(a,p)<(best?dist(best,p):4)?a:best,null);
-  for(const leg of command(s,troops,p.x,p.z,target,fast,append)){
+  for(const leg of command(s,room?troops.filter(vehicle):troops,p.x,p.z,target,fast,append)){
    if(!leg)continue;
    leg.byMap=true;
    if(mission)leg.mission=mission;
