@@ -1,6 +1,6 @@
 import {defendRoom} from './interiors.js';
 import {vehicle} from './transport.js';
-import {produces,spec,dist,MAX_STOPS,hq,atBase} from './sim.js';
+import {QUEUE_LIMIT,produces,spec,dist,MAX_STOPS,hq,atBase} from './sim.js';
 import {sendTeam,selectable} from './maporders.js';
 
 export function middle(list){
@@ -37,7 +37,7 @@ export class ControlGroups {
 }
 
 export function producer(sites,kind){
- return sites.filter(b=>produces(b,kind)&&b.progress>=1&&b.hp>0&&b.queue.length<4)
+ return sites.filter(b=>produces(b,kind)&&b.progress>=1&&b.hp>0&&b.queue.length<QUEUE_LIMIT)
   .sort((a,b)=>a.queue.length-b.queue.length)[0]
 }
 

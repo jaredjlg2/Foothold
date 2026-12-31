@@ -22,7 +22,7 @@ import {markAt,issue,rally,handoff,releaseSquad,orders,ranks,squad} from './squa
 import {steer,active,radial,selectOrder,pointOrder,description,waypoints} from './wheel.js';
 import {View} from './view.js';
 import {readyAssets} from './library.js';
-import {takeControl,atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,engineerNear,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
+import {QUEUE_LIMIT,takeControl,atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,engineerNear,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
 import {FieldMap,chart} from './fieldmap.js';
 import {changeZoom,readyHands,releaseUnit,look,drive,fire,aimAngles,forwardStart} from './combat.js';
 import {Sound,flyby} from './sound.js';
@@ -1385,7 +1385,12 @@ function updateUI(){
   let d=kits[f.hot]||spec[f.hot],r=kits[f.hot]?kitOffer(s,0,f.selected,f.hot).error:reason(s,0,f.hot,site?.id);
   html('tip','<b>'+(r||d.name+(site?' · '+spec[site.kind].name+' #'+site.id:'')+(d.time?' · '+d.time+'s':'')).toUpperCase()+'</b>'+(d.tip||d.gun+' · '+d.hp+' HP. Trained at '+spec[d.from].name+'.'))
  }
- let q=(f.sites.length?f.sites:bases(s,0)).flatMap(b=>b.progress<1?[spec[b.kind].name+' '+Math.floor(b.progress*100)+'%'+(b.fieldWork&&!engineerNear(s,0,b)?' · Needs engineer':b.kind==='bunker'&&!hasBuilder(s,0,b)?' · Paused':'')]:b.queue.map((o,i)=>spec[o.kind].name+(i?' queued':' '+Math.max(0,Math.ceil(o.left))+'s')));
+ const sites=f.sites.length?f.sites:bases(s,0);
+ const q=sites.flatMap(b=>b.progress<1?[spec[b.kind].name+' '+Math.floor(b.progress*100)+'%'+(b.fieldWork&&!engineerNear(s,0,b)?' · Needs engineer':b.kind==='bunker'&&!hasBuilder(s,0,b)?' · Paused':'')]:b.queue.length?[
+  spec[b.kind].name+' '+b.queue.length+'/'+QUEUE_LIMIT+' · '+spec[b.queue[0].kind].name+' '+Math.max(0,Math.ceil(b.queue[0].left))+'s'+(b.queue[1]?' · Next '+spec[b.queue[1].kind].name:'')
+ ]:[]);
+ const queueDetails=f.tab===3?'':sites.filter(b=>b.queue.length).map(b=>spec[b.kind].name+' #'+b.id+' · '+b.queue.map((o,i)=>(i+1)+'. '+spec[o.kind].name).join(' / ')).join('\n');
+ if($('queue').title!==queueDetails)$('queue').title=queueDetails;
  if(a.radio&&a.cool>0)q.push('Artillery '+Math.ceil(a.cool)+'s');
  const mission=missionStatus(s,f.selected);if(mission)q.unshift(mission);
  if(f.sites.length&&!q.length)q.push(f.sites.map(b=>spec[b.kind].name+' '+Math.ceil(b.hp)+' HP').join(' · '));

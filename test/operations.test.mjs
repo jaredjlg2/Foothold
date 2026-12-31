@@ -442,7 +442,7 @@ test('Forward Barracks keeps its rally queue when deselected and deploys at its 
  advance(s,10);
  assert.equal(trainingSite([hq],'rifle',front),hq);
  assert.equal(trainingSite([rear],'assault',front),rear);
- for(const kind of ['rifle','assault','rocket','sniper']){
+ for(const kind of ['rifle','assault','rocket','sniper',...Array(M.QUEUE_LIMIT-4).fill('rifle')]){
   const site=trainingSite([],kind,front);
   assert.equal(site,front);
   assert.ok(M.train(s,0,kind,undefined,site.id))
@@ -462,11 +462,23 @@ test('Forward Barracks keeps its rally queue when deselected and deploys at its 
  assert.equal(trainingSite([],'rifle',front),undefined);
  assert.ok(M.train(s,0,'rifle'));assert.equal(hq.queue.length,1)
 });
+test('Each team can queue ten orders per HQ and pays only for accepted orders',()=>{
+ const s=M.create(1,79,0,true,'six');
+ assert.equal(s.sides.length,6);
+ for(let k=0;k<6;k++){
+  const h=M.hq(s,k);
+  s.sides[k].sup=2000;
+  for(let i=0;i<10;i++)assert.ok(M.train(s,k,'rifle',undefined,h.id));
+  assert.equal(M.reason(s,k,'rifle',h.id),'Production queue full');
+  assert.ok(!M.train(s,k,'rifle',undefined,h.id));
+  assert.equal(s.sides[k].sup,2000-10*M.spec.rifle.price)
+ }
+});
 test('Online rifle orders stay at the requested friendly Barracks',()=>{
  const m=duel(),s=m.s,hq=M.hq(s,0),b={...hq,id:s.next++,kind:'barracks',queue:[]};
  s.bases.push(b);s.sides[0].sup=1000;
- m.action(1,{op:'train',kind:'rifle',site:b.id});
- assert.equal(b.queue.length,1);
+ for(let i=0;i<11;i++)m.action(1,{op:'train',kind:'rifle',site:b.id});
+ assert.equal(b.queue.length,10);
  b.hp=0;m.action(1,{op:'train',kind:'rifle',site:b.id});
  assert.equal(hq.queue.length,0)
 });
