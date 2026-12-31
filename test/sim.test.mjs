@@ -43,11 +43,13 @@ test('Controlled tank can destroy the opposing headquarters with a clear shot',(
  let b=M.hq(s,1);assert.equal(M.trace(s,u,0,0).target,b);
  advance(s,64,u=>M.shoot(s,u,0,0,true));assert.equal(s.over.winner,0);assert.equal(b.hp,0)
 });
-test('Cover obstructs a shot, taking control suspends orders, vault clears bags',()=>{
- let s=quiet(M.create()),u=s.men[0];s.men=[u];s.controlled=u;
- u.x=-5;u.z=134.35;M.order(s,u,-5,128);advance(s,.5);assert.equal(u.z,134.35);
+test('Cover obstructs a shot, taking control cancels orders, vault clears bags',()=>{
+ let s=quiet(M.create()),u=s.men[0];s.men=[u];
+ u.x=-5;u.z=134.35;M.order(s,u,-5,128);M.order(s,u,15,110,null,false,true);
+ M.takeControl(u);s.controlled=u;assert.equal(u.order,null);advance(s,.5);assert.equal(u.z,134.35);
  assert.equal(M.trace(s,u,0,-.64).target.kind,'bags');assert.ok(M.vault(s,u));assert.ok(u.z<133-.55-u.r);advance(s,.6);
- s.controlled=null;advance(s,3);assert.ok(u.z<129)
+ const z=u.z;s.controlled=null;advance(s,3);assert.equal(u.z,z);
+ M.order(s,u,-5,128);advance(s,3);assert.ok(u.z<129)
 });
 test('Artillery is disabled on both sides, even with surplus resources and radio technology',()=>{
  let s=quiet(M.create());

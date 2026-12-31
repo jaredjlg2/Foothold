@@ -249,3 +249,25 @@ test('Online Defend uses each server position and keeps elevated guards on their
  }
  runTicks(s,40);assert.equal(a.deck,room.top);assert.ok(!a.climb)
 });
+
+test('Taking and switching units permanently cancels their orders only',()=>{
+ const m=new Match(1,false,[{id:1},{id:2}]),s=m.s;
+ const [a,b,c]=army(s,0);
+ const ids=[a.id,b.id,c.id];
+ m.action(1,{op:'order',ids,mission:'defend',here:true});
+ m.action(1,{op:'order',ids,x:15,z:25,append:true});
+ const untouched=c.order;
+ assert.equal(a.order.next.length,1);
+ a.path=[{x:1,z:2}];a.post={x:a.x,z:a.z};a.guardHere={x:a.x,z:a.z};
+ m.action(1,{op:'take',rev:1,unit:a.id});
+ assert.equal(a.pilot,1);assert.equal(a.order,null);assert.equal(a.post,null);
+ assert.equal(a.guardHere,null);assert.deepEqual(a.path,[]);
+ assert.equal(b.order.mission,'defend');
+ m.action(1,{op:'take',rev:2,unit:b.id});
+ assert.equal(b.pilot,1);assert.equal(b.order,null);
+ m.action(1,{op:'take',rev:3,unit:0});
+ assert.equal(b.pilot,0);assert.equal(a.order,null);assert.equal(b.order,null);
+ assert.equal(c.order,untouched);assert.equal(c.order.next.length,1);
+ m.action(1,{op:'order',ids:[a.id],x:2,z:7});
+ assert.equal(a.order.z,7)
+});
