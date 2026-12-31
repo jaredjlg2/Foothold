@@ -59,7 +59,7 @@ export class Sound{
  }
  report(src,coax,empty){
   if(!this.ctx||this.mute)return;
-  const smg=coax||['assault','mg','plane'].includes(src.kind),heavy=!coax&&(src.kind==='rocket'||src.kind==='tank'||src.kind==='cannon');
+  const smg=coax||['assault','mg','plane'].includes(src.kind),heavy=!coax&&(src.kind==='hunter'||src.kind==='rocket'||src.kind==='tank'||src.kind==='cannon');
   const pitch=vary()*(src.kind==='rocket'?1.23:coax?.88:1),odd=++this.round%2;
   if(src.kind==='sniper'&&!coax){
    this.play('report',.93,pitch*.84);this.play('crack',.67,pitch*1.09,.09,.009);
@@ -137,7 +137,7 @@ export class Sound{
    this.play('grit1',.65*vol,.72,pan,0,3700);if(own||e.to===u)this.tone(170,39,.42,.19)
   }else if(e.type==='foot'&&own){
    this.foot++;
-   if(u.kind==='tank'){this.play('rack',.22,.41,0,0,1400);return}
+   if(u.kind==='tank'||u.kind==='hunter'){this.play('rack',.22,.41,0,0,1400);return}
    let crawl=u.posture==='prone';
    if(!crawl&&(s.ridge?Math.abs(u.x)<34&&Math.abs(u.z)<48||u.deck>0:onRoad(u.x,u.z)))this.play('chip',e.fast?.185:.096,.69*vary(),0,0,4300);
    if(e.fast&&this.foot%2)this.play('gear',.115,vary(),-.32,.051,5600);

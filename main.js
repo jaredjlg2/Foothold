@@ -39,6 +39,7 @@ const icons={
  sniper:'M14 0h3v3a10 10 0 0 1 9 8h6v3h-6a10 10 0 0 1-9 8v3h-3v-3a10 10 0 0 1-9-8H0v-3h5a10 10 0 0 1 9-8zm0 6a7 7 0 0 0-6 5h4v3H8a7 7 0 0 0 6 5v-4h3v4a7 7 0 0 0 6-5h-4v-3h4a7 7 0 0 0-6-5v4h-3z',
  rifle:'M2 20l8-8 3 1L27 2l2 2-9 9 1 2-4 3-3-1-8 7z',
  assault:'M1 9h9V6h13v2h8v3h-8v9h-4v-8h-5l-2 7H8l1-7-8 3z',
+ hunter:'M13 1H18V10H27V21H5V10H13ZM1 12H4V24H1ZM28 12H31V24H28ZM10 22H14L12 25H8ZM18 22H22L24 25H20Z',
  rocket:'M1 18L26 3l3 5L5 23zm11-3 4-3 3 6-4 2z',
  plane:'M14 4Q16-2 18 4L19 9 31 14V17L19 15 18 20 22 22V24L16 23 10 24V22L14 20 13 15 1 17V14L13 9Z',
  engineer:'M2 20L16 6 14 4 18 0 30 9 26 14 21 10 7 24ZM2 3L5 1 12 8 9 11ZM17 17L21 13 30 21 27 24Z',
@@ -1107,7 +1108,8 @@ function tactical(){
     c.fillStyle=ink;c.fillRect(x-8,y-6,10,6);c.fillRect(x+3,y-4,5,4);
     for(const dx of [-5,5])circle(c,x+dx,y+2,2,ink,0);
     if(!u.side)label('TRUCK  '+loadCount(u)+'/'+seats,x,y-23,'#ffdc94')
-   }else if(tank){c.fillStyle=ink;c.fillRect(x-7,y-1,14,4);c.fillRect(x-4,y-4,8,3);c.fillRect(x,y-5,10,2)}
+   }else if(u.kind==='hunter'){c.fillStyle=ink;c.fillRect(x-7,y-3,14,6);c.fillRect(x-1,y-9,2,10);circle(c,x,y,9,ink,1)}
+   else if(tank){c.fillStyle=ink;c.fillRect(x-7,y-1,14,4);c.fillRect(x-4,y-4,8,3);c.fillRect(x,y-5,10,2)}
    else{
     line(c,x-5,y+3,x+5,y-5,ink,2);
     if(u.kind==='assault')line(c,x+5,y+3,x-5,y-5,ink,2);
@@ -1163,7 +1165,7 @@ function combatMeter(id,label,value,max,detail,fraction,tone=''){
 }
 function field(u){
  fieldMap.paint(s,u,f,aimAngles(f,u)[0],Math.atan(Math.tan(v.camera.fov*PI/360)*v.camera.aspect));
- let w=innerWidth,h=innerHeight,x=w/2,y=h/2,tank=u.kind==='tank',a=spec[u.kind],ink='#e9e6d8';
+ let w=innerWidth,h=innerHeight,x=w/2,y=h/2,tank=u.kind==='tank'||u.kind==='hunter',a=spec[u.kind],ink='#e9e6d8';
  if(f.shock>.02||f.pressure>.025||u.hp/u.max<.31){
   let panic=clamp((.34-u.hp/u.max)*2.43,0,.56),stress=clamp(panic+f.pressure+f.ringing*.56,0,.85);
   let shade=c.createRadialGradient(x,y,h*.17,x,y,Math.hypot(w,h)*.56);
@@ -1279,7 +1281,7 @@ function field(u){
  else if(mg)combatMeter('weapon','AMMO','∞',null,'HILL 317 · MOUNTED MG',1);
  else{
   const low=u.ammo<=a.clip*.25;
-  const status=u.swing>0?'KNIFE':u.reload>0?'RELOADING':!u.ammo?'EMPTY':scout&&u.cd>0&&u.fireAge<1.6?'CYCLING BOLT':low?'LOW AMMO':'READY';
+  const status=u.swing>0?'KNIFE':u.reload>0?'RELOADING':!u.ammo?'EMPTY':u.kind==='hunter'&&(u.moving||u.settle>0)?'DEPLOYING':scout&&u.cd>0&&u.fireAge<1.6?'CYCLING BOLT':low?'LOW AMMO':'READY';
   combatMeter('weapon','AMMO',u.ammo,a.clip,a.gun+' · '+status,u.reload>0?reloadPhase(u):u.ammo/a.clip,u.reload>0?'warn':low?'critical':'')
  }
  const detail=f.fieldGroup!=null?fieldTeam():(f.detailTeam||[]).filter(a=>a.hp>0&&!a.pilot&&a!==u&&s.men.includes(a));
@@ -1296,6 +1298,8 @@ function field(u){
   html('fpkeys','Build 6 m ahead · H MG nest · Y watchtower · Stay within 10 m · R reload · Tab command')
  }else if(u.kind==='mg'){
   html('fpkeys','Hold fire to suppress · C crouch · Z prone for stability · R reload · Tab command')
+ }else if(u.kind==='hunter'){
+  html('fpkeys','WASD move · Stop to fire · Right-click to aim · Left click to fire · Tab command')
  }else if(u.kind==='transport'){
   html('fpkeys','<b>W / S</b> Drive · Mouse to steer　 <b>J</b> Load nearby　 <b>U</b> Unload　 <b>Tab</b> Command　 <b>Q</b> Switch')
  }

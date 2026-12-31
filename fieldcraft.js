@@ -6,7 +6,7 @@ import {rayBox,route,near} from './navigation.js';
 
 const commanded=(s,u)=>s.online?!!u.bot:u.side!==s.assistSide;
 const skill=(s,u)=>!s.versus&&u.side===s.assistSide?(s.level<0?0:Math.max(1,s.level)):s.level;
-const reacting=(s,u)=>u.kind!=='tank'&&!u.task&&!u.order?.move&&!u.order?.byMap;
+const reacting=(s,u)=>u.kind!=='hunter'&&u.kind!=='tank'&&!u.task&&!u.order?.move&&!u.order?.byMap;
 // Share the same close-fight skills across commanders. Keep coordinated
 // volleys on their usual cadence when a nearby ally can cover the target.
 function isolated(s,u,v){
@@ -222,7 +222,7 @@ export function incoming(s,from,to){
 // Hold the assigned area. Only a target acquired through normal sight can
 // influence which face of a wall to use. Otherwise prefer the approach side.
 export function defensePost(s,u,anchor,threat){
- const tank=u.kind==='tank',pad=tank?u.r+.45:.84,spots=[];
+ const tank=u.kind==='tank'||u.kind==='hunter',pad=tank?u.r+.45:.84,spots=[];
  const back=dist(u,anchor)>2?u:hq(s,u.side)||u;
  function consider(p,b,corner){
   if(dist(p,anchor)>10||Math.abs(p.x)>s.X-u.r||Math.abs(p.z)>s.Z-u.r)return;

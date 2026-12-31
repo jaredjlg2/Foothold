@@ -1,3 +1,4 @@
+import {fieldGun} from './field-gun.js';
 import {striker,cockpit} from './airframe.js';
 import {lorry} from './lorry.js';
 import {roomAt} from './interiors.js';
@@ -20,7 +21,7 @@ import {ridgeArt,mountedGun} from './ridge-art.js';
 import {sky} from './art.js';
 import {RenderBudget} from './controls.js';
 import {homePoint} from './six.js';
-import {REACH,siteSpec,mgAngle,grenadePoint,eye,clamp,spec,canPlace,rng} from './sim.js';
+import {reloadPhase,REACH,siteSpec,mgAngle,grenadePoint,eye,clamp,spec,canPlace,rng} from './sim.js';
 export class View {
  constructor(el,s){
   this.el=el;
@@ -41,6 +42,7 @@ export class View {
   this.sky=sky(w,maps.cloudbank);this.maps=new Map();this.loadMap(s);
   this.objects=new Map();this.assets=new Map();this.guns={};
   for(let k of ['tank','rifle','rocket','assault','sniper','mg']){let p=weapon(k);p.visible=false;this.armScene.add(p);this.guns[k]=p}
+  this.fieldGun=fieldGun(0,true);this.fieldGun.p.visible=false;this.armScene.add(this.fieldGun.p);
   this.cockpit=cockpit();this.cockpit.visible=false;this.armScene.add(this.cockpit);
   this.mounted=mountedGun(this.armScene);
   this.bits=new Fragments(w);
@@ -185,6 +187,7 @@ export class View {
  add(u){
   const uniform=u.side?1:0;
   let key=u.kind+(u.kind==='hq'?u.side:uniform),src=this.assets.get(key);
+  if(!src&&u.kind==='hunter'){src=fieldGun(uniform);this.assets.set(key,src)}
   if(!src&&u.kind==='plane'){src=striker(uniform);this.assets.set(key,src)}
   if(!src&&u.kind==='transport'){
    const p=group();lorry(p,{x:0,z:0,w:2.55,h:2.54,d:5.6,transport:true,side:u.side});
@@ -197,7 +200,10 @@ export class View {
   }
   if(u.kind==='bunker')p.rotation.y=-mgAngle(u.facing??u.side*2);
   if(u.kind==='tank'){[a.body,a.turret,a.gun]=p.children}
-  else if(!u.building&&u.kind!=='transport'&&u.kind!=='plane'){a.figure=p.children[0];a.weapon=p.children[1];a.rig=[];a.figure.traverse(o=>{if(o.morphTargetInfluences)a.rig.push(o)})}
+  else if(u.kind==='hunter'){
+   a.crew=[];p.traverse(m=>{if(m.morphTargetInfluences)a.crew.push(m.morphTargetInfluences)});
+   a.gun=p.getObjectByName('breech');a.wheels=[-1,1].map(k=>p.getObjectByName('wheel'+k))
+  }else if(!u.building&&u.kind!=='transport'&&u.kind!=='plane'){a.figure=p.children[0];a.weapon=p.children[1];a.rig=[];a.figure.traverse(o=>{if(o.morphTargetInfluences)a.rig.push(o)})}
   if(!u.building&&u.kind!=='plane')a.detail=detailLevels(p,u.kind==='tank'||u.kind==='transport');
   if(u.kind==='tank')a.gear=runningGear(a.body,uniform);
   this.scene.add(p);
@@ -233,7 +239,7 @@ export class View {
    }
   }
   if(e.type==='shot'||e.type==='impact'){
-   let u=e.from,a=u.angle||0,d=u.kind==='cannon'?4.32:u.kind==='tank'?4.1:.93;
+   let u=e.from,a=u.angle||0,d=u.kind==='hunter'?3.94:u.kind==='cannon'?4.32:u.kind==='tank'?4.1:.93;
    let start=V(u.x+Math.sin(a)*d,this.ground(u.x,u.z)+(u.deck||0)+eye(u)-.09,u.z-Math.cos(a)*d),end=V(e.to.x,e.to.y,e.to.z);
    if(u.kind==='cannon'){
     const model=this.objects.get(u)||this.objects.get([...this.objects.keys()].find(b=>b.id===u.id));
@@ -394,6 +400,7 @@ export class View {
    cam.position.x+=f.sideStep*Math.cos(yaw);cam.position.z+=f.sideStep*Math.sin(yaw);
    cam.rotation.set(pitch+f.shake*Math.sin(91*t)*.5,-yaw+f.shake*Math.sin(73*t)*.47,f.tilt+f.roll+f.shake*Math.cos(61*t)*.63,'YXZ');
    cam.fov=(u.kind==='tank'?66:74)-f.ads*(u.kind==='tank'?40:24)+f.sprint*5+f.shock*4-1.4*f.focus;
+   if(u.kind==='hunter')cam.fov=70-41*f.ads;
    if(u.kind==='plane')cam.fov=85-f.ads*22;
    if(u.kind==='transport'){
     cam.position.x+=.66*Math.sin(yaw)-.4*Math.cos(yaw);
@@ -464,6 +471,17 @@ export class View {
     v.kick=Math.max(0,v.kick-dt*1.6);v.tube.position.z=v.kick
    }
    if(o.building){p.scale.y=.12+.88*o.progress;continue}
+   if(o.kind==='hunter'){
+    p.rotation.y=-o.angle;v.gun.rotation.x=o.pitch;
+    v.gun.position.z=.29*Math.max(0,1-o.fireAge/.34);
+    for(const wheel of v.wheels)wheel.rotation.x=-o.walk/.57;
+    const stride=o.moving?Math.sin(o.walk*4):0;
+    for(const pose of v.crew){
+     pose[0]=Math.max(0,stride);pose[1]=Math.max(0,-stride);
+     pose[2]=o.moving?0:.46+.33*Math.sin(PI*reloadPhase(o))
+    }
+    continue
+   }
    if(o.kind==='plane'){
     p.rotation.set(0,-o.hull,-.52*Math.sin(o.angle-o.hull),'YXZ');
     p.children[1].rotation.z=t*64;
@@ -546,9 +564,15 @@ export class View {
   if(this.cinema)this.cinema.render(this.sky.visible,!fp&&!title,t,s.map);
   else{renderer.clear();renderer.render(this.scene,cam)}
   this.cockpit.visible=fp&&u.kind==='plane';
-  if(this.cockpit.visible){
+  const gunner=fp&&u.kind==='hunter';
+  this.fieldGun.p.visible=gunner;
+  if(gunner){
+   this.fieldGun.p.position.set(.31,-1.76-.47*f.ads,-1.07);
+   this.fieldGun.gun.position.z=.19*Math.max(0,1-u.fireAge/.34)
+  }
+  if(this.cockpit.visible||gunner){
    this.mounted(f,false);
-   for(const part of this.armScene.children)if(part!==this.cockpit&&!part.isLight)part.visible=false;
+   for(const part of this.armScene.children)if(part!==this.cockpit&&part!==this.fieldGun.p&&!part.isLight)part.visible=false;
    renderer.clearDepth();renderer.render(this.armScene,this.armCam)
   }else if(fp&&u.kind!=='transport'){
    const active=emplaced(s,u)&&!f.frag;

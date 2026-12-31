@@ -66,7 +66,9 @@ test('Artillery is disabled on both sides, even with surplus resources and radio
 test('All units move manually and only armed units can fire',()=>{
  for(let k of M.units){
   let s=quiet(M.create()),u=M.spawn(s,0,k,0,109);s.controlled=u;s.men=[u];
-  advance(s,.3,(u,t)=>M.travel(s,u,0,-t));assert.ok(u.z<109);if(k==='transport'){assert.ok(!M.shoot(s,u,0,0));continue}assert.ok(M.shoot(s,u,0,0));
+  advance(s,.3,(u,t)=>M.travel(s,u,0,-t));assert.ok(u.z<109);
+  if(k==='hunter'){assert.ok(!M.shoot(s,u,0,0));advance(s,.55)}
+  if(k==='transport'){assert.ok(!M.shoot(s,u,0,0));continue}assert.ok(M.shoot(s,u,0,0));
   assert.equal(u.ammo,M.spec[k].clip-1);M.reload(u);advance(s,4.2);assert.equal(u.ammo,M.spec[k].clip)
  }
 });

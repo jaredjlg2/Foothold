@@ -4,7 +4,7 @@ import {rayBox} from './navigation.js';
 export const feet=(s,o)=>(o.yBase??s.ground(o.x,o.z))+(o.deck||0);
 export function canStep(s,u,x,z){
  if(!s.ridge)return true;
- if(u.kind==='tank'||u.kind==='transport')return !bay(x,z)&&!houseAt(x,z);
+ if(u.kind==='hunter'||u.kind==='tank'||u.kind==='transport')return !bay(x,z)&&!houseAt(x,z);
  if(x>-79&&!(u.deck>0))return true;
  const deck=levelAt(x,z,u.deck);
  if(Math.abs(deck-(u.deck||0))>.63)return false;
