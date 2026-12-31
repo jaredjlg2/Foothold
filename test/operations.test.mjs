@@ -492,3 +492,29 @@ test('Online commanders can move and halt a full 200-unit company',()=>{
  m.action(1,{op:'order',ids,halt:true});
  assert.ok(team.every(a=>!a.order));
 });
+
+test('Every battlefield has visible groves and distinct playable relief',()=>{
+ const profiles=new Set();
+ for(const map of ['saire','ridge','pass','canal','fort','delta','six','crown','estuary']){
+  const s=M.create(1,79,0,true,map),trees=s.props.filter(o=>o.kind==='tree');
+  assert.ok(trees.length>200&&trees.every(t=>Number.isFinite(t.turn)&&t.height>0),map);
+  const samples=[];
+  for(let x=-s.X;x<s.X;x+=8)for(let z=-s.Z;z<s.Z;z+=8)samples.push(s.ground(x,z));
+  const high=Math.max(...samples),low=Math.min(...samples);
+  assert.ok(high-low>8,map);
+  profiles.add(high.toFixed(1)+','+low.toFixed(1));
+  if(map==='pass')assert.ok(high>38);
+  if(map==='canal'||map==='estuary')assert.ok(s.rooms.length>70)
+ }
+ assert.equal(profiles.size,9)
+});
+test('A mountain blocks direct fire and climbing costs more than descending',()=>{
+ const s=M.create(1,79,0,true,'pass');s.props=[];s.rooms=[];s.men=[];refresh(s);
+ const a=M.spawn(s,0,'rifle',145,66),b=M.spawn(s,1,'rifle',263,66);
+ assert.ok(!M.sight(s,a,b));
+ assert.ok(M.trace(s,a,Math.PI/2,0).d<M.dist(a,b));
+ a.x=180;a.z=66;
+ const up=M.travel(s,a,.1,0);
+ a.x=180;
+ assert.ok(up>0&&up<M.travel(s,a,-.1,0))
+});

@@ -2,15 +2,15 @@ import {chart} from './fieldmap.js';
 import {isFFA} from './frontiers.js';
 
 const scenes={
- saire:['Village · Rail yard','#efb865','#997150','village'],
+ saire:['Valley · Rail village','#efb865','#997150','village'],
  ridge:['Hilltop · Trenches','#d88565','#764d47','ridge'],
- pass:['Forest · Long sightlines','#a6ced5','#476b70','peaks'],
- canal:['Industry · Bridges','#d7a27a','#805d48','works'],
+ pass:['Mountains · Pine forest','#a6ced5','#476b70','peaks'],
+ canal:['City · Canal bridges','#d7a27a','#805d48','works'],
  fort:['Ramparts · Close combat','#e6cc98','#988159','fort'],
  delta:['Wetlands · Flanking','#9fcbb3','#577265','mill'],
- crown:['Fortified gates · Rush','#e9ad70','#915b44','gates'],
- estuary:['Channels · Shallows','#92cddd','#486a80','port'],
- six:['Junctions · Supply lines','#ddb891','#916654','roads']
+ crown:['Hill fortress · Gates','#e9ad70','#915b44','gates'],
+ estuary:['Port town · Channels','#92cddd','#486a80','port'],
+ six:['Ridges · Junctions','#ddb891','#916654','roads']
 };
 
 // Small landscape prints keep each field recognizable without loading nine 3D worlds.

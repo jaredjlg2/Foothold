@@ -50,7 +50,7 @@ function placeSets(region,clear){
    if(Math.abs(p.x)+w/2>X||Math.abs(p.z)+d/2>Z||!clear(p,Math.max(w,d)/2)||
     flags.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<(q.aux?6:9)+Math.max(w,d)/2)||
     tree&&onRoad(p.x,p.z,2,roads)||!props.every(q=>clearOf(p,q))||!run.every(q=>clearOf(p,q)))return;
-   run.push({...p,kind,w,d,h,...extra})
+   run.push({...p,kind,w,d,h,...extra,turn:extra.turn??(tree?Math.sin(p.x*17+p.z*31)*Math.PI:0)})
   }
   props.push(...run)
  }
@@ -109,6 +109,13 @@ export function teamTerrain(id){
  quad(lane-13,rear-9,'bags',6,1,1);quad(21,rear-5,'shed',11,8,6);
  quad(22,45,'wall',7,1,1.2);quad(16,74,'logs',6,3,1.6);
  quad(lane+25,99,'cabin',10,9,7);quad(lane-13,63,'wall',7,1,1.2);
+ if(marsh){
+  quad(151,77,'farm',11,10,7);quad(170,90,'shed',10,8,6);
+  quad(102,109,'cabin',9,10,6)
+ }else{
+  quad(52,28,'home',10,11,7);quad(64,29,'home',9,11,7);
+  quad(45,49,'shed',11,9,6);quad(116,37,'wall',19,1,2.6)
+ }
  const random=groveSeed();
  for(let j=0;j<65;j++){
   const cx=14+random()*(X-15),cz=random()*(Z-15);
@@ -145,6 +152,17 @@ export function arenaTerrain(id){
  ring(.5,54,0,port?'warehouse':'tower',port?12:4,port?13:4,7);
  ring(0,40,9,'wall',9,1,2.3);ring(0,24,-6,'bags',6,1,1);
  add([{x:0,z:0}],port?'waterTower':'church',port?5:11,port?5:16,10);
+ if(port){
+  // Quayside terraces, with alleys between the waterfront and the inner road.
+  for(const offset of [-31,-15,15,31]){
+   ring(.5,inner-38,offset,'home',10,10,7);
+   ring(.5,inner+37,offset,'warehouse',12,12,8)
+  }
+  ring(0,inner+36,19,'waterTower',5,5,9)
+ }else{
+  ring(0,72,13,'home',10,10,7);ring(0,72,-13,'home',10,10,7);
+  ring(.5,80,12,'wall',9,1,2.6);ring(.5,80,-12,'wall',9,1,2.6)
+ }
  const random=groveSeed();
  for(let j=0;j<65;j++){
   const a=random(),r=65+random()*(radius-44);

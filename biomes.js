@@ -75,7 +75,7 @@ function createLandscape(s){
   !onRoad(x,z,1.1,network)&&!objects.some(o=>Math.abs(o.x-x)<o.w/2+1.6&&Math.abs(o.z-z)<o.d/2+1.6);
  function patch(cx,cz,w,d,type){
   for(let x=Math.floor((cx-w)/2)*2+1;x<=cx+w;x+=2)for(let z=Math.floor((cz-d)/2)*2+1;z<=cz+d;z+=2){
-   if(((x-cx)/w)**2+((z-cz)/d)**2>1+.12*Math.sin(x*.54+Math.abs(z)*.45)||!open(x,z)||water(x,z))continue;
+   if(((x-cx)/w)**2+((z-cz)/d)**2>1+.12*Math.sin(x*.54+Math.abs(z)*.45)||!open(x,z)||water(x,z)||s.map==='pass'&&ground(x,z)>26)continue;
    fields.set(key(x,z),{x,z,type})
   }
  }

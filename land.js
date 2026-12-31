@@ -104,6 +104,9 @@ export function terrain(parent,s){
  let mat=new T.MeshStandardMaterial({map:mask,roughness:1});
  mat.customProgramCacheKey=()=>s.map;
  mat.onBeforeCompile=sh=>{
+  sh.vertexShader='varying vec2 relief;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+   '#include <begin_vertex>\n relief=vec2(position.y,1.-normal.y);');
+  sh.fragmentShader='varying vec2 relief;\n'+sh.fragmentShader;
   let textures={clouds:maps.cloudbank,micro:detailMap(),baseGrass:maps.sward,dirt:maps.track,woods:maps.needles,stone:maps.pave,lightTex:lights,GN:maps.swardN,DN:maps.trackN,CN:maps.paveN};
   for(let k in textures)sh.uniforms[k]={value:textures[k]};
   sh.fragmentShader='uniform sampler2D '+Object.keys(textures).join(',')+';\n'+sh.fragmentShader;
@@ -119,6 +122,11 @@ export function terrain(parent,s){
   'vec3 litter=texture2D(woods,world*.214).rgb;',
   'vec3 path=mix(mix(grass,litter*1.06,w.g*.75),mud,w.r);',
   'path=mix(path,texture2D(stone,world*.189).rgb*.8,w.b);',
+  'float rock=smoothstep(.015,.19,relief.y+(.5-grain.a)*.065);',
+  'path=mix(path,vec3(.135,.129,.114)*(.36+grain.a*.58+swatch.a*.65+edge.g*.54),rock*.85);',
+  s.map==='pass'?'path=mix(path,vec3(.64,.73,.82)*(.74+.36*grain.a),smoothstep(27.,37.,relief.x+swatch.a*7.-rock*6.)*(1.-w.r));':'',
+  s.map==='six'?'path*=mix(vec3(.84,.92,.78),vec3(1.42,.94,.62),smoothstep(-4.,11.,relief.x));':'',
+  s.map==='canal'?'path=mix(path,texture2D(stone,world*.18).rgb*.57,(1.-smoothstep(42.,67.,abs(world.y-448.)))*.66);':'',
   'vec2 bounds=abs(world-'+span/2+'.)-vec2('+s.X+'.,'+s.Z+'.); float edgeDist=max(bounds.x,bounds.y);',
   'path=mix(path,vec3(.013,.019,.016),smoothstep(.0,47.,edgeDist));',
   'float dampSoil=smoothstep(.385,.715,grain.a*.36+swatch.a*.63+(.62-light)*.52);',
@@ -158,7 +166,7 @@ export function terrain(parent,s){
  for(let i=0;i<64;i++){
   let tile=new T.BufferGeometry();
   for(const attr in g.attributes)tile.setAttribute(attr,g.attributes[attr]);
-  tile.setIndex(chunks[i]);tile.boundingSphere=new T.Sphere(V((i%8-3.5)*tileWidth,5,(Math.floor(i/8)-3.5)*tileWidth),tileWidth*.76);
+  tile.setIndex(chunks[i]);tile.boundingSphere=new T.Sphere(V((i%8-3.5)*tileWidth,5,(Math.floor(i/8)-3.5)*tileWidth),Math.hypot(tileWidth*.71,s.map==='pass'?46:18));
   let m=new T.Mesh(tile,mat);m.receiveShadow=true;parent.add(m)
  }
  waterways(parent,s);
@@ -190,6 +198,34 @@ function treeCard(renderer,src,above=false){
  renderer.setRenderTarget(target);renderer.setClearColor(0x000000,0);renderer.clear(true,true,true);renderer.render(s,cam);renderer.setRenderTarget(null);
  return target.texture
 }
+// Branch fans share one vertex-coloured mesh and the same distant cards as the broadleaves.
+function blackPine(){
+ const tree=new T.Group(),rand=rng(42),vertices=[],colors=[];
+ function face(a,b,c,color){
+  vertices.push(...a,...b,...c);
+  for(let j=0;j<3;j++)colors.push(color.r,color.g,color.b)
+ }
+ const trunk=new T.CylinderGeometry(.006,.025,.94,9).translate(0,.47,0);
+ tree.add(new T.Mesh(trunk,new T.MeshStandardMaterial({color:0x503f31})));
+ for(let j=0;j<18;j++){
+  const y=.22+j*.042,r=.32*(1-j/20);
+  for(let i=0;i<12;i++){
+   const a=i*PI/6+j*2.4,R=r*(.63+rand()*.4),dy=.024*rand();
+   const at=(theta,d,h)=>[Math.cos(theta)*d,y+h,Math.sin(theta)*d];
+   const tint=new T.Color(0x294e37).multiplyScalar(.65+rand()*.56+j*.025);
+   for(let k=-2;k<=2;k++){
+    const end=at(a+k*.125,R*(1-Math.abs(k)*.16),dy-.18*R);
+    const root=at(a,.003,.059),tip=at(a+k*.13+.08,R*.72,dy+.019);
+    face(root,end,tip,tint);face(root,tip,at(a+k*.13+.15,R*.91,dy-.23*R),tint)
+   }
+  }
+ }
+ const g=new T.BufferGeometry();
+ g.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ g.setAttribute('color',new T.Float32BufferAttribute(colors,3));g.computeVertexNormals();
+ const mat=new T.MeshStandardMaterial({side:T.DoubleSide,vertexColors:true});mat.name='branches';
+ tree.add(new T.Mesh(g,mat));return tree
+}
 export function forest(parent,s,renderer){
  const ground=s.ground;
  let r=rng(243),trees=s.props.filter(o=>o.kind==='tree').map(o=>({...o}));
@@ -200,7 +236,7 @@ export function forest(parent,s,renderer){
  }
  let mtx=new T.Object3D(),levels=[],geos=[];
  for(let i=0;i<2;i++){
-  let src=art[i?'linden':'oak'].clone();
+  let src=i&&s.map==='pass'?blackPine():art[i?'linden':'oak'].clone();
   if(!i){
    // Keep the broad trunk but replace the large leaf cards with smaller oak branches.
    let twigs=art.linden.children.find(m=>m.material?.name==='branches_projection');
@@ -279,6 +315,7 @@ export function undergrowth(parent,s){
   if(s.rooms?.some(r=>!r.tower&&Math.abs(x-r.x)<r.w/2+.3&&Math.abs(z-r.z)<r.d/2+.3))continue;
   if(s.biome.water(x,z)?.edge<.3)continue;
   let {p}=patch(x,z),y=ground(x,z)-.069,plain=terrainAt(s,{x,z})==='plain';
+  if(s.map==='pass'&&y>27)continue;
   let color=col(plain?0xb7a465:s.ridge?(r()<.55?0x93793d:0x79612e):r()<.27?0x706729:0x59632a).multiplyScalar(.5+r()*.69),h=plain?.17:r()*.35+.17;
   p.push(x,y,z,r()*PI*2,.83+.33*r(),h,color.r,color.g,color.b)
  }
