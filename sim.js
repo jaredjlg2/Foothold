@@ -282,7 +282,7 @@ function beginLeg(u,leg){
  if(u.kind==='plane')u.extendUntil=0;
  u.indoor=u.towerPost=u.post=u.guardHere=null;
  u.shelter=u.escape=null;if(u.ducking){posture(u,'stand');u.ducking=false}
- u.order=leg;u.path=[];u.repath=0;u.scan=0;u.aim=null;u.blockedTime=0
+ u.order=leg;u.path=[];u.repath=0;u.scan=0;u.aim=null;u.progressCheck=null;u.blockedTime=0
 }
 // Taking direct control replaces the whole route, including saved squad orders.
 export function takeControl(u){
@@ -1005,7 +1005,11 @@ function guardArea(s,u,anchor,v,dt){
    else p.stuck=0;
    if(!threat&&u.kind!=='tank')u.angle=yaw
   }
-  if(!step||p.stuck>1.5){p.x=u.x;p.z=u.z;moving=false}
+  if(!step||p.stuck>.65){
+   if(!p.retried){
+    p.path=route(s,u,p,true);p.retried=true;p.stuck=0
+   }else{p.x=u.x;p.z=u.z;moving=false}
+  }
  }
  if(!vehicle(u)){
   const peek=threat&&!u.reload&&u.cd<.23&&!sight(s,{...u,height:1.06},threat);
@@ -1168,7 +1172,17 @@ function updateBot(s,u,dt){
  if(o.target?.hp<=0){nextLeg(u);return}
  if(o.target){o.x=o.target.x;o.z=o.target.z}
  if(!u.deck&&dist(u,o)<.58){nextLeg(u);return}
- if(!u.deck&&(u.repath<=0||!u.path.length&&u.repath<.8)){u.path=route(s,u,o);u.repath=3.8+s.random();
+ // Check actual progress, including sideways sliding and separation from
+ // other troops. Travel alone can report movement while a squad is pinned.
+ const check=u.progressCheck,waypoint=u.path[0];
+ let stalled=false;
+ if(!u.deck&&(!check||check.p!==waypoint||s.t>=check.until)){
+  const remaining=waypoint?dist(u,waypoint):dist(u,o);
+  stalled=!!check&&check.p===waypoint&&remaining>.11&&check.remaining-remaining<.16;
+  u.progressCheck={p:waypoint,remaining,until:s.t+.72}
+ }
+ if(!u.deck&&(stalled||u.repath<=0||!u.path.length&&u.repath<.8)){
+  u.path=route(s,u,o,stalled||u.blockedTime>.3);u.repath=3.8+s.random();
   if(u.task&&!o.target){let last=u.path.at(-1)||u;if(dist(last,o)<2.8&&dist(last,o)>.05&&!s.blocks.some(b=>rayBox(last.x,last.z,o.x-last.x,o.z-last.z,b,u.r+.025)<1))u.path.push(o)}}
  const ladder=u.deck>0&&roomAt(s,u)?.ladder;
  if(ladder&&ladderNear(s,u)){jump(s,u);return}
@@ -1179,7 +1193,7 @@ function updateBot(s,u,dt){
   return
  }
  let d=dist(u,p);
- if(d<.32){u.path.shift();return}
+ if(d<(u.path.length>1?.11:.32)){u.path.shift();return}
  let pace=u.task?.id==='follow'?(dist(u,u.task.leader)>8?1.48:1.08):u.task&&u.order.move?1:.84;
  if(u.task&&(u.task.leader.pilot||u.task.leader===s.controlled)&&(s.leads?.[u.side]||s.lead).rank>=3&&!(s.leads?.[u.side]||s.lead).shock)pace*=1.2;
  let a=heading(u,p),l=Math.min(d,dt*spec[u.kind].speed*pace*(u.disabledUntil>s.t?.52:1)*(u.suppressed>0?.38:1));

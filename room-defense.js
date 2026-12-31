@@ -72,13 +72,13 @@ export function defendInside(s,u,r,dt){
     path=localPath(s,u,r,offset(d,-1.2),false);
     if(path)break
    }
-   state.path=path||route(s,u,goal);state.retry=s.t+3;state.stuck=0
+   state.path=path||route(s,u,goal,state.stuck>.45);state.retry=s.t+3;state.stuck=0
   }
  }else if(state.check<=s.t||state.stuck>.45){
   state.check=s.t+.75+(u.id%5)*.06;
   const post=chooseWindow(s,u,r,state.post);
   if(post&&(state.post!==post||state.stuck>.45||!state.path.length&&dist(u,post)>.32)){
-   state.path=localPath(s,u,r,post,true)||[];
+   state.path=state.stuck>.45?route(s,u,post,true):localPath(s,u,r,post,true)||[];
    state.post=post;state.stuck=0
   }
  }

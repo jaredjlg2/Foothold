@@ -34,7 +34,48 @@ export function refresh(s){
  for(let u of s.men)u.repath=0
 }
 export const near=(s,x,z)=>s.cells[Math.floor(z/12)*100+Math.floor(x/12)]||[];
-export function route(s,u,dest){
+// Refine only the part near a doorway or a stalled unit. Centre the grid
+// on the unit so a soldier against a wall starts on the correct side.
+function detailRoute(s,u,dest,barriers){
+ const step=.4,dx=dest.x-u.x,dz=dest.z-u.z;
+ const scale=Math.min(1,28/Math.hypot(dx,dz));
+ const gx=Math.round(dx*scale/step),gz=Math.round(dz*scale/step);
+ const x0=32-Math.min(gx,0),z0=32-Math.min(gz,0);
+ const W=65+Math.abs(gx),H=65+Math.abs(gz),grid=new Uint8Array(W*H);
+ const coord=i=>({x:u.x+(i%W-x0)*step,z:u.z+(Math.floor(i/W)-z0)*step});
+ const local=[],pad=u.r+.065;
+ for(const o of barriers){
+  const x=x0+(o.x-u.x)/step,z=z0+(o.z-u.z)/step;
+  const w=(o.w/2+pad)/step,d=(o.d/2+pad)/step;
+  if(x+w<0||z+d<0||x-w>=W||z-d>=H)continue;
+  local.push(o);
+  const left=Math.max(0,Math.ceil(x-w)),right=Math.min(W-1,Math.floor(x+w));
+  for(let j=Math.max(0,Math.ceil(z-d));j<=Math.min(H-1,Math.floor(z+d));j++)
+   grid.fill(1,j*W+left,j*W+right+1)
+ }
+ for(let i=0;i<W;i++)if(Math.abs(u.x+(i-x0)*step)>s.X)
+  for(let j=0;j<H;j++)grid[j*W+i]=1;
+ for(let j=0;j<H;j++)if(Math.abs(u.z+(j-z0)*step)>s.Z)grid.fill(1,j*W,(j+1)*W);
+ const clear=(a,b,p)=>!local.some(o=>rayBox(a.x,a.z,b.x-a.x,b.z-a.z,o,p)<1);
+ // A unit pressed against a jamb may need to step away before turning.
+ const start=x0+z0*W;
+ for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+  const next=start+i+j*W;
+  if(!clear(u,coord(next),u.r-.0001))grid[next]=1
+ }
+ const path=searchJS(grid,W,H,start,x0+gx,z0+gz,coord);
+ const result=[];
+ let from=u;
+ while(path.length){
+  let i=path.length-1;
+  if(!clear(from,path[i],u.r-.0001))break;
+  while(i&&clear(from,path[i-1],pad-.01))i--;
+  from=path[i];result.push(from);path.length=i
+ }
+ if(scale===1&&clear(from,dest,u.r+.005)&&Math.hypot(from.x-dest.x,from.z-dest.z)>.01)result.push(dest);
+ return result
+}
+export function route(s,u,dest,recover=false){
  const {X,Z}=s,W=X+1,H=Z+1,N=W*H;
  const coord=i=>({x:(i%W)*2-X,z:Math.floor(i/W)*2-Z});
  // The two-metre grid can skip a thin doorway or wall. Route reinforcements
@@ -45,23 +86,37 @@ export function route(s,u,dest){
  let pad=u.r+.085,grid=s.grids[key];
  const clear=(a,b)=>blood?blood.clear(s,barriers,a,b,pad):!barriers.some(o=>rayBox(a.x,a.z,b.x-a.x,b.z-a.z,o,pad)<1);
  if(clear(u,dest))return [dest];
- if(!grid){
-  grid=s.grids[key]=new Uint8Array(N);
-  for(let o of barriers){
-   let p=key==='armor'?1.9:.62;
-   for(let j=Math.max(0,Math.ceil((o.z+Z-o.d/2-p)/2));j<=Math.min(H-1,Math.floor((o.z+Z+o.d/2+p)/2));j++)
-    for(let i=Math.max(0,Math.ceil((o.x+X-o.w/2-p)/2));i<=Math.min(W-1,Math.floor((o.x+X+o.w/2+p)/2));i++)grid[i+j*W]=1;
+ const inRoom=p=>s.defenseRooms.some(r=>Math.abs(p.x-r.x)<r.w/2+.1&&Math.abs(p.z-r.z)<r.d/2+.1);
+ const indoors=key==='foot'&&(inRoom(u)||inRoom(dest)&&Math.hypot(dest.x-u.x,dest.z-u.z)<28);
+ if(indoors||recover){
+  const fine=detailRoute(s,u,dest,barriers);
+  if(fine.length){
+   const last=fine.at(-1);
+   if(Math.hypot(dest.x-u.x,dest.z-u.z)>28&&Math.hypot(u.x-last.x,u.z-last.z)>5)
+    return fine.concat(coarseRoute({...u,x:last.x,z:last.z}));
+   return fine
   }
  }
- let a=Math.round((u.x+X)/2)+Math.round((u.z+Z)/2)*W,bx=Math.round((dest.x+X)/2),bz=Math.round((dest.z+Z)/2);
- const path=blood?.search(grid,W,H,a,bx,bz,coord)??searchJS(grid,W,H,a,bx,bz,coord);
- let result=[],from=u;
- while(path.length){
-  let i=path.length-1;
-  for(let j=i-1;j>=0;j--){if(!clear(from,path[j]))break;i=j}
-  from=path[i];result.push(from);path.length=i
+ return coarseRoute(u);
+ function coarseRoute(u){
+  if(!grid){
+   grid=s.grids[key]=new Uint8Array(N);
+   for(let o of barriers){
+    let p=key==='armor'?1.9:.62;
+    for(let j=Math.max(0,Math.ceil((o.z+Z-o.d/2-p)/2));j<=Math.min(H-1,Math.floor((o.z+Z+o.d/2+p)/2));j++)
+     for(let i=Math.max(0,Math.ceil((o.x+X-o.w/2-p)/2));i<=Math.min(W-1,Math.floor((o.x+X+o.w/2+p)/2));i++)grid[i+j*W]=1;
+   }
+  }
+  let a=Math.round((u.x+X)/2)+Math.round((u.z+Z)/2)*W,bx=Math.round((dest.x+X)/2),bz=Math.round((dest.z+Z)/2);
+  const path=blood?.search(grid,W,H,a,bx,bz,coord)??searchJS(grid,W,H,a,bx,bz,coord);
+  let result=[],from=u;
+  while(path.length){
+   let i=path.length-1;
+   for(let j=i-1;j>=0;j--){if(!clear(from,path[j]))break;i=j}
+   from=path[i];result.push(from);path.length=i
+  }
+  return result
  }
- return result
 }
 
 function searchJS(grid,W,H,a,bx,bz,coord){
