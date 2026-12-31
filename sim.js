@@ -944,8 +944,13 @@ function updateBot(s,u,dt){
  const defending=leg?.mission==='defend';
  const guarding=u.task?.role==='guard'&&['hold','move','cover'].includes(u.task.id);
  const anchor=defending?leg:guarding?u:u.guardHere;
- const local=anchor&&!u.deck&&(!!u.post||dist(u,anchor)<=12);
- if(local){
+ const holdLevel=defending&&leg.here&&u.deck>0;
+ const local=holdLevel||anchor&&!u.deck&&(!!u.post||dist(u,anchor)<=12);
+ if(holdLevel){
+  if(leg.next?.length){nextLeg(u);return}
+  u.ducking=!v||u.reload>0;
+  posture(u,u.ducking?'kneel':'stand')
+ }else if(local){
   if(guardArea(s,u,anchor,v,dt)&&leg?.next?.length){nextLeg(u);return}
  }else if(!defending&&!(u.deck&&roomAt(s,u)?.tower)&&maneuver(s,u,v,dt))return;
  if(local&&v?.building)v=null;

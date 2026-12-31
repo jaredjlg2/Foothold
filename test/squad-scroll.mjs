@@ -27,18 +27,13 @@ const drag=async(x,y,toX,toY)=>{
 await drag(586,248,624,318)
 assert.equal(await p.locator('#sel').innerText(),'Assault')
 assert.equal(await p.locator('#cards .picked').count(),1)
-// The targeting click on a friendly must issue Defend without taking control.
+// Both inputs defend immediately without arming a ground click.
 const defend=p.locator('[data-direct=defend]')
 await defend.click()
-await p.waitForSelector('[data-direct=defend][aria-pressed=true]')
-assert.match(await p.locator('#mid').innerText(),/DEFEND/)
-await p.mouse.click(638,300)
-await p.waitForSelector('[data-direct=defend][aria-pressed=false]')
-assert.match(await p.locator('#feed').innerText(),/nearest sandbags, wall corner or building.*Crouch and defend.*1 assigned/)
+await p.waitForFunction(()=>document.querySelector('#feed').innerText.includes('Defending here · 1 assigned'))
 await k.press('y')
-await p.waitForSelector('[data-direct=defend][aria-pressed=true]')
-await k.press('Escape')
-await p.waitForSelector('[data-direct=defend][aria-pressed=false]')
+await p.waitForFunction(()=>document.querySelector('#feed').innerText.split('Defending here').length>=3)
+assert.doesNotMatch(await p.locator('#mid').innerText(),/Click a position/)
 await p.mouse.click(545,260,{button:'right'})
 await p.waitForSelector('#dock:visible')
 // Drag back to the starting point on the rifleman. It must not become a click.

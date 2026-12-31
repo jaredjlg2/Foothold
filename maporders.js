@@ -1,6 +1,6 @@
 import {colors} from './six.js';
 // The north-up command sheet shares the minimap projection and the RTS order system.
-import {MAX_STOPS,X,Z,CAP,clamp,dist,army,spec,command,hq} from './sim.js';
+import {MAX_STOPS,X,Z,CAP,clamp,dist,army,spec,command,order,hq} from './sim.js';
 import {dismiss} from './squad.js';
 import {planningSpeed} from './difficulty.js';
 
@@ -60,13 +60,21 @@ export function sendTeam(s,chosen,p,{fast=false,target=null,contact=null,halt=fa
  if(!troops.length)return 0;
  if(append&&!halt&&troops.some(a=>a.order?.next?.length>=MAX_STOPS-1))return -1;
  if(fast)target=contact=null;
+ const here=mission==='defend'&&!p;
  if(s.request){
-  s.request('order',{ids:troops.map(a=>a.id),x:p?.x,z:p?.z,fast,target:target?.id,contact:contact?.id,halt,append,mission,escort:escort?.id});
+  s.request('order',{...(here?{here:true}:{}),ids:troops.map(a=>a.id),x:p?.x,z:p?.z,fast,target:target?.id,contact:contact?.id,halt,append,mission,escort:escort?.id});
   return troops.length
  }
  if(s.leads)for(let a of troops){a.bot=0;a.humanOrder=true}
  if(halt){
   for(let a of troops){dismiss(a);a.order=null;a.path=[];a.aim=null;a.scan=0;a.guardHere={x:a.x,z:a.z}}
+ }else if(here){
+  // Use each soldier's authoritative position, without formation offsets.
+  for(const u of troops){
+   const at=append?(u.order?.next?.at(-1)||u.order||u):u;
+   const leg=order(s,u,at.x,at.z,null,false,append);
+   leg.mission='defend';leg.byMap=true;leg.here=at===u
+  }
  }else{
   // Enemy infantry orders use the last reported position. Only acquire a live target in sight.
   const flag=!mission&&!fast&&!contact&&!target&&s.points.reduce((best,a)=>

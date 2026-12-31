@@ -185,7 +185,7 @@ function drawGroups(){
  });
  for(const b of document.querySelectorAll('[data-direct]')){
   b.disabled=!f.selected.length;
-  if(['focus','defend'].includes(b.dataset.direct))b.setAttribute('aria-pressed',String(f.pendingOrder?.action===b.dataset.direct))
+  if(b.dataset.direct==='focus')b.setAttribute('aria-pressed',String(f.pendingOrder?.action===b.dataset.direct))
  }
 }
 const shortcuts={KeyY:'defend',KeyC:'capture',KeyQ:'hunt',KeyT:'armor',KeyN:'infantry',KeyZ:'focus',KeyX:'halt',KeyR:'retreat'};
@@ -193,7 +193,7 @@ function direct(action,append=false,target=null){
  if(s.controlled||f.screen!=='battle')return;
  if(!f.selected.length)return toast('Select troops first');
  f.place=null;
- if((action==='focus'||action==='defend')&&!target){
+ if(action==='focus'&&!target){
   f.pendingOrder=f.pendingOrder?.action===action?false:{action,append};return
  }
  f.pendingOrder=false;
@@ -405,11 +405,6 @@ function minimap(ev){
 }
 mini.onpointerdown=e=>{
  const p=minimap(e);
- if(f.pendingOrder?.action==='defend'){
-  if(e.button===0)direct('defend',f.pendingOrder.append||e.shiftKey,p);
-  if(e.button===2)f.pendingOrder=false;
-  return
- }
  if(e.button===0)center(p.x,p.z);if(e.button===2&&!placeRally(p))move(p.x,p.z,null,f.selected,e.shiftKey)
 };
 mini.onpointermove=e=>{if(e.buttons===1){let p=minimap(e);center(p.x,p.z)}};
@@ -445,12 +440,6 @@ function onDown(e){
  if(f.pendingOrder){
   if(e.button===2){f.pendingOrder=false;return}
   if(e.button===0){
-   if(f.pendingOrder.action==='defend'){
-    const point=v.pick(x,y);
-    if(point)direct('defend',f.pendingOrder.append||e.shiftKey,point);
-    else toast('Click a position on the battlefield');
-    return
-   }
    const enemy=pickUnit(x,y,1);
    if(enemy)direct('focus',f.pendingOrder.append||e.shiftKey,enemy);
    else toast('Click an enemy unit or building');
@@ -1222,7 +1211,7 @@ function updateUI(){
  if(!text&&hq(s,0)?.hit>0)text='Headquarters under attack';
 
  if(!text&&rallySites().length)text='Right-click to set a rally point · Right-click the base to clear';
- write('mid',f.pendingOrder?.action==='defend'?'DEFEND   /   Click a position   ·   Crouch and guard the nearest sandbags or corner':f.pendingOrder?'FOCUS FIRE   /   Click an enemy   ·   Esc to cancel':text);
+ write('mid',f.pendingOrder?'FOCUS FIRE   /   Click an enemy   ·   Esc to cancel':text);
  $('advance').hidden=s.versus||s.level>=2||s.advanceStarted;
  if(!$('advance').hidden)write('advance',s.rules.name+'   ·   Enemy advance in '+Math.ceil(s.aiOrders)+'s');
  c.clearRect(0,0,innerWidth,innerHeight);

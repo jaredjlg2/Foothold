@@ -219,3 +219,33 @@ for(const blood of [false,true])test('Defend crouches at the nearest building or
   assert.equal(a.post.barrier,corner)
  }
 });
+
+test('One-click Defend stops separate routes and keeps each soldier near their own cover',()=>{
+ const s=trainingField();
+ s.props=[-24,24].map(x=>({kind:'bags',x,z:0,w:8,d:1,h:1}));refresh(s);
+ const group=s.props.map(b=>spawn(s,0,'rifle',b.x,5));
+ issueCommand(s,group,'retreat');
+ const result=issueCommand(s,group,'defend');
+ assert.equal(result.marks.length,2);
+ for(const u of group){
+  assert.equal(u.order.x,u.x);assert.equal(u.order.z,u.z);
+  assert.equal(u.order.mission,'defend')
+ }
+ runTicks(s,110);
+ for(const u of group){
+  assert.ok(Math.abs(u.x-u.order.x)<5&&u.z>0&&u.z<2);
+  assert.equal(u.posture,'kneel')
+ }
+});
+test('Online Defend uses each server position and keeps elevated guards on their level',()=>{
+ const m=new Match(1,false,[{id:1},{id:2}]),s=m.s;
+ const [a,b]=army(s,0),room=s.rooms.find(r=>r.ladder);
+ Object.assign(a,{x:room.ladder.x,z:room.ladder.z,deck:room.top});
+ const client={...s,request:(op,data)=>m.action(1,{op,...data})};
+ issueCommand(client,[a,b],'defend');
+ for(const u of [a,b]){
+  assert.equal(u.order.mission,'defend');
+  assert.equal(u.order.x,u.x);assert.equal(u.order.z,u.z)
+ }
+ runTicks(s,40);assert.equal(a.deck,room.top);assert.ok(!a.climb)
+});
