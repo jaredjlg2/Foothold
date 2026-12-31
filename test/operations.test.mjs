@@ -933,3 +933,15 @@ test('Iron Ridge permits vaults at open facade windows but keeps the stair wall 
  }
  assert.ok(panels.length>=2)
 });
+test('Rapid online stance presses cycle crouch, prone, stand and skip prone in fords',()=>{
+ const m=duel(),s=m.s,u=M.army(s,0)[0];
+ m.action(1,{op:'take',unit:u.id,rev:1});
+ const press=(expected,pose='cycle')=>{
+  m.action(1,{op:'pose',unit:u.id,pose});
+  assert.equal(u.posture,expected);assert.equal(u.crouch,expected!=='stand')
+ };
+ press('kneel');press('prone');press('stand');
+ press('prone','toggleProne');press('stand','toggleProne');
+ s.biome.water=()=>({depth:.4});
+ press('kneel');press('stand')
+});

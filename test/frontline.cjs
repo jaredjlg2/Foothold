@@ -16,7 +16,7 @@ const {chromium}=require(process.env.PW||'playwright'),assert=require('node:asse
   await key('KeyR');await expectText('weapon','RELOADING');
   await key('KeyB');await expectText('weapon','KNIFE');
   await wait(480);await shot('freight');
-  await key('KeyC');await expectText('vitals','KNEEL');await key('KeyZ');await expectText('vitals','PRONE');
+  await key('KeyC');await expectText('vitals','CROUCH');await key('KeyC');await expectText('vitals','PRONE');await key('KeyC');await expectText('vitals','STAND');await key('KeyZ');await expectText('vitals','PRONE');
   await page.keyboard.down('KeyS');await expectText('vitals','CRAWL');await wait(1370);await page.keyboard.up('KeyS');
   await key('KeyZ');await expectText('vitals','STAND');
   await key('Space');await page.waitForFunction(()=>/AIRBORNE|VAULT/.test(document.getElementById('vitals').innerText),null,{timeout:3000});
