@@ -10,8 +10,45 @@ import {bridgeHalf,crossings} from './theaters.js';
 import {bridges,RIVER} from './front.js';
 import {ground,rng} from './sim.js';
 import {PI,V,mats,group,box,sack,rock,cyl,bar,tri,bake,metal,coal,iron,wood,olive,canvasTan,canvas,flag,drum,crate} from './mesh.js';
+function gunPlatform(side){
+ const p=group(),base=group(p),head=group(p),tube=group(head,0,2.55,0);
+ const paint=side?0x807564:0x61694d,stripe=side?0xbf6043:0x8ebccb;
+ head.name='traverse';tube.name='barrel';
+ box(base,0,.24,0,5,.7,5,0x827f71,'stone');
+ cyl(base,0,.95,0,2.42,.94,0x96917f,'stone',12,.91);
+ cyl(base,0,1.47,0,2.08,.22,iron,'steel',32);
+ cyl(base,0,1.66,0,1.86,.18,metal,'steel',32);
+ for(let i=0;i<24;i++){
+  const a=i*PI/12;
+  cyl(base,1.96*Math.sin(a),1.61,1.96*Math.cos(a),.057,.085,coal,'steel',6)
+ }
+ for(const k of [-1,1])for(const j of [-1,1]){
+  box(base,2*k,.75,2*j,.73,.39,.73,0x777264,'stone');
+  cyl(base,2*k,1,2*j,.12,.14,iron,'steel',6)
+ }
+ cyl(head,0,2.29,0,1.99,1.14,paint,'steel',8,.81);
+ cyl(head,0,2.89,0,1.6,.095,olive,'steel',8);
+ cyl(head,.67,3,0,.57,.2,iron,'steel',16);
+ cyl(head,.67,3.12,0,.52,.08,paint,'steel',16);
+ box(head,.67,3.2,0,.29,.09,.07,iron,'steel');
+ box(head,-.68,3.04,-.22,.56,.32,.64,paint,'steel');
+ box(head,-.68,3.07,-.55,.43,.14,.05,0x152125,'steel');
+ box(head,0,2.44,-1.55,1.23,.97,.72,metal,'steel',-.13);
+ for(const k of [-1,1]){
+  box(head,k*1.77,2.21,0,.14,.5,.95,paint,'steel',0,0,k*.24);
+  box(head,k*1.85,2.24,0,.055,.17,.92,stripe,'steel',0,0,k*.24);
+  for(let i=0;i<5;i++)box(head,k*(.17+i*.18),2.28,1.75,.09,.55,.12,iron,'steel',-.28)
+ }
+ for(const [z,r,len,color] of [[-2,.32,.94,iron],[-2.9,.19,1.54,paint],[-2.52,.23,.14,metal],[-3.58,.21,.12,stripe],[-3.96,.255,.67,iron],[-4.31,.17,.025,coal]])
+  cyl(tube,0,0,z,r,len,color,'steel',16,1,PI/2);
+ for(const k of [-1,1])for(let i=0;i<3;i++)box(tube,k*.243,0,-3.8-i*.17,.035,.15,.09,coal,'steel');
+ bake(base);bake(tube);
+ head.remove(tube);bake(head);head.add(tube);
+ return p
+}
 export function building(b){
  const p=group(),{kind,w,d,side}=b;
+ if(kind==='cannon')return gunPlatform(side);
  if(kind==='tower'){
   interiorArt(p,p,layout({...b,x:0,z:0},0),true);
   return bake(p)

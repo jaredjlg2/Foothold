@@ -20,7 +20,7 @@ export function refresh(s){
  s.rooms=s.props.filter(o=>o.room).map(o=>o.room);
  s.solids=s.props.filter(o=>!o.room);
  for(const b of s.bases)if(b.hp>0){
-  if(b.progress===1)s.rooms.push({...layout(b,s.ground(b.x,b.z)),owner:b});
+  if(b.progress===1&&b.kind!=='cannon')s.rooms.push({...layout(b,s.ground(b.x,b.z)),owner:b});
   else s.solids.push(b)
  }
  s.blocks=s.ridge?s.solids.filter(o=>!o.air&&!o.pass&&!o.routeOnly):s.solids;

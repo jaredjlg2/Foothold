@@ -175,6 +175,9 @@ export class View {
   }
   if(!src){src=u.building?{p:building(u.kind==='bunker'?{...u,w:spec.bunker.w,d:spec.bunker.d}:u)}:u.kind==='tank'?armor(uniform):soldier(uniform,u.kind);this.assets.set(key,src)}
   let p=src.p.clone(),a={p};p.rotation.y=!u.building&&u.kind!=='tank'?-u.angle:0;
+  if(u.kind==='cannon'){
+   a.head=p.getObjectByName('traverse');a.tube=p.getObjectByName('barrel');a.head.rotation.y=-u.angle;a.kick=0
+  }
   if(u.kind==='bunker')p.rotation.y=-mgAngle(u.facing??u.side*2);
   if(u.kind==='tank'){[a.body,a.turret,a.gun]=p.children}
   else if(!u.building&&u.kind!=='transport'){a.figure=p.children[0];a.weapon=p.children[1];a.rig=[];a.figure.traverse(o=>{if(o.morphTargetInfluences)a.rig.push(o)})}
@@ -213,8 +216,14 @@ export class View {
    }
   }
   if(e.type==='shot'||e.type==='impact'){
-   let u=e.from,a=u.angle||0,d=u.kind==='tank'?4.1:.93;
+   let u=e.from,a=u.angle||0,d=u.kind==='cannon'?4.32:u.kind==='tank'?4.1:.93;
    let start=V(u.x+Math.sin(a)*d,this.ground(u.x,u.z)+(u.deck||0)+eye(u)-.09,u.z-Math.cos(a)*d),end=V(e.to.x,e.to.y,e.to.z);
+   if(u.kind==='cannon'){
+    const model=this.objects.get(u)||this.objects.get([...this.objects.keys()].find(b=>b.id===u.id));
+    if(model)model.kick=.38;
+    start.y+=Math.tan(u.pitch||0)*d;
+    this.puff(...start.toArray(),0x706b60,1.75,.65)
+   }
    if(e.own)start=this.camera.localToWorld(V(.06,-.065,-.93));
    if(!e.flight&&(e.heavy||e.type!=='impact'&&Math.random()<(e.own?.23:.39))){
     const length=start.distanceTo(end);
@@ -226,7 +235,7 @@ export class View {
    }
    let terrain=!e.flight&&e.to.y-this.ground(e.to.x,e.to.z)<.28;
    if((e.to.target||terrain)&&!e.heavy){
-    let material=e.to.target?.kind,steel=['tank','rail','truck','freight'].includes(material);
+    let material=e.to.target?.kind,steel=['tank','cannon','rail','truck','freight'].includes(material);
     if(!['assault','rifle','rocket','sniper'].includes(material))this.bits.burst(end,false,steel,['tree','cabin','shed','logs','cargo'].includes(material));
     if(steel)this.puff(...end.toArray(),0xffbe55,.56,.079,0,true)
    }
@@ -431,6 +440,10 @@ export class View {
     const distance=Math.sqrt(far+(!fp&&!title?alt*alt:0));
     v.detail(distance,(fp?74/cam.fov:1)*this.quality.detail,lighter);
     v.shadow.visible=o!==u||!fp
+   }
+   if(o.kind==='cannon'){
+    v.head.rotation.y=-o.angle;v.tube.rotation.x=o.pitch;
+    v.kick=Math.max(0,v.kick-dt*1.6);v.tube.position.z=v.kick
    }
    if(o.building){p.scale.y=.12+.88*o.progress;continue}
    if(o.kind==='transport'){

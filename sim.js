@@ -32,6 +32,7 @@ export const spec={
  barracks:{name:'Barracks',hp:580,w:9,d:5.8,h:4,price:110,fuel:0,building:true,time:9,tip:'Trains riflemen, assault troops, snipers, anti-tank infantry and transports. Set a rally point to use this Barracks for reinforcements.'},
  motor:{name:'Tank works',hp:750,w:9,d:8,h:5.2,price:650,fuel:170,building:true,time:18,tip:'Builds medium tanks. Each tank takes 22 seconds to train.'},
  tower:{name:'Watchtower',hp:340,w:5,d:5,h:5.99,price:90,fuel:5,building:true,time:9,tip:'Select infantry and right-click the tower to send up to three soldiers. In first person, press Space at the ladder.'},
+ cannon:{name:'HQ cannon',hp:1400,w:5,d:5,h:3.2,price:320,fuel:65,building:true,time:24,range:92,damage:375,delay:1.85,hqRadius:18,tip:'One rotating cannon within 18 m of HQ. Engages vehicles at 92 m and infantry at 46 m. Keep its line of fire clear.'},
  bunker:{name:'MG nest',hp:400,w:4.8,d:4,h:2.35,price:80,fuel:5,building:true,time:8,range:47,tip:'Keep a friendly soldier within 10 m during construction. R rotates the firing arc.'},
  smoke:{name:'Smoke kit',tech:'smoke',price:85,fuel:6,time:10,from:'barracks',tip:'Infantry lay smoke to break sight and escape suppression. Press E in either view.'},
  skirts:{name:'Side skirts',tech:'skirts',price:118,fuel:34,time:18,from:'motor',tip:'Armor choice. Cut side hits by 35%. Rear stays vulnerable. Excludes AP shells.'},
@@ -63,7 +64,7 @@ export function equip(s,k,selected,kind){
 export const TICKETS=720;
 export const ARTILLERY=false;
 export const support=ARTILLERY?['smoke','research','ap','skirts','barrage']:['smoke','ap','skirts'];
-export const units=['rifle','assault','rocket','tank','sniper','transport'],buildings=['barracks','supply','motor','bunker','tower'];
+export const units=['rifle','assault','rocket','tank','sniper','transport'],buildings=['barracks','supply','motor','bunker','tower','cannon'];
 export const inside=(x,z,o,pad=0)=>Math.abs(x-o.x)<o.w/2+pad&&Math.abs(z-o.z)<o.d/2+pad;
 function gap(x,z,o){return Math.hypot(Math.max(0,Math.abs(x-o.x)-o.w/2),Math.max(0,Math.abs(z-o.z)-o.d/2))}
 export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occupied=null,tanks=true){
@@ -109,6 +110,7 @@ export function siteSpec(kind,facing=0){
 function makeBase(s,side,kind,x,z,ready=false,facing=side*2){
  let info=siteSpec(kind,facing),b={id:s.next++,kind,side,x,z,w:info.w,d:info.d,h:info.h,max:info.hp,hp:ready?info.hp:info.hp*.22,building:true,progress:ready?1:0,queue:[],cd:0,hit:0};
  if(kind==='bunker')b.facing=facing;
+ if(kind==='cannon'){b.angle=heading(b,{x:0,z:0});b.scan=0;b.pitch=0}
  s.bases.push(b);refresh(s);return b
 }
 export function spawn(s,side,kind,x,z){
@@ -142,6 +144,7 @@ export function reason(s,k,type,site){
   if(type==='ap'&&research('skirts')||type==='skirts'&&research('ap'))return 'Armor choice locked'
  }
  if(type==='barrage'){if(!side.radio)return 'Research Field radio';if(side.cool>0)return 'Ready in '+Math.ceil(side.cool)+'s'}
+ if(type==='cannon'&&bs.some(b=>b.kind==='cannon'))return 'One cannon per HQ';
  if(type==='supply'&&bases(s,k,type).length>=2)return 'Depot limit reached';
  if(type==='transport'&&army(s,k).filter(u=>u.kind===type).length+bs.reduce((n,b)=>n+b.queue.filter(q=>q.kind===type).length,0)>=2)return 'Two transports per team';
  if(type==='sniper'&&army(s,k).filter(u=>u.kind==='sniper').length+bs.reduce((n,b)=>n+b.queue.filter(q=>q.kind==='sniper').length,0)>=2)return 'Two snipers per team';
@@ -163,6 +166,10 @@ export const hasBuilder=(s,side,site)=>s.men.some(u=>
 export function canPlace(s,k,type,x,z,facing=s.sides[k].facing??k*2){
  if(s.sides[k].out)return 'HQ destroyed · Spectating';
  if(type==='bunker'&&(!Number.isInteger(facing)||facing<0||facing>3))return 'Invalid MG facing';
+ if(type==='cannon'){
+  const home=hq(s,k);
+  if(!home||home.hp<=0||!(dist(home,{x,z})<=spec.cannon.hqRadius))return 'Build within 18 m of HQ'
+ }
  const a=siteSpec(type,facing);
  if(!a?.building||type==='hq')return 'Invalid structure';
  if(s.ridge&&(houseAt(x,z)||bay(x,z)))return 'Use open ground outside buildings and trenches';
@@ -309,7 +316,7 @@ export function travel(s,u,dx,dz){
  let d=dist({x:ox,z:oz},u);if(d>.00001){u.walk+=d;u.moving=true;u.hull=Math.atan2(dx,-dz)}
  return d
 }
-export function eye(u){return u.building?1.55:u.kind==='transport'?2.07:u.kind==='tank'?2.42:(u.height??1.61)+(u.lift||0)}
+export function eye(u){return u.kind==='cannon'?2.55:u.building?1.55:u.kind==='transport'?2.07:u.kind==='tank'?2.42:(u.height??1.61)+(u.lift||0)}
 export function posture(u,pose){
  if(vehicle(u)||u.vault>0||u.lift>0||!['stand','kneel','prone'].includes(pose))return false;
  u.posture=pose;u.crouch=pose!=='stand';return true
@@ -714,6 +721,37 @@ const grenadeRange=u=>u.kit==='atKit'?20:14;
 const needsGrenade=(u,v)=>v.kind==='tank'&&!u.building&&u.kind!=='rocket'&&u.kind!=='tank';
 // Keep the opening lanes in the teaching scenarios safe from longer AI shots.
 export const engagementRange=(s,u)=>u.kind==='sniper'&&s.level<0?110:spec[u.kind].range;
+// Track one target through the traverse. Recheck the shot at the muzzle
+// so smoke, a crest, or an intervening wall can break the lock.
+function defendHQ(s,b,dt){
+ const gun=spec.cannon;
+ b.cd=Math.max(0,b.cd-dt);b.scan-=dt;
+ const valid=u=>u&&u.hp>0&&!u.aboard&&u.side!==b.side&&dist(b,u)<=(vehicle(u)?gun.range:gun.range/2);
+ if(b.scan<=0){
+  b.scan=.22;
+  let best=Infinity;
+  b.aim=null;
+  for(const u of s.men){
+   if(!valid(u))continue;
+   const score=(u.kind==='tank'?0:u.kind==='transport'?100:200)+dist(b,u)+u.hp/u.max*20;
+   if(score<best&&sight(s,b,u)){b.aim=u;best=score}
+  }
+ }
+ const v=b.aim;
+ if(!valid(v))return;
+ const delta=heading(b,v)-b.angle,diff=Math.atan2(Math.sin(delta),Math.cos(delta));
+ const turn=1.55*dt;
+ b.angle+=clamp(diff,-turn,turn);
+ const y=feet(s,v)+eye(v)*.77;
+ b.pitch=Math.atan2(y-feet(s,b)-eye(b),dist(b,v));
+ if(b.cd>0||Math.abs(diff)>turn||!sight(s,b,v))return;
+ b.cd=gun.delay;
+ const to={x:v.x,z:v.z,y,target:v};
+ s.events.push({type:'shot',from:b,to,heavy:true,own:false});
+ // Solid shot has no area damage. Infantry can spread out and rush the gun.
+ s.events.push({type:'blast',x:v.x,z:v.z,y,r:1.35});
+ hurt(s,v,vehicle(v)?gun.damage:54,b.side,b)
+}
 function acquire(s,u){
  const support=u.task?.role==='support',mark=support?u.task.mark:null;
  const range=engagementRange(s,u);let best=Infinity,v=null;
@@ -1224,6 +1262,13 @@ export function purchase(s,k=1,level=s.level,commander){
  if(s.t>73&&enlist('smoke'))return;
  if(ARTILLERY&&s.t>106&&enlist('research'))return;
  const enemyArmor=s.men.filter(o=>o.side!==k&&o.hp>0&&o.kind==='tank'&&(!s.ffa||dist(o,hq(s,k))<145)).length;
+ if(enemyArmor>=2&&!count('cannon')&&!reason(s,k,'cannon')){
+  const home=hq(s,k),front=heading(home,{x:0,z:0});
+  for(const offset of [0,.78,-.78,1.45,-1.45]){
+   const a=front+offset;
+   if(build(s,k,'cannon',home.x+15*Math.sin(a),home.z-15*Math.cos(a),commander))return
+  }
+ }
  if(s.tanks&&force.some(a=>a.kind==='tank')&&enlist(enemyArmor>1?'ap':'skirts'))return;
  // Include units already paid for. Upgrades do not occupy a soldier slot.
  const reserved=force.concat(bases(s,k).flatMap(b=>b.queue.filter(q=>!spec[q.kind].tech)));
@@ -1307,6 +1352,7 @@ function economy(s,dt){
    b.repair=!s.major.some(p=>p.owner>=0&&p.owner!==b.side)&&b.hp<b.max;
    if(b.repair)b.hp=Math.min(b.max,b.hp+dt*16)
   }
+  if(b.kind==='cannon')defendHQ(s,b,dt);
   if(b.kind==='bunker'){b.cd-=dt;if(b.cd<=0){let v=acquire(s,b);if(v)autoFire(s,b,v,dist(b,v));else b.cd=.27}}
   let q=b.queue[0];if(q){q.left-=dt;if(q.left<=0&&finish(s,b,q))b.queue.shift()}
  }

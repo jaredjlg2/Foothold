@@ -518,3 +518,72 @@ test('A mountain blocks direct fire and climbing costs more than descending',()=
  a.x=180;
  assert.ok(up>0&&up<M.travel(s,a,-.1,0))
 });
+
+test('HQ cannon requires a nearby friendly HQ, reserves one slot and stays solid',()=>{
+ const s=quiet(),h=M.hq(s,0);
+ s.sides[0].sup=s.sides[0].fuel=1000;
+ s.points[0].owner=0;
+ assert.match(M.canPlace(s,0,'cannon',s.points[0].x,s.points[0].z+12),/HQ/);
+ assert.match(M.canPlace(s,0,'cannon',0,h.z-18.1),/HQ/);
+ assert.ok(!M.build(s,0,'cannon',0,-h.z+14));
+ assert.ok(M.build(s,0,'cannon',0,h.z-14));
+ assert.ok(!M.build(s,0,'cannon',14,h.z));
+ assert.equal(s.sides[0].sup,680);
+ const gun=M.bases(s,0,'cannon')[0],tank=M.spawn(s,1,'tank',35,gun.z);
+ tank.cd=100;advance(s,23);
+ assert.equal(tank.hp,tank.max);
+ advance(s,1.2);assert.ok(s.blocks.includes(gun));
+ assert.ok(!s.rooms.some(r=>r.owner===gun));
+ assert.equal(tank.hp,tank.max);
+ advance(s,1.5);assert.ok(tank.hp<tank.max)
+});
+for(const blood of [false,true])test('HQ cannon defeats three firing tanks but can be overwhelmed · '+(blood?'Blood':'JS'),t=>{
+ useBlood(blood);t.after(()=>useBlood(false));
+ for(const count of [3,6]){
+  const s=quiet();s.sides[0].sup=s.sides[0].fuel=1000;
+  assert.ok(M.build(s,0,'cannon',0,147));advance(s,25);
+  const gun=M.bases(s,0,'cannon')[0];
+  const attackers=Array.from({length:count},(_,i)=>M.spawn(s,1,'tank',(i-(count-1)/2)*9,85));
+  for(const t of attackers)M.order(s,t,gun.x,gun.z,gun);
+  advance(s,20);
+  assert.ok(gun.hp<gun.max);
+  assert.equal(gun.hp>0,count===3);
+  assert.equal(attackers.every(t=>t.hp===0),count===3)
+ }
+});
+test('HQ cannon prioritizes armor, respects smoke and ignores enemy buildings',()=>{
+ const s=quiet();s.sides[0].sup=s.sides[0].fuel=1000;
+ M.build(s,0,'cannon',0,147);advance(s,25);
+ const gun=M.bases(s,0,'cannon')[0],rifle=M.spawn(s,1,'rifle',10,128),tank=M.spawn(s,1,'tank',0,60);
+ rifle.cd=tank.cd=99;
+ s.smokes.push({x:0,z:100,r:8,t:8});
+ assert.ok(!M.sight(s,gun,tank));s.smokes=[];
+ advance(s,.5);assert.ok(tank.hp<tank.max);assert.equal(rifle.hp,rifle.max);
+ tank.z=50;rifle.z=80;
+ const hp=tank.hp;advance(s,3);assert.equal(tank.hp,hp);assert.ok(!gun.aim)
+});
+
+test('All starting sides have space by HQ for a cannon',()=>{
+ for(const map of ['saire','ridge','pass','canal','fort','delta','six','crown','estuary']){
+  const s=M.create(1,79,0,true,map);
+  for(const [side,team] of s.sides.entries()){
+   team.sup=team.fuel=1000;
+   const h=M.hq(s,side);
+   const valid=Array.from({length:24},(_,i)=>i*Math.PI/12).some(a=>
+    !M.canPlace(s,side,'cannon',h.x+15*Math.sin(a),h.z+15*Math.cos(a)));
+   assert.ok(valid,map+' '+side)
+  }
+ }
+});
+test('Online cannon stays at its own HQ and transmits aim without a target reference',()=>{
+ const m=duel(),s=m.s,h=M.hq(s,0);
+ s.sides[0].sup=s.sides[0].fuel=1000;
+ const cmd={op:'build',kind:'cannon',x:h.x+14,z:h.z};
+ m.action(2,cmd);assert.equal(M.bases(s,1,'cannon').length,0);
+ m.action(1,cmd);
+ const gun=M.bases(s,0,'cannon')[0];assert.ok(gun);
+ gun.angle=1.4;gun.pitch=-.17;gun.aim=s.men[0];
+ const c=M.create(1,79,0,true,'pass');receive(c,m.frame(0),1);
+ const copy=M.bases(c,0,'cannon')[0];
+ assert.equal(copy.angle,gun.angle);assert.equal(copy.pitch,gun.pitch);assert.ok(!copy.aim)
+});
