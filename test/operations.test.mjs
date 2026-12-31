@@ -748,3 +748,29 @@ for(const map of ['saire','ridge','canal','pass','fort','delta','six','crown','e
   }
  })
 }
+
+for(const blood of [false,true])test('Squads enter and clear off-grid doorways without crossing walls · '+(blood?'Blood':'JS'),t=>{
+ useBlood(blood);t.after(()=>useBlood(false));
+ for(const kind of ['home','warehouse','church']){
+  const s=quiet(),r=layout({x:1.07,z:.94,kind,w:13,d:14});
+  s.props=[{room:r}];refresh(s);
+  const squad=Array.from({length:6},(_,i)=>M.spawn(s,0,'rifle',r.x+i*1.15,r.z+21));
+  for(const goal of [r,{x:23,z:1}]){
+   sendTeam(s,squad,goal,{fast:true});
+   for(let i=0;i<32*20;i++){
+    M.tick(s,1/32);
+    for(const u of squad)assert.ok(!r.blocks.some(b=>M.inside(u.x,u.z,b,u.r-.001)))
+   }
+   for(const u of squad)assert.ok(M.dist(u,goal)<5,kind+' stalled at '+u.x+', '+u.z)
+  }
+ }
+});
+test('Troops recover around a new barracks without dropping the next waypoint',()=>{
+ const s=quiet();s.sides[0].sup=s.sides[0].fuel=2000;
+ const team=['rifle','mg','engineer','transport','tank'].map((kind,i)=>M.spawn(s,0,kind,-17+i*1.7,176));
+ const end={x:16,z:125};
+ sendTeam(s,team,{x:-15,z:131},{fast:true});
+ sendTeam(s,team,end,{fast:true,append:true});advance(s,1);
+ assert.ok(M.build(s,0,'barracks',-17,157));advance(s,36);
+ for(const u of team)assert.ok(M.dist(u,end)<6,u.kind+' stalled at '+u.x+', '+u.z)
+});
