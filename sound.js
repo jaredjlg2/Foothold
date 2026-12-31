@@ -59,7 +59,7 @@ export class Sound{
  }
  report(src,coax,empty){
   if(!this.ctx||this.mute)return;
-  const smg=coax||src.kind==='assault',heavy=!coax&&(src.kind==='rocket'||src.kind==='tank');
+  const smg=coax||src.kind==='assault',heavy=!coax&&(src.kind==='rocket'||src.kind==='tank'||src.kind==='cannon');
   const pitch=vary()*(src.kind==='rocket'?1.23:coax?.88:1),odd=++this.round%2;
   if(src.kind==='sniper'&&!coax){
    this.play('report',.93,pitch*.84);this.play('crack',.67,pitch*1.09,.09,.009);

@@ -46,6 +46,7 @@ const icons={
  supply:'M2 5h28v16H2z M6 8l10 6 10-6H6zm0 10h20l-10-4z',
  motor:'M1 21V10L16 2l15 8v11h-5v-9H6v9zm8 0v-7h14v7z',
  tower:'M3 2h26v7H3zm4 8h3l-3 13H4zm15 0h3l3 13h-3zM11 10h2v13h-2zm8 0h2v13h-2zm-6 2h6v2h-6zm0 4h6v2h-6zm0 4h6v2h-6z',
+ cannon:'M2 22l3-6h22l3 6zM6 15l2-8h12l4 8zM18 8l12-7 2 4-12 7z',
  bunker:'M2 21l2-9h24l2 9zM1 5h30v5H1zm10 5v3h10v-3z',
  research:'M14 3h4v18h-4zm6 5 3-3 3 3v8l-3 3-3-3 2-2v-4zM9 5l3 3-2 2v4l2 2-3 3-3-3V8zm16-2 2-2 5 6v10l-5 6-2-2 4-6V9zM7 3 5 1 0 7v10l5 6 2-2-4-6V9z',
  barrage:'M3 8L20 5l10-4 2 4-11 5L6 12zm2 5h11l7 8h-5l-4-5H9l-2 6H2z',
@@ -1003,10 +1004,16 @@ function tactical(){
  }
  if(f.place&&f.hover){
   if(f.place==='barrage')ring(f.hover.x,f.hover.z,8,'#ffaf67',3);
+  else if(f.place==='cannon'){
+   const home=hq(s,0);
+   if(home)ring(home.x,home.z,spec.cannon.hqRadius,'#a8f1bb',2);
+   ring(f.hover.x,f.hover.z,spec.cannon.range,'#ffd487',1.5)
+  }
   else{const base=hq(s,0);if(base)ring(base.x,base.z,BUILD,'#c4ebc4',2);for(let p of s.points)if(p.owner===0)ring(p.x,p.z,21,'#c4ebc4',2)}
  }
  for(let u of [...s.bases,...s.men]){
   let base=u.building,tank=u.kind==='tank',sel=(base?f.sites:f.selected).includes(u),at=v.project(u.x,feet(s,u)+(base?u.h+.65:tank?3.49:2.07),u.z),col=colors[u.side];
+  if(!f.place&&u.kind==='cannon'&&sel)ring(u.x,u.z,spec.cannon.range,'#ffd487',1.5);
   if(!f.place&&u.kind==='bunker'&&at.ok&&Math.hypot(at.x-pointer.x,at.y-pointer.y)<62)firingArc(u,u.side);
   if(base&&(sel||u===hover))ring(u.x,u.z,Math.hypot(u.w,u.d)*.54,sel?'#acdeff':'#fffced',2);
   if(!base&&(sel||u===hover)){
@@ -1265,6 +1272,7 @@ function updateUI(){
  if(f.clock>=f.downUntil)$('down').hidden=true;
  let p=s.controlled&&s.points.find(p=>dist(s.controlled,p)<CAP);
  let text=f.place?spec[f.place].name+'  /  Left-click to place  ·  Right-click to cancel':p&&(p.owner!==0||p.contested)?p.name+(p.contested?' contested':p.value<0?'  /  Neutralizing '+Math.round((1+p.value)*100)+'%':'  /  Securing '+Math.round(p.value*100)+'%'):'';
+ if(f.place==='cannon')text='HQ cannon · Build within 18 m of HQ · 360° defense · 92 m vehicle range';
  if(f.place==='bunker'){
   const present=f.hover&&hasBuilder(s,0,f.hover);
   text='MG nest · Facing '+['North','East','South','West'][f.facing]+'  /  '+(present?'Keep':'Move')+' a soldier within '+NEST_RADIUS+' m until built'

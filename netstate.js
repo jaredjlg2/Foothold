@@ -7,7 +7,7 @@ const fixed=x=>typeof x==='number'?Math.round(x*1000)/1000:x;
 const point=p=>p&&({x:fixed(p.x),z:fixed(p.z),target:p.target?{kind:p.target.kind,x:fixed(p.target.x),z:fixed(p.target.z)}:null});
 const encodeLeg=o=>[fixed(o.x),fixed(o.z),o.target?.id||0,o.move,o.byMap,o.focusId,o.next?.map(encodeLeg),o.mission,o.escort?.id];
 const decodeLeg=(o,byId)=>({x:o[0],z:o[1],target:byId.get(o[2]),move:o[3],byMap:o[4],focusId:o[5],mission:o[7],escort:byId.get(o[8])});
-const agent=a=>a&&({id:a.id,x:a.x,z:a.z,kind:a.kind,angle:a.angle,height:a.height,lift:a.lift,deck:a.deck,side:a.side,building:a.building,w:a.w,d:a.d});
+const agent=a=>a&&({id:a.id,x:a.x,z:a.z,kind:a.kind,angle:a.angle,pitch:a.kind==='cannon'?a.pitch:undefined,height:a.height,lift:a.lift,deck:a.deck,side:a.side,building:a.building,w:a.w,d:a.d});
 function effect(e,side,relative){
  let {from,u,to,...data}=e;
  if(from)data.from=agent(from);
