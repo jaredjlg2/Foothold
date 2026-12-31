@@ -135,8 +135,8 @@ export class Match{
    for(const soldier of selected)s.scores.assign(soldier,p.id,k);
    return
   }
-  if(m.op==='equip'&&Array.isArray(m.ids)&&m.ids.length<=s.limit&&typeof m.kind==='string'){
-   return equip(s,k,available(s,k).filter(a=>m.ids.includes(a.id)),m.kind)
+  if(m.op==='equip'&&typeof m.kind==='string'){
+   return equip(s,k,m.kind)
   }
   if(m.op==='setRallyPoint'&&validPoint(s,m)&&Array.isArray(m.ids)&&m.ids.length<=s.bases.length){
    return setRallyPoint(s,k,m.ids,m.x,m.z)

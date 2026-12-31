@@ -47,25 +47,40 @@ export const spec={
  barrage:{name:'Artillery',price:72,fuel:12,tip:'Seven shells on a marked position. 32s cooldown.'}
 };
 export const kits={
- fragKit:{name:'Grenadier',price:40,fuel:4,for:['rifle','assault'],icon:'barrage',tip:'Rifle and assault troops throw wider fragmentation grenades every 8s. Troops throw at nearby infantry and armor.'},
- atKit:{name:'AT grenades',price:55,fuel:9,for:['rifle','assault'],icon:'tank',tip:'Rifle and assault troops trade frags for anti-tank grenades. Hits slow armor for 4s. Range 20m, cooldown 16s. Weak against infantry.'},
+ fragKit:{name:'Grenadier',price:40,fuel:4,for:['rifle','assault'],excludes:'atKit',icon:'barrage',tip:'All riflemen and assault troops get wider fragmentation blasts every 8s. Locks out AT grenades for this match.'},
+ atKit:{name:'AT grenades',price:55,fuel:9,for:['rifle','assault'],excludes:'fragKit',icon:'tank',tip:'All riflemen and assault troops trade frags for AT grenades. Hits slow armor for 4s. Range 20m, cooldown 16s. Locks out Grenadier.'},
  piercer:{name:'HEAT rockets',price:52,fuel:12,for:['rocket'],icon:'rocket',tip:'Bazooka teams deal 25% more damage to armor. No bonus against troops or buildings.'},
- medic:{name:'Field dressings',price:32,fuel:0,for:['rifle','assault','rocket','sniper','mg','engineer'],icon:'skirts',tip:'Infantry recover 8 HP per second after 4s without taking damage. Veteran medics recover 10 HP per second.'}
+ medic:{name:'Field dressings',price:32,fuel:0,for:['rifle','assault','rocket','sniper','mg','engineer'],icon:'skirts',tip:'All infantry recover 8 HP per second after 4s without taking damage. Veterans recover 10 HP per second. Works alongside weapon kits.'}
 };
-export function kitOffer(s,k,selected,kind){
- const item=Object.hasOwn(kits,kind)?kits[kind]:null;
- if(!item||s.sides[k].out)return {error:'Unavailable'};
- const troops=s.men.filter(u=>u.side===k&&u.hp>0&&!u.kit&&!u.pilot&&selected.includes(u)&&item.for.includes(u.kind));
- const price=item.price*troops.length,fuel=item.fuel*troops.length;
- const error=!troops.length?'Select eligible troops without a kit':s.sides[k].sup<price?'Need '+Math.ceil(price-s.sides[k].sup)+' supplies':s.sides[k].fuel<fuel?'Need '+Math.ceil(fuel-s.sides[k].fuel)+' fuel':'';
- return {troops,price,fuel,error}
+export function kitOffer(s,k,kind){
+ const side=s.sides[k];
+ if(typeof kind!=='string'||!Object.hasOwn(kits,kind)||!side||side.out)return {error:'Unavailable'};
+ const {price,fuel,excludes}=kits[kind],owned=side.kits||[];
+ const active=owned.includes(kind),blocked=owned.includes(excludes);
+ const error=!s.tanks&&(kind==='atKit'||kind==='piercer')?'Tanks disabled':
+  active?'Already active for your team':blocked?kits[excludes].name+' already chosen':
+  side.sup<price?'Need '+Math.ceil(price-side.sup)+' supplies':side.fuel<fuel?'Need '+Math.ceil(fuel-side.fuel)+' fuel':'';
+ return {price,fuel,active,blocked,error}
 }
-export function equip(s,k,selected,kind){
- const {troops,price,fuel,error}=kitOffer(s,k,selected,kind);
+// Keep the weapon in the existing unit row. The team research flag supplies
+// the healing bonus even when a soldier also carries a weapon upgrade.
+function issueKit(u,kind){
+ if(kits[kind].for.includes(u.kind)&&(!u.kit||u.kit==='medic'))u.kit=kind
+}
+export function hasDressings(s,u){
+ return u.kit==='medic'||(s.sides[u.side].kits?.includes('medic')&&kits.medic.for.includes(u.kind))
+}
+export function equip(s,k,kind){
+ const {price,fuel,error}=kitOffer(s,k,kind);
  if(error)return error;
- s.sides[k].sup-=price;s.sides[k].fuel-=fuel;
- for(const u of troops)u.kit=kind;
- return kits[kind].name+' equipped  /  '+troops.length+' unit'+(troops.length>1?'s':'')
+ const side=s.sides[k];
+ side.sup-=price;side.fuel-=fuel;side.kits.push(kind);
+ for(const u of s.men){
+  if(u.side!==k||u.hp<=0)continue;
+  issueKit(u,kind);
+  if(u.cargo)for(const passenger of u.cargo)if(passenger.side===k&&passenger.hp>0)issueKit(passenger,kind)
+ }
+ return kits[kind].name+' active for your team'
 }
 export const TICKETS=720;
 export const ARTILLERY=false;
@@ -84,7 +99,7 @@ export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occ
  s.points=(region?region.flags:ffa?sectors:ridge?ridgeFlags:flags).concat(extraCaches(s.map)).map(p=>({...p,owner:-1,value:0}));s.major=s.points.filter(p=>!p.aux);s.smokes=[];
  for(let side=0;side<s.intel.length;side++){
   let d=side?-1:1;
-  s.sides.push({sup:290,fuel:52,radio:false,smoke:false,skirts:false,ap:false,cool:0,tickets:TICKETS,lost:0,kills:0,built:0,trained:0});
+  s.sides.push({sup:290,fuel:52,kits:[],radio:false,smoke:false,skirts:false,ap:false,cool:0,tickets:TICKETS,lost:0,kills:0,built:0,trained:0});
   if(ffa){
    if(occupied&&!occupied.has(side)){
     Object.assign(s.sides[side],{out:true,empty:true,tickets:0,sup:0,fuel:0});
@@ -124,6 +139,7 @@ export function spawn(s,side,kind,x,z){
  if(s.ffa)u.angle=u.hull=angle(side);
  if(kind==='hunter')u.settle=0;
  if(kind==='plane'){u.deck=16;u.pitch=-.22;u.patrol={x,z}}
+ for(const kit of s.sides[side].kits)issueKit(u,kit);
  s.men.push(u);return u
 }
 export const army=(s,k)=>s.men.filter(u=>u.side===k&&u.hp>0);
@@ -996,8 +1012,9 @@ function recover(s,u,dt){
  if(u.hit>0&&u.quiet<=dt)return;
  if(u.hp>=u.max||!atBase(s,u)){
   u.recovery=null;
-  if(u.order?.mission!=='retreat'&&u.quiet>(u.kit==='medic'?4:7)&&u.kind!=='tank'&&u.kind!=='plane')
-   u.hp=Math.min(u.max,u.hp+dt*(u.kit==='medic'?(u.kills>=3?10:8):u.kills>=3?6.5:4.4));
+  const medic=hasDressings(s,u);
+  if(u.order?.mission!=='retreat'&&u.quiet>(medic?4:7)&&u.kind!=='tank'&&u.kind!=='plane')
+   u.hp=Math.min(u.max,u.hp+dt*(medic?(u.kills>=3?10:8):u.kills>=3?6.5:4.4));
   return
  }
  // A continuous stay restores the missing health in one training cycle.

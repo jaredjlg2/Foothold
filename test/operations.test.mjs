@@ -88,32 +88,72 @@ test('Multiplayer accepts orders outside the original map, limits the queue, hid
  }
  m.action(1,{op:'order',ids:[u.id],halt:true});assert.equal(u.order,null)
 });
-test('Kits charge once for eligible troops and cannot replace gear, equip enemies or overspend',()=>{
- const m=duel(),s=m.s,a=s.sides[0],[u,b]=M.army(s,0),enemy=M.army(s,1)[0],tank=M.spawn(s,0,'tank',0,120);
- const buy=(kind,...list)=>m.action(1,{op:'equip',kind,ids:list.map(a=>a.id)});
- buy('atKit',u,u,enemy,tank);buy('medic',u);buy('piercer',b);
- assert.ok(!enemy.kit&&!tank.kit&&!b.kit);assert.equal(u.kit,'atKit');
+test('One team purchase covers every eligible soldier, including occupied units and future spawns',()=>{
+ const m=new Match(1,false,[{id:1,side:0},{id:2,side:1},{id:3,side:1}],[],'pass');
+ const s=m.s,a=s.sides[1],team=M.army(s,1),enemy=M.army(s,0)[0];
+ const u=team[0],other=team[1];
+ m.action(3,{op:'take',unit:u.id,rev:1});assert.equal(u.pilot,3);
+ // Older clients may send a selection. It cannot restrict or redirect the purchase.
+ m.action(2,{op:'equip',kind:'atKit',ids:[other.id,enemy.id,other.id]});
+ for(const soldier of team)assert.equal(soldier.kit,['rifle','assault'].includes(soldier.kind)?'atKit':undefined);
+ assert.ok(!enemy.kit);assert.equal(s.sides[0].sup,290);
+ assert.match(m.action(3,{op:'equip',kind:'atKit'}),/already active/i);
+ assert.match(m.action(2,{op:'equip',kind:'fragKit'}),/already chosen/i);
  assert.equal(a.sup,235);assert.equal(a.fuel,43);
- const c=M.create(1,79,0,true,'pass');receive(c,m.frame(0),1);
- assert.equal(c.men[0].kit,'atKit');
- a.sup=31;buy('medic',b);assert.equal(a.sup,31);assert.ok(!b.kit)
+ assert.equal(M.spawn(s,1,'assault',0,120).kit,'atKit');
+ assert.ok(!M.spawn(s,1,'tank',0,125).kit);
+ m.action(3,{op:'equip',kind:'medic'});
+ assert.equal(u.kit,'atKit');assert.ok(M.hasDressings(s,u));
+ const c=M.create(1,79,0,true,'pass'),{unit}=receive(c,JSON.parse(JSON.stringify(m.frame(1))),3);
+ assert.ok(M.kitOffer(c,0,'atKit').active&&M.kitOffer(c,0,'medic').active);
+ assert.equal(unit.id,u.id);assert.equal(unit.kit,'atKit');assert.ok(M.hasDressings(c,unit));
+ assert.equal(m.frame(0).sides[1].kits,undefined);
+ assert.equal(a.sup,203);assert.equal(a.fuel,43)
+});
+test('Kits persist through losses, truck rides and recruitment, regardless of purchase order',()=>{
+ const s=quiet(),a=s.sides[0],truck=M.spawn(s,0,'transport',0,20);
+ const rider=M.spawn(s,0,'rifle',0,22);
+ boardTeam(s,0,truck,[rider]);advance(s,.2);assert.equal(loadCount(truck),1);
+ const {sup,fuel}=a;
+ M.equip(s,0,'medic');M.equip(s,0,'fragKit');M.equip(s,0,'piercer');
+ unload(s,truck);assert.equal(rider.kit,'fragKit');assert.ok(M.hasDressings(s,rider));
+ assert.ok(!truck.kit&&!M.hasDressings(s,truck));
+ assert.equal(a.sup,sup-32-40-52);assert.equal(a.fuel,fuel-4-12);
+ s.men=[];
+ const bazooka=M.spawn(s,0,'rocket',0,15);bazooka.hp=40;
+ assert.equal(bazooka.kit,'piercer');advance(s,5);assert.equal(bazooka.hp,48);
+ for(const kind of ['mg','engineer','sniper'])assert.equal(M.spawn(s,0,kind,30,30).kit,'medic');
+ assert.ok(M.train(s,0,'rifle'));advance(s,6);
+ const recruit=M.army(s,0).find(u=>u.kind==='rifle');
+ assert.equal(recruit.kit,'fragKit');assert.ok(M.hasDressings(s,recruit))
+});
+test('Invalid, unaffordable and disabled kits never charge or unlock',()=>{
+ const m=duel(),s=m.s,a=s.sides[0],buy=kind=>m.action(1,{op:'equip',kind});
+ a.sup=31;a.fuel=0;
+ assert.match(buy('medic'),/supplies/);assert.equal(a.sup,31);
+ a.sup=100;assert.match(buy('fragKit'),/fuel/);
+ a.fuel=30;s.tanks=false;
+ for(const kind of ['atKit','piercer'])assert.equal(buy(kind),'Tanks disabled');
+ for(const kind of ['toString','__proto__','unknown'])assert.equal(buy(kind),'Unavailable');
+ assert.deepEqual(a.kits,[]);assert.equal(a.sup,100);assert.equal(a.fuel,30);
+ assert.ok(s.men.every(u=>!u.kit))
 });
 test('Anti-tank grenade damages armor and slows the tank for four seconds',()=>{
  const s=quiet(),u=M.spawn(s,0,'rifle',0,18),v=M.spawn(s,1,'tank',0,0);
- v.cd=v.coax=999;M.equip(s,0,[u],'atKit');s.controlled=u;
+ v.cd=v.coax=999;M.equip(s,0,'atKit');s.controlled=u;
  assert.ok(M.grenade(s,u,0,0));assert.equal(u.grenade,16);
  advance(s,1.55);assert.ok(v.hp<v.max-160);assert.ok(v.disabledUntil-s.t>3.85);
  advance(s,4);assert.ok(v.disabledUntil<s.t)
 });
 test('Grenadiers throw autonomously, HEAT improves armor damage and dressings accelerate recovery',()=>{
  const s=quiet(),u=M.spawn(s,0,'assault',0,18),v=M.spawn(s,1,'rifle',0,0);
- v.cd=100;M.equip(s,0,[u],'fragKit');advance(s,1);assert.ok(u.grenade>6&&u.grenade<=8);
+ v.cd=100;M.equip(s,0,'fragKit');advance(s,1);assert.ok(u.grenade>6&&u.grenade<=8);
  assert.equal(s.shells[0]?.kit,'fragKit');
  const r=M.spawn(s,0,'rocket',15,20),t=M.spawn(s,1,'tank',15,5);
- const base=M.armorMultiplier(s,t,r);M.equip(s,0,[r],'piercer');
+ const base=M.armorMultiplier(s,t,r);M.equip(s,0,'piercer');
  assert.ok(Math.abs(M.armorMultiplier(s,t,r)/base-1.25)<1e-6);
  const c=quiet(),med=M.spawn(c,0,'sniper',0,15);med.hp=40;
- M.equip(c,0,[med],'medic');advance(c,5);assert.equal(med.hp,48)
+ M.equip(c,0,'medic');advance(c,5);assert.equal(med.hp,48)
 });
 test('A tank can queue supply captures without leaving before a flag flips',()=>{
  const s=quiet(),tank=M.spawn(s,0,'tank',0,22);
