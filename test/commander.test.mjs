@@ -72,7 +72,7 @@ test('selected production buildings are preferred only when friendly, ready and 
  const s=create(),hq0=hq(s,0),other={...hq0,id:s.next++,queue:[]};s.bases.push(other);
  assert.equal(producer([other],'rifle'),other);
  assert.ok(train(s,0,'rifle',undefined,other.id));assert.equal(other.queue.length,1);
- assert.ok(train(s,0,'rifle',undefined,hq(s,1).id));assert.equal(hq0.queue.length,1);
+ assert.ok(!train(s,0,'rifle',undefined,hq(s,1).id));assert.equal(hq0.queue.length,0);
  assert.equal(hq(s,1).queue.length,0);
  other.progress=.5;assert.equal(producer([other],'rifle'),undefined)
 });

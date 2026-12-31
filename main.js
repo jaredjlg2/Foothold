@@ -5,7 +5,7 @@ import {terrainAt,concealment} from './biomes.js';
 import {TOWER_LIMIT,towerLoad,roomAt,ladderNear} from './interiors.js';
 import {recordHit,drawHits} from './damage-hud.js';
 import {squadmates,SWITCH_RANGE,roster as switchList,nearby,target as switchTarget,drawRoster,scrollRoster,nextSquadmate,steerRoster,hint as switchHint} from './transfer.js';
-import {ControlGroups,issueCommand,middle,producer,roleOrders,missionStatus} from './commander-orders.js';
+import {ControlGroups,issueCommand,middle,trainingSite,roleOrders,missionStatus} from './commander-orders.js';
 import {contact,sector} from './commander-symbols.js';
 import {engineMenu,soloEngine} from './engine-menu.js';
 import {savedPreset} from './quality.js';
@@ -300,7 +300,7 @@ for(const b of document.querySelectorAll('[data-map]'))b.onclick=()=>{
 function reset(play=true,front=false,town=false,occupied=null,tanks=$('soloTanks').checked,online=false){
  closeScores();
  soloEngine(play&&!online);
- board.close();fieldMap.reset();f.front=front;f.town=town;
+ board.close();fieldMap.reset();f.rallyBarracks=null;f.front=front;f.town=town;
  c.clearRect(0,0,hud.width,hud.height);
  clear();groups=new ControlGroups();lastGroup=-1;s=create(level,79,0,false,selectedMap,occupied,tanks);v.loadMap(s);if(!play)previewField(s);v.reset();f.screen=play?'battle':'title';leave();
  write('unitSide','ABLE COMPANY');
@@ -351,6 +351,9 @@ function turnNest(reverse){
  f.facing=(f.facing+(reverse?3:1))%4;sound.click()
 }
 $('turnNest').onclick=e=>{turnNest(e.shiftKey);e.currentTarget.blur()};
+function trainingAt(kind){
+ return trainingSite(f.sites,kind,f.rallyBarracks==null?null:s.bases.find(b=>b.id===f.rallyBarracks&&!b.side))
+}
 function buy(kind){
  f.pendingOrder=false;
  if(kits[kind]){
@@ -360,11 +363,11 @@ function buy(kind){
   else toast(equip(s,0,f.selected,kind));
   sound.click();return
  }
- let r=reason(s,0,kind);if(r){toast(r);return}
+ const site=trainingAt(kind)?.id;
+ let r=reason(s,0,kind,site);if(r){toast(r);return}
  sound.click();
  if(kind==='bunker')f.facing=s.sides[0].facing??(s.homeSign===-1?2:0);
  if(spec[kind].building||kind==='barrage'){f.place=f.place===kind?null:kind;return}
- const site=producer(f.sites,kind)?.id;
  if(s.client){net.send('train',{kind,site});return}
  if(train(s,0,kind,undefined,site))toast(spec[kind].name+' queued')
 }
@@ -383,6 +386,8 @@ function placeRally(p,site){
  if(!sites.length)return false;
  if(sites.includes(site))p=site;
  const x=clamp(p.x,-s.X,s.X),z=clamp(p.z,-s.Z,s.Z),ids=sites.map(b=>b.id);
+ const barracks=sites.filter(b=>b.kind==='barracks');
+ if(barracks.length===1)f.rallyBarracks=barracks[0].id;
  if(s.client)net.send('setRallyPoint',{ids,x,z});
  else toast(setRallyPoint(s,0,ids,x,z));
  sound.click();return true
@@ -1286,12 +1291,13 @@ function updateUI(){
    const small=b.querySelector('small');if(small._cost!==cost){small.innerHTML=cost;small._cost=cost}
    continue
   }
-  b.classList.toggle('locked',!!reason(s,0,k));b.classList.toggle('active',f.place===k||!!(spec[k].tech&&a[spec[k].tech]))
+  b.classList.toggle('locked',!!reason(s,0,k,trainingAt(k)?.id));b.classList.toggle('active',f.place===k||!!(spec[k].tech&&a[spec[k].tech]))
  }
  $('tip').hidden=!f.hot||f.place==='bunker';$('turnNest').hidden=f.place!=='bunker';
  if(f.hot){
-  let d=kits[f.hot]||spec[f.hot],r=kits[f.hot]?kitOffer(s,0,f.selected,f.hot).error:reason(s,0,f.hot);
-  html('tip','<b>'+(r||d.name+(d.time?' · '+d.time+'s':'')).toUpperCase()+'</b>'+(d.tip||d.gun+' · '+d.hp+' HP. Trained at '+spec[d.from].name+'.'))
+  const site=kits[f.hot]?null:trainingAt(f.hot);
+  let d=kits[f.hot]||spec[f.hot],r=kits[f.hot]?kitOffer(s,0,f.selected,f.hot).error:reason(s,0,f.hot,site?.id);
+  html('tip','<b>'+(r||d.name+(site?' · '+spec[site.kind].name+' #'+site.id:'')+(d.time?' · '+d.time+'s':'')).toUpperCase()+'</b>'+(d.tip||d.gun+' · '+d.hp+' HP. Trained at '+spec[d.from].name+'.'))
  }
  let q=(f.sites.length?f.sites:bases(s,0)).flatMap(b=>b.progress<1?[spec[b.kind].name+' '+Math.floor(b.progress*100)+'%'+(b.kind==='bunker'&&!hasBuilder(s,0,b)?' · Paused':'')]:b.queue.map((o,i)=>spec[o.kind].name+(i?' queued':' '+Math.max(0,Math.ceil(o.left))+'s')));
  if(a.radio&&a.cool>0)q.push('Artillery '+Math.ceil(a.cool)+'s');

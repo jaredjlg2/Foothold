@@ -1,4 +1,4 @@
-import {spec,dist,MAX_STOPS,hq,atBase} from './sim.js';
+import {produces,spec,dist,MAX_STOPS,hq,atBase} from './sim.js';
 import {sendTeam,selectable} from './maporders.js';
 
 export function middle(list){
@@ -35,8 +35,16 @@ export class ControlGroups {
 }
 
 export function producer(sites,kind){
- return sites.filter(b=>b.kind===spec[kind].from&&b.progress>=1&&b.hp>0&&b.queue.length<4)
+ return sites.filter(b=>produces(b,kind)&&b.progress>=1&&b.hp>0&&b.queue.length<4)
   .sort((a,b)=>a.queue.length-b.queue.length)[0]
+}
+
+// An explicit choice stays pinned even while full or under construction.
+export function trainingSite(sites,kind,rallied){
+ if(!spec[kind].from)return;
+ const selected=sites.filter(b=>produces(b,kind));
+ return producer(selected,kind)||selected[0]||
+  (!spec[kind].tech&&rallied?.rallyPoint&&rallied.hp>0&&produces(rallied,kind)?rallied:undefined)
 }
 
 function nearest(origin,list){

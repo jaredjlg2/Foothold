@@ -28,7 +28,7 @@ export const spec={
  tank:{name:'Medium tank',gun:'M4 Sherman · 75 mm',price:240,fuel:85,hp:490,speed:6.7,r:1.73,range:77,damage:171,delay:.6,clip:1,reload:3.95,time:22,from:'motor',tip:'Strong front armor. Use infantry to guard its flanks. Repair near HQ.'},
  hq:{name:'Headquarters',hp:1650,w:10,d:8,h:5,building:true},
  supply:{name:'Supply depot',hp:445,w:6,d:5,h:3.1,price:90,fuel:0,building:true,time:8,tip:'+2 supplies and +0.3 fuel per second. Two per side.'},
- barracks:{name:'Barracks',hp:580,w:9,d:5.8,h:4,price:110,fuel:0,building:true,time:9,tip:'Trains assault troops, snipers and anti-tank infantry.'},
+ barracks:{name:'Barracks',hp:580,w:9,d:5.8,h:4,price:110,fuel:0,building:true,time:9,tip:'Trains riflemen, assault troops, snipers, anti-tank infantry and transports. Set a rally point to use this Barracks for reinforcements.'},
  motor:{name:'Tank works',hp:750,w:9,d:8,h:5.2,price:650,fuel:170,building:true,time:18,tip:'Builds medium tanks. Each tank takes 22 seconds to train.'},
  tower:{name:'Watchtower',hp:340,w:5,d:5,h:5.99,price:90,fuel:5,building:true,time:9,tip:'Select infantry and right-click the tower to send up to three soldiers. In first person, press Space at the ladder.'},
  bunker:{name:'MG nest',hp:400,w:4.8,d:4,h:2.35,price:80,fuel:5,building:true,time:8,range:47,tip:'Keep a friendly soldier within 10 m during construction. R rotates the firing arc.'},
@@ -126,7 +126,11 @@ export function income(s,k){
 }
 function pay(s,k,type){let a=spec[type];s.sides[k].sup-=a.price;s.sides[k].fuel-=a.fuel}
 export const armorOnly=type=>['motor','tank','ap','skirts'].includes(type);
-export function reason(s,k,type){
+export const produces=(b,type)=>b.kind===spec[type].from||type==='rifle'&&b.kind==='barracks';
+function productionPool(s,k,type,site){
+ return site==null?ready(s,k,spec[type].from):bases(s,k).filter(b=>b.id===site&&produces(b,type))
+}
+export function reason(s,k,type,site){
  if(!s.tanks&&armorOnly(type))return 'Tanks disabled';
  if(s.sides[k].out)return 'HQ destroyed · Spectating';
  if(!ARTILLERY&&(type==='research'||type==='barrage'))return 'Artillery disabled';
@@ -141,7 +145,9 @@ export function reason(s,k,type){
  if(type==='transport'&&army(s,k).filter(u=>u.kind===type).length+bs.reduce((n,b)=>n+b.queue.filter(q=>q.kind===type).length,0)>=2)return 'Two transports per team';
  if(type==='sniper'&&army(s,k).filter(u=>u.kind==='sniper').length+bs.reduce((n,b)=>n+b.queue.filter(q=>q.kind==='sniper').length,0)>=2)return 'Two snipers per team';
  if(a.from){
-  let pool=ready(s,k,a.from);
+  const pool=productionPool(s,k,type,site);
+  if(site!=null&&!pool.length)return 'Training building unavailable';
+  if(pool[0]?.progress<1)return 'Training building under construction';
   if(!pool.length)return 'Requires '+spec[a.from].name;
   if(pool.every(b=>b.queue.length>=4))return 'Production queue full';
   if(!a.tech&&army(s,k).length+aboardCount(s,k)+bs.reduce((n,b)=>n+b.queue.filter(q=>!spec[q.kind].tech).length,0)>=s.limit)return 'Company at capacity'
@@ -187,9 +193,9 @@ export function setRallyPoint(s,side,ids,x,z){
  return (clear?'Rally point cleared':'Rally point set')+' · '+(sites.length===1?spec[sites[0].kind].name:sites.length+' buildings')
 }
 export function train(s,k,type,commander,site){
- if(!spec[type]?.from||reason(s,k,type))return false;
- const pool=ready(s,k,spec[type].from).filter(b=>b.queue.length<4);
- const b=pool.find(b=>b.id===site)||pool.sort((a,b)=>a.queue.length-b.queue.length)[0];
+ if(!spec[type]?.from||reason(s,k,type,site))return false;
+ const pool=productionPool(s,k,type,site);
+ const b=pool.sort((a,b)=>a.queue.length-b.queue.length)[0];
  pay(s,k,type);
  const work={kind:type,left:spec[type].time};
  s.scores.assign(work,commander,k);b.queue.push(work);return true
