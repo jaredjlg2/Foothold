@@ -1,7 +1,7 @@
 import {terrainAt} from './biomes.js';
 // Short combat decisions sit on top of an existing strategic order. Do not
 // replace it, command a player-controlled unit or inspect unseen enemies.
-import {engagementRange,dist,heading,clamp,ground,eye,sight,cover,posture,travel,spec,inside,hq,grenadePath,grenade} from './sim.js';
+import {engagementRange,dist,heading,clamp,ground,eye,sight,cover,posture,travel,spec,inside,hq,grenadePath,grenade,smoke} from './sim.js';
 import {rayBox,route,near} from './navigation.js';
 
 const commanded=(s,u)=>s.online?!!u.bot:u.side!==s.assistSide;

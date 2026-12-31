@@ -301,3 +301,16 @@ test('Server filters garrison orders by ownership and replicates tower occupants
  assert.ok(c.rooms.some(r=>r.owner?.kind==='tower'&&r.ladder));
  assert.equal(c.men.filter(a=>a.climb).length,3)
 });
+
+test('AI screens itself with smoke under distant fire after losing its target',()=>{
+ const s=quiet();
+ const u=M.spawn(s,1,'rifle',0,40);
+ s.sides[1].smoke=true;
+ Object.assign(u,{lastShotFrom:{x:0,z:86,height:1.61},contactUntil:2,breakAt:0,suppressed:1});
+ M.tick(s,1/32);
+ assert.equal(s.smokes.length,1);
+ assert.equal(u.suppressed,0);
+ assert.ok(u.smoke>0);
+ advance(s,3);
+ assert.equal(s.smokes.length,1)
+});
