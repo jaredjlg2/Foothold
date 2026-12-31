@@ -1,3 +1,4 @@
+import {setupAtlas,previewField} from './atlas.js';
 import {arenas,isFFA,arenaPlan} from './frontiers.js';
 import {terrainAt,concealment} from './biomes.js';
 import {TOWER_LIMIT,towerLoad,roomAt,ladderNear} from './interiors.js';
@@ -292,7 +293,7 @@ function reset(play=true,front=false,town=false,occupied=null,tanks=$('soloTanks
  soloEngine(play&&!online);
  board.close();fieldMap.reset();f.front=front;f.town=town;
  c.clearRect(0,0,hud.width,hud.height);
- clear();groups=new ControlGroups();lastGroup=-1;s=create(level,79,0,false,selectedMap,occupied,tanks);v.loadMap(s);v.reset();f.screen=play?'battle':'title';leave();
+ clear();groups=new ControlGroups();lastGroup=-1;s=create(level,79,0,false,selectedMap,occupied,tanks);v.loadMap(s);if(!play)previewField(s);v.reset();f.screen=play?'battle':'title';leave();
  write('unitSide','ABLE COMPANY');
  $('menu').hidden=play;$('game').hidden=!play;$('modal').hidden=true;
  f.messages=[];f.orders=[];f.map={x:0,z:s.HQ-11,zoom:53};$('down').hidden=true;setMarch(false);f.snap=null;f.drag=null;f.incomingHits=[];f.free=false;
@@ -689,6 +690,7 @@ function throwFrag(){
 }
 const movementKey=code=>/^(Key[WASD]|ShiftLeft|ShiftRight)$/.test(code);
 function keydown(e){
+ if($('fieldPicker').open)return;
  if($('comparison').open)return;
  if(e.metaKey||!$('lobby').hidden)return;
  if(f.screen==='battle'&&f.wheel?.scrollOrders&&/^(Digit|Numpad)[1-8]$/.test(e.code)){
@@ -1352,7 +1354,7 @@ function fail(e){
 }
 async function boot(){
  try{
-  engineMenu();
+  engineMenu();setupAtlas();previewField(s);
   let grain=document.createElement('canvas');grain.width=grain.height=160;
   let ctx=grain.getContext('2d');for(let i=0;i<25600;i++){let n=Math.floor(Math.random()*255);ctx.fillStyle='rgb('+n+','+n+','+n+')';ctx.fillRect(i%160,Math.floor(i/160),1,1)}
   $('film').style.backgroundImage='url('+grain.toDataURL()+')';
