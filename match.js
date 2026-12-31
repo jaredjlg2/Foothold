@@ -2,7 +2,7 @@ import {isFFA} from './frontiers.js';
 import {inRange} from './transfer.js';
 import {Scorebook} from './score.js';
 import {difficulty} from './difficulty.js';
-import {equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,garrison,buildings,build,canPlace,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
+import {equip,eliminate,spot,create,plan,purchase,message,tick,army,dist,clamp,heading,ground,eye,spec,units,support,garrison,setRallyPoint,buildings,build,canPlace,train,smoke,posture,melee,jump,reload,grenade,reason} from './sim.js';
 import {interruptReload,drive,readyHands,forwardStart,releaseUnit} from './combat.js';
 import {newLeader,handoff,dismiss,issue,orders,rally,markAt} from './squad.js';
 import {sendTeam} from './maporders.js';
@@ -121,6 +121,9 @@ export class Match{
   }
   if(m.op==='equip'&&Array.isArray(m.ids)&&m.ids.length<=s.limit&&typeof m.kind==='string'){
    return equip(s,k,available(s,k).filter(a=>m.ids.includes(a.id)),m.kind)
+  }
+  if(m.op==='setRallyPoint'&&validPoint(s,m)&&Array.isArray(m.ids)&&m.ids.length<=s.bases.length){
+   return setRallyPoint(s,k,m.ids,m.x,m.z)
   }
   if(m.op==='train'&&[...units,...support].includes(m.kind)){
    return train(s,k,m.kind,p.id,m.site)?spec[m.kind].name+' queued':reason(s,k,m.kind)||'Cannot queue that unit'

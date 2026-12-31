@@ -20,7 +20,7 @@ import {markAt,issue,rally,handoff,releaseSquad,dismiss,orders,ranks,squad} from
 import {steer,active,radial,selectOrder,pointOrder,description,waypoints} from './wheel.js';
 import {View} from './view.js';
 import {readyAssets} from './library.js';
-import {atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,hasBuilder,canPlace,build,garrison,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
+import {atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
 import {FieldMap,chart} from './fieldmap.js';
 import {changeZoom,readyHands,releaseUnit,look,drive,fire,aimAngles,forwardStart} from './combat.js';
 import {Sound,flyby} from './sound.js';
@@ -365,6 +365,18 @@ function setMarch(fast){
 for(const b of document.querySelectorAll('[data-march]'))b.onclick=()=>{
  setMarch(b.dataset.march==='move');b.blur();sound.click()
 };
+function rallySites(){
+ return !s.controlled&&!f.selected.length?f.sites.filter(canRally):[]
+}
+function placeRally(p,site){
+ const sites=rallySites();
+ if(!sites.length)return false;
+ if(sites.includes(site))p=site;
+ const x=clamp(p.x,-s.X,s.X),z=clamp(p.z,-s.Z,s.Z),ids=sites.map(b=>b.id);
+ if(s.client)net.send('setRallyPoint',{ids,x,z});
+ else toast(setRallyPoint(s,0,ids,x,z));
+ sound.click();return true
+}
 function move(x,z,target=null,group=f.selected,append=false,fast=board.fast){
  if(!group.length){toast('Select a unit first');return}
  x=clamp(x,-s.X,s.X);z=clamp(z,-s.Z,s.Z);
@@ -398,7 +410,7 @@ mini.onpointerdown=e=>{
   if(e.button===2)f.pendingOrder=false;
   return
  }
- if(e.button===0)center(p.x,p.z);if(e.button===2)move(p.x,p.z,null,f.selected,e.shiftKey)
+ if(e.button===0)center(p.x,p.z);if(e.button===2&&!placeRally(p))move(p.x,p.z,null,f.selected,e.shiftKey)
 };
 mini.onpointermove=e=>{if(e.buttons===1){let p=minimap(e);center(p.x,p.z)}};
 function sniperScope(){
@@ -449,6 +461,7 @@ function onDown(e){
  if(!p)return;
  if(e.button===2){
   if(f.place){f.place=null;return}
+  if(!f.selected.length&&placeRally(p,pickUnit(x,y,0)))return;
   let target=board.fast?null:pickUnit(x,y,1);
   if(!target&&f.selected.length&&!e.shiftKey){
    const site=pickUnit(x,y,0);
@@ -904,6 +917,10 @@ function drawMap(){
  mc.setTransform(a,0,0,b,120,135);mc.drawImage(chart(s),-X,-Z,2*X,2*Z);
  mc.fillStyle='#101b205b';mc.fillRect(-X,-Z,2*X,2*Z);
  for(let o of s.bases)if(o.hp>0){
+  if(f.sites.includes(o)&&o.rallyPoint){
+   const p=o.rallyPoint;
+   line(mc,o.x,o.z,p.x,p.z,'#ffd66b',1.6*sz);circle(mc,p.x,p.z,4*sz,'#ffd66b',0)
+  }
   if(f.sites.includes(o))circle(mc,o.x,o.z,7*sz,'white',1.5*sz);
   mc.fillStyle=colors[o.side];mc.fillRect(o.x-o.w*sz/2,o.z-o.d*sz/2,o.w*sz,o.d*sz)
  }
@@ -1013,6 +1030,19 @@ function tactical(){
   }
   c.fillStyle='#121511';c.fillRect(x-w/2-1,y+11,w+2,5);c.fillStyle=base&&u.progress<1?'#efd186':u.side?'#ed7967':'#b7cc80';
   c.fillRect(x-w/2,y+12,w*(base&&u.progress<1?u.progress:u.hp/u.max),3)
+ }
+ for(const b of f.sites)if(b.rallyPoint){
+  const p=b.rallyPoint,a=v.project(b.x,feet(s,b)+.3,b.z),end=v.project(p.x,s.ground(p.x,p.z)+.2,p.z);
+  const gold='#ffd66b';
+  if(a.ok&&end.ok){
+   c.save();c.setLineDash([6,5]);line(c,a.x,a.y,end.x,end.y,gold,2);c.restore()
+  }
+  if(end.ok){
+   const {x,y}=end;
+   circle(c,x,y,5,gold,2);line(c,x,y,x,y-26,gold,2);
+   c.fillStyle=gold;c.beginPath();c.moveTo(x,y-26);c.lineTo(x+17,y-21);c.lineTo(x,y-15);c.fill();
+   label('RALLY',x,y-37,gold,'#121a1aec')
+  }
  }
  markers(c,s,v,null,false);
  for(let a of f.orders)ring(a.x,a.z,1+(1.35-a.t)*1.28,a.attack?'#f6846a':'#ebdf9b',2);
@@ -1191,6 +1221,7 @@ function updateUI(){
  if(!text&&!s.ffa&&hq(s,1)?.repair)text='Enemy HQ repairing  /  Take a sector to cut supplies';
  if(!text&&hq(s,0)?.hit>0)text='Headquarters under attack';
 
+ if(!text&&rallySites().length)text='Right-click to set a rally point · Right-click the base to clear';
  write('mid',f.pendingOrder?.action==='defend'?'DEFEND   /   Click a position   ·   Crouch and guard the nearest sandbags or corner':f.pendingOrder?'FOCUS FIRE   /   Click an enemy   ·   Esc to cancel':text);
  $('advance').hidden=s.versus||s.level>=2||s.advanceStarted;
  if(!$('advance').hidden)write('advance',s.rules.name+'   ·   Enemy advance in '+Math.ceil(s.aiOrders)+'s');

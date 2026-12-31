@@ -54,7 +54,7 @@ export function snapshot(s,players,side=0,events=s.events.splice(0),shared=null)
     b?[b.id,b.role,b.serial,b.leader.id,point(b.mark)]:null,a.kit||null,a.disabledUntil>s.t?fixed(a.disabledUntil):0);
    return row
   }),
-  bases:s.bases.map(({aim,cd,...b})=>({...b,hit:fixed(Math.max(0,b.hit)),side:relative(b.side),queue:b.side===side?b.queue:[],hp:fixed(b.hp),progress:fixed(b.progress)})),
+  bases:s.bases.map(({aim,cd,rallyPoint,...b})=>({...b,rallyPoint:b.side===side?rallyPoint??null:undefined,hit:fixed(Math.max(0,b.hit)),side:relative(b.side),queue:b.side===side?b.queue:[],hp:fixed(b.hp),progress:fixed(b.progress)})),
   sides,points:s.points.map(p=>s.ffa?[relative(p.owner),fixed(p.claim===side?p.value:-p.value),!!p.contested,relative(p.claim??-1)]:[relative(p.owner),fixed(side?-p.value:p.value),!!p.contested]),
   shells:s.shells.map(({u,...rest})=>({...rest,side:relative(u.side)})),smokes:s.smokes,events:events.filter(e=>e.team==null||e.team===side).map(e=>effect(e,side,relative))
  }
