@@ -73,7 +73,7 @@ export class View {
    let g=c.createRadialGradient(64,64,1,64,64,64);g.addColorStop(0,'#1b1813ed');g.addColorStop(.49,'#36271bda');g.addColorStop(.71,'#58432bb2');g.addColorStop(1,'#251d1500');c.fillStyle=g;c.fillRect(0,0,128,128);
    for(let i=0;i<340;i++){c.fillStyle=r()<.33?'#15120c95':'#372c2075';let a=r()*6.28,l=r()*57;c.fillRect(64+Math.sin(a)*l,64+Math.cos(a)*l,1+r()*4,1+r()*5)}
   })});
-  this.ray=new T.Raycaster();this.plane=new T.Plane(V(0,1,0),0);
+  this.ray=new T.Raycaster();
   this.resize();this.reset()
  }
  loadMap(s){
@@ -147,14 +147,24 @@ export class View {
  }
  pick(x,y){
   this.ray.setFromCamera(new T.Vector2(2*x/this.width-1,1-2*y/this.height),this.camera);
-  this.plane.constant=0;
-  let p=this.ray.ray.intersectPlane(this.plane,V());
-  if(!p)return null;
-  for(let n=this.land==='saire'?1:4;n>0;n--){
-   this.plane.constant=-this.ground(p.x,p.z);
-   if(!this.ray.ray.intersectPlane(this.plane,p))return null
+  // Take the first visible slope. Projecting onto successive flat planes
+  // oscillates between opposite sides of a steep ridge.
+  const ray=this.ray.ray,p=V(),dy=-ray.direction.y;
+  if(dy<=0)return null;
+  let lo=Math.max(0,(ray.origin.y-55)/dy);
+  const end=(ray.origin.y+16)/dy;
+  const below=t=>{ray.at(t,p);return p.y<=this.ground(p.x,p.z)};
+  for(let hi=lo+1;hi<=end;hi++){
+   if(below(hi)){
+    for(let n=0;n<10;n++){
+     const mid=(hi+lo)/2;
+     if(below(mid))hi=mid;else lo=mid
+    }
+    return ray.at(hi,p)
+   }
+   lo=hi
   }
-  return p
+  return null
  }
  add(u){
   const uniform=u.side?1:0;
@@ -340,6 +350,10 @@ export class View {
    const p=s.major[0],x=fort?12:delta?11:p.x+21,z=fort?35:delta?61:p.z+31;
    cam.position.set(x+Math.sin(t*.15)*1.6,this.ground(x,z)+(delta?9:fort?14:17),z);
    cam.lookAt(fort?-10:delta?-8:p.x-12,fort?6:delta?1:3,fort?0:delta?21:p.z);cam.fov=54
+  }else if(title&&s.map==='pass'){
+   cam.position.set(123+Math.sin(t*.12)*3,24,133);cam.lookAt(198,18,86);cam.fov=60
+  }else if(title&&s.map==='canal'){
+   cam.position.set(78+Math.sin(t*.13)*2,16,8);cam.lookAt(43,3,44);cam.fov=58
   }else if(title&&s.large){
    const z=s.ffa?homePoint(0,s.radius).z:s.HQ-11;
    cam.position.set(7.6+Math.sin(t*.14),this.ground(7,z)+2.3,z+4);
@@ -364,7 +378,7 @@ export class View {
     cam.fov=74-12*f.ads-(62-scopeFov(f.zoom))*scope*scope*(3-2*scope)+5*f.sprint+4*f.shock
    }
   }else{
-   let y=s.ridge||s.ffa?this.ground(rts.x,rts.z):0;
+   let y=this.ground(rts.x,rts.z);
    cam.position.set(rts.x,rts.zoom+y,rts.z+rts.zoom*.568);cam.lookAt(rts.x,y,rts.z);cam.fov=52
   }
   const marksman=fp&&u.kind==='sniper'&&!emplaced(s,u),scoped=marksman&&f.ads>.43;
@@ -399,7 +413,7 @@ export class View {
   }
   this.sky.visible=fp||title;this.scene.background.set(fp||title?0xd8c5aa:0x222a25);
   this.scene.fog.color.set(fp||title?(s.ridge?0xb8c2c7:s.map==='saire'?0xd8c9ae:0xc3ccd1):0x797d72);
-  const haze=marksman?.0065:title&&s.large?.0085:s.map==='saire'?.0115:.0144;
+  const haze=marksman?.0065:s.map==='pass'?.008:title&&s.large?.0085:s.map==='saire'?.0115:.0144;
   const clear=scoped?clamp((f.ads-.43)/.51,0,1):0;
   this.scene.fog.density=fp||title?haze+(.0019-haze)*clear:.0043*Math.min(1,52/rts.zoom);
   let alt=fp||title?2:rts.zoom;

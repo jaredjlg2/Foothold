@@ -1,3 +1,4 @@
+import {sculpt} from './relief.js';
 import {vehicle,boarding,unload,aboardCount} from './transport.js';
 import {isFFA,arenaTerrain} from './frontiers.js';
 import {landscape,paceAt,terrainAt,concealment,hiddenByGrass} from './biomes.js';
@@ -70,7 +71,7 @@ export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occ
  const ridge=map==='ridge',ffa=isFFA(map),region=isTheater(map)?theater(map):ffa&&map!=='six'?arenaTerrain(map):null;
  const s={tanks,post:0,radius:region?.radius??sixRadius,starts:region?.starts??starts,X:region?.X??(ffa?sixBounds.X:X),Z:region?.Z??(ffa?sixBounds.Z:Z),HQ:region?.HQ??HQ,lane:region?.lane??102,large:ffa||!!region,roads:region?.roads??(ffa?sixRoads:undefined),map:region?map:ffa?'six':ridge?'ridge':'saire',ffa,limit:LIMIT,ridge,ground:region?.ground??(ffa?sixGround:ridge?ridgeGround:ground),breaches:[],scores:new Scorebook(!ffa),rules,assistSide,versus,lead:newLeader(),t:0,next:1,level,random:rng(seed),sides:[],men:[],bases:[],props:region?.props??(ffa?sixProps():ridge?ridgeProps():battlefield()),blocks:[],grids:{},events:[],controlled:null,over:null,arty:[],rounds:[],intel:Array.from({length:ffa?6:2},()=>[]),shells:[],think:1,aiBuy:2.5,aiOrders:rules.advance,captures:0};
  s.ruins=s.props.filter(o=>o.kind==='debris');
- s.props=s.props.flatMap(ruinWalls);landscape(s);prepare(s);
+ s.props=s.props.flatMap(ruinWalls);sculpt(s);landscape(s);prepare(s);
  s.fragile=s.props.filter(o=>o.breakId);
  s.tankGates=ridge?trenchBays.filter(c=>c.ramp&&!c.step).map(c=>({x:c.x,z:c.z,w:4,d:4})):[];
  s.points=(region?region.flags:ffa?sectors:ridge?ridgeFlags:flags).map(p=>({...p,owner:-1,value:0}));s.major=s.points.filter(p=>!p.aux);s.smokes=[];
@@ -289,7 +290,15 @@ export function command(s,group,x,z,target=null,move=false,append=false){
 }
 export function travel(s,u,dx,dz){
  if(u.climb)return 0;
- const pace=paceAt(s,u);dx*=pace;dz*=pace;
+ let pace=paceAt(s,u);
+ // Climbing exposed slopes costs time. Keep trenches, ladders and fords
+ // on their own movement rules and leave a usable route even for armor.
+ const step=Math.sqrt(dx*dx+dz*dz);
+ if(step>.0001&&!u.deck&&!u.lift&&!s.ridge&&pace>=.9){
+  const rise=s.ground(u.x+dx,u.z+dz)-s.ground(u.x,u.z);
+  pace*=1-Math.min(.45,Math.max(0,rise/step-.14)*(vehicle(u)?.78:.52))
+ }
+ dx*=pace;dz*=pace;
  let ox=u.x,oz=u.z;
  const room=u.deck>0&&roomAt(s,u);
  const free=(x,z)=>room?inside(x,z,room,-.3-u.r):
@@ -398,7 +407,7 @@ export function sight(s,u,v){
  let a=feet(s,u)+eye(u),b=feet(s,v)+(v.building?v.h*.45:eye(v)*.77);
  if(roomHit(s,u,a,v.x-u.x,b-a,v.z-u.z,1,v))return false;
  if(s.ridge)return clearRay(s,u,v,a,b);
- if(s.large){
+ {
   const steps=Math.ceil(dist(u,v)/3);
   for(let i=1;i<steps;i++){
    const t=i/steps;
@@ -683,7 +692,7 @@ export function grenadePath(s,u,yaw,pitch){
   for(let k=1,n=Math.ceil(d/.16);k<=n;k++){
    let p=grenadePoint(g,k/n);
    const blocked=s.ridge?s.solids.some(o=>inside(p.x,p.z,o,.07)&&solid(o,p.x,p.y-(o.y??s.ground(o.x,o.z)),p.z)):near(s,p.x,p.z).some(o=>!o.roomWall&&o.h>0&&inside(p.x,p.z,o,.07)&&s.ground(o.x,o.z)+o.h>=p.y-.07);
-   if(Math.abs(p.x)>s.X||Math.abs(p.z)>s.Z||blocked||touchesPanel(s,p)||(s.large||s.ridge)&&p.y<s.ground(p.x,p.z)){
+   if(Math.abs(p.x)>s.X||Math.abs(p.z)>s.Z||blocked||touchesPanel(s,p)||p.y<s.ground(p.x,p.z)){
     stop=Math.max(.12,(k-1)/n*d-.13);g.blocked=true;break
    }
   }

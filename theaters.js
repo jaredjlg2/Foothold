@@ -5,10 +5,10 @@ export const theaters={
  ...teamFronts,
  pass:{name:'Blackpine Pass',X:264,Z:308,HQ:266,lane:162,
   names:['Abbey','High pass','Logging camp'],
-  brief:'Take the abbey, climb the wooded pass or flank through the logging camp. Ten supply and fuel sites support the long push to HQ.'},
+  brief:'Cross the valley below the alpine peaks, climb the wooded pass or flank through the logging camp. Ten supply and fuel sites support the long push to HQ.'},
  canal:{name:'Canal Works',X:240,Z:280,HQ:240,lane:144,
   names:['Docks','Lock bridge','Foundry'],
-  brief:'Force a crossing at the lock or slip over the outer bridges. Capture ten supply and fuel sites among the quays, rail yards and warehouses.'}
+  brief:'Fight through city blocks to the lock or flank along the outer bridges. Capture ten supply and fuel sites among the quays, rail yards and warehouses.'}
 };
 export const isTheater=map=>Object.hasOwn(theaters,map);
 export const crossings=[-214,-144,-76,0,76,144,214];
@@ -107,6 +107,22 @@ export function theater(map){
    }
   }
  }
+ // Canal city: four mirrored districts with narrow cross streets, courtyards
+ // and a broad avenue leading to each bridge. Use enterable two-storey homes.
+ if(canal)for(const side of [-1,1])for(const bank of [-1,1]){
+  for(const x of [28,45,60,96,112,128])for(const z of [37,63,94,127,144]){
+   if(onRoad(x*side,z*bank,5,roads))continue;
+   add('home',side*x,bank*z,10,11,7,{variant:(x+z)%3,turn:bank+1})
+  }
+  for(const x of [27,42,92,108,123,163,180,197]){
+   for(const z of [46,65]){
+    if(!onRoad(side*x,bank*z,4,roads))add('home',side*x,bank*z,9,9,7,{variant:x%3,turn:x%4})
+   }
+   add('tree',side*x,bank*25,.72,.72,5,{height:8+x%4,poplar:true,turn:x})
+  }
+  add('church',side*184,bank*86,11,16,11);
+  add('waterTower',side*54,bank*110,5,5,10)
+ }
  // Plant in groves away from roads. Keep the approaches to both bases equally open.
  for(let j=0;j<(canal?103:198);j++){
   const a=rand()*2*X-X,b=rand()*2*Z-Z;
@@ -114,6 +130,15 @@ export function theater(map){
    const x=a+rand()*29-14.5,z=b+rand()*30-15;
    if(canal&&Math.abs(z)<64||onRoad(x,z,2,roads))continue;
    add('tree',x,z,.76,.76,5.5,{height:8+rand()*10,poplar:!canal&&rand()<.63,turn:rand()*6.28})
+  }
+ }
+ if(!canal)for(const k of [-1,1])for(const j of [-1,1]){
+  // Sheltered stands below the snow line, with clear gaps at the switchbacks.
+  for(const [cx,cz] of [[180,89],[202,112],[235,108],[195,174],[97,200],[44,126]]){
+   for(let i=0;i<16;i++){
+    const x=j*(cx+rand()*34-17),z=k*(cz+rand()*24-12);
+    if(!onRoad(x,z,2,roads))add('tree',x,z,.8,.8,5.5,{height:9+rand()*9,poplar:false,turn:rand()*6.28})
+   }
   }
  }
  return {...data,roads,flags,props:out,ground:canal?canalGround:passGround}
