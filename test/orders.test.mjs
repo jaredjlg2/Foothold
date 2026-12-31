@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {ARMOR_UNLOCK,reason,build,train,create,army,tick,dist,spec,order,hq,bases,purchase,plan} from '../sim.js';
+import {reason,build,train,create,army,tick,dist,spec,order,hq,bases,purchase,plan} from '../sim.js';
 import {forwardStart} from '../combat.js';
 import {issue} from '../squad.js';
 import {selectable,sendTeam,mergeSelection,boardScale,worldPoint,groupAt,mapSymbols,laneOf} from '../maporders.js';
@@ -58,24 +58,33 @@ test('Only Training and Easy give a resource head start and each difficulty has 
   assert.equal(planningSpeed(level),level<0?0:.2)
  }
 });
-test('Even with unlimited resources both sides start with rifles and must wait for armor',()=>{
+test('Armor depends on resources and construction alone in solo and versus',()=>{
  for(const versus of [true,false]){
-  const s=create(0,79,0,versus);
+  const s=create(0,79,0,versus);s.aiBuy=s.aiOrders=Infinity;
   for(const k of [0,1]){
-   s.sides[k].sup=s.sides[k].fuel=5000;
+   const side=s.sides[k];
    assert.ok(army(s,k).filter(a=>a.kind==='rifle').length>=3);
    assert.ok(!army(s,k).some(a=>a.kind==='tank'));
-   assert.ok(train(s,k,'rifle'))
-  }
-  s.t=ARMOR_UNLOCK-.01;
-  for(const k of [0,1]){
-   assert.match(reason(s,k,'motor'),/unlock/);
-   assert.ok(!build(s,k,'motor',15,k?-154:154));
+   assert.ok(train(s,k,'rifle'));
+   assert.match(reason(s,k,'motor'),/supplies/);
+   side.sup=spec.motor.price;side.fuel=spec.motor.fuel-1;
+   assert.equal(reason(s,k,'motor'),'Need 1 fuel');
+   side.fuel++;
+   assert.ok(build(s,k,'motor',15,k?-154:154));
+   assert.equal(side.sup+side.fuel,0);
+   side.sup=side.fuel=5000;
    assert.ok(!train(s,k,'tank'))
   }
-  s.t=ARMOR_UNLOCK;
-  assert.ok(build(s,0,'motor',15,154));
-  assert.ok(!train(s,0,'tank'))
+  run(s,spec.motor.time+.1);
+  for(const k of [0,1]){
+   const side=s.sides[k];
+   side.sup=spec.tank.price;side.fuel=spec.tank.fuel-1;
+   assert.ok(!train(s,k,'tank'));
+   side.fuel++;assert.ok(train(s,k,'tank'));
+   assert.equal(side.sup+side.fuel,0)
+  }
+  run(s,spec.tank.time+.1);
+  for(const k of [0,1])assert.ok(army(s,k).some(a=>a.kind==='tank'))
  }
 });
 test('Rich opponents cannot exceed the force and armor limits by queuing purchases',()=>{
@@ -119,7 +128,7 @@ test('Enemy builds during the grace period, deploys on time, and respects its pr
   for(let i=0;i<400&&!s.over;i++){
    run(s,.5);
    let units=army(s,1);assert.ok(units.length<=s.rules.limit);
-   assert.ok(units.filter(a=>a.kind==='tank').length<=(k===-1&&s.t>=160?1:0));
+   assert.ok(units.filter(a=>a.kind==='tank').length<=(k===-1?1:0));
    assert.equal(s.sides[1].radio,false);
    assert.ok(s.sides[1].sup>=0&&s.sides[1].fuel>=0)
   }

@@ -18,7 +18,7 @@ await p.click('[data-level="0"]')
 await p.click('#deploy')
 const k=p.keyboard
 assert.equal(await p.locator('#cards button[title^="Medium tank"]').count(),0)
-assert.match(await p.locator('[data-buy=tank] span').innerText(),/02:[0-3][0-9]/)
+assert.equal(await p.locator('[data-buy=tank] span').textContent(),'Medium tank')
 
 // Recruit starts at HQ. Box the left assault soldier, then issue a move.
 const drag=async(x,y,toX,toY)=>{

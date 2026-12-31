@@ -21,7 +21,7 @@ test('AI pays for a base, trains armor, and can defeat an idle player from Recru
    M.tick(s,.025);s.events=[];
    assert.ok(s.sides[1].sup>=0&&s.sides[1].fuel>=0);
    for(let b of M.bases(s,1))kinds.add(b.kind);
-   for(let u of M.army(s,1))if(u.kind==='tank'){assert.ok(s.t>=M.ARMOR_UNLOCK+M.spec.motor.time+M.spec.tank.time-.05);armor.add(u.id)}
+   for(let u of M.army(s,1))if(u.kind==='tank'){assert.ok(s.t>=M.spec.motor.time+M.spec.tank.time-.05);armor.add(u.id)}
   }
   for(let kind of ['supply','barracks','motor'])assert.ok(kinds.has(kind),kind);
   assert.ok(armor.size>=1);assert.ok(s.sides[1].trained>0);
@@ -90,7 +90,7 @@ test('Armor angle, AP and side skirts make distinct matchups',()=>{
 });
 test('Only one armor upgrade can be queued or researched',()=>{
  let s=quiet(M.create());s.sides[0].fuel=200;
- s.t=M.ARMOR_UNLOCK;assert.ok(M.build(s,0,'motor',15,154));advance(s,19);
+ s.sides[0].sup=900;assert.ok(M.build(s,0,'motor',15,154));advance(s,19);
  assert.ok(M.train(s,0,'ap'));assert.equal(M.reason(s,0,'skirts'),'Armor choice locked');
  advance(s,19);assert.equal(s.sides[0].ap,true);assert.equal(M.train(s,0,'skirts'),false)
 });
