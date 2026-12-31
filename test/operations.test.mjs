@@ -632,15 +632,18 @@ test('Strikers reserve a single team slot, clear terrain and cannot capture',()=
   }
  }
 });
-test('Massed rifle fire can down low aircraft during a single pass',()=>{
- let down=0;
- for(let seed=47;seed<62;seed++){
-  const s=M.create(1,seed,0,true);s.men=[];s.props=[];s.ground=()=>0;s.aiBuy=s.aiOrders=Infinity;refresh(s);
-  const p=M.spawn(s,0,'plane',0,85);
-  for(const x of [-5,0,5])M.spawn(s,1,'rifle',x,0);
-  M.order(s,p,0,-100);advance(s,6.25);if(p.hp<=0)down++
+test('Strikers usually survive three rifles but concentrated fire still downs them',()=>{
+ for(const line of [[-5,0,5],[-10,-5,0,5,10]]){
+  let down=0;
+  for(let seed=47;seed<62;seed++){
+   const s=M.create(1,seed,0,true);s.men=[];s.props=[];s.ground=()=>0;s.aiBuy=s.aiOrders=Infinity;refresh(s);
+   const p=M.spawn(s,0,'plane',0,85);
+   for(const x of line)M.spawn(s,1,'rifle',x,0);
+   M.order(s,p,0,-100);advance(s,6.25);if(p.hp<=0)down++
+  }
+  if(line.length===3)assert.ok(down>0&&down<8);
+  else assert.ok(down>=10)
  }
- assert.ok(down>=5&&down<15)
 });
 
 test('Tank works charges 300 supplies and 85 fuel per tank',()=>{
