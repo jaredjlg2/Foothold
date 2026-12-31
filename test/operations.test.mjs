@@ -880,3 +880,56 @@ test('Online player climbs a truck and observers receive roof height and pilot',
  const a=c.men.find(a=>a.id===u.id);
  assert.ok(a.onRoof&&a.deck>2);assert.equal(a.pilot,1)
 });
+test('Space vaults through an open window both ways and drops from an upstairs sill',()=>{
+ const s=quiet(),o={kind:'home',x:0,z:0,w:10,d:10};
+ o.room=layout(o);s.props=[o];refresh(s);
+ const u=s.controlled=M.spawn(s,0,'rifle',6.2,2.5);
+ u.angle=-Math.PI/2;assert.ok(M.jump(s,u));assert.equal(roomAt(s,u),o.room);advance(s,.6);
+ u.angle=Math.PI/2;assert.ok(M.jump(s,u));assert.ok(!roomAt(s,u));advance(s,.6);
+ u.x=4;u.deck=3.2;assert.ok(M.jump(s,u));assert.equal(u.deck,0);assert.ok(u.lift>3);
+ advance(s,1.5);assert.ok(!roomAt(s,u)&&!u.lift&&!u.deck)
+});
+test('No window vault through masonry, bunker slits, or blocked landings',()=>{
+ for(const [kind,z,blocked] of [['home',0,false],['home',2.5,true],['bunker',0,false]]){
+  const s=quiet(),o={kind,x:0,z:0,w:10,d:10,facing:0};
+  o.room=layout(o);s.props=[o];
+  if(blocked)s.props.push({kind:'wall',x:3.8,z,w:.5,d:2,h:3});
+  refresh(s);
+  const u=s.controlled=M.spawn(s,0,'rifle',6.2,z);u.angle=-Math.PI/2;
+  M.jump(s,u);assert.equal(u.x,6.2);assert.ok(!u.vault)
+ }
+});
+test('Tree branches allow firing after climbing, Space to drop and safe removal',()=>{
+ const s=quiet(),tree={kind:'tree',x:0,z:0,w:.78,d:.78,h:5.6,height:8};
+ s.props=[tree];refresh(s);
+ const u=s.controlled=M.spawn(s,0,'rifle',0,1.5);
+ assert.ok(M.jump(s,u));assert.ok(u.climb);
+ assert.ok(!M.shoot(s,u,0,0,true));advance(s,1.3);
+ assert.ok(!u.climb&&u.deck>3&&!M.inside(u.x,u.z,tree,u.r));
+ assert.ok(M.shoot(s,u,Math.PI,0,true));assert.ok(M.jump(s,u));advance(s,1);
+ assert.ok(!u.deck&&!u.lift&&!u.perch);
+ u.angle=Math.atan2(-u.x,u.z);assert.ok(M.jump(s,u));advance(s,.5);assert.ok(u.climb);
+ s.props=[];refresh(s);advance(s,1);assert.ok(!u.perch&&!u.deck&&!u.climb&&!u.lift)
+});
+test('Online tree climb and dismount synchronize to the client',()=>{
+ const m=duel(),s=m.s;s.men=[];s.props=[{kind:'tree',x:0,z:0,w:.78,d:.78,h:5.6,height:9}];s.ground=()=>0;refresh(s);
+ const u=M.spawn(s,0,'rifle',0,1.6);
+ m.action(1,{op:'take',unit:u.id,rev:1});m.action(1,{op:'jump',unit:u.id});
+ advance(s,1.3);
+ const c=duel().s;receive(c,m.frame(0),1);
+ assert.equal(c.men[0].onRoof,2);assert.ok(c.men[0].deck>3);
+ m.action(1,{op:'jump',unit:u.id});advance(s,1);receive(c,m.frame(0),1);
+ assert.ok(!c.men[0].onRoof&&!c.men[0].deck)
+});
+test('Iron Ridge permits vaults at open facade windows but keeps the stair wall solid',()=>{
+ const s=M.create(1,79,0,true,'ridge');
+ s.men=[];
+ const panels=s.props.filter(o=>o.kind==='facade'&&o.i!==0&&!o.t);
+ for(const wall of panels){
+  const u=s.controlled=M.spawn(s,0,'rifle',wall.x+wall.i*1.2,wall.z);
+  u.angle=-wall.i*Math.PI/2;
+  M.jump(s,u);
+  assert.equal(!!u.jump?.window,wall.i!==wall.house.sign)
+ }
+ assert.ok(panels.length>=2)
+});

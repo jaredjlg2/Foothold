@@ -1,4 +1,4 @@
-import {handhold,mantle,roofStep,ride,dismount} from './mantle.js';
+import {windowExit,throughWindow,drop,handhold,mantle,roofStep,ride,dismount} from './mantle.js';
 import {defendInside} from './room-defense.js';
 import {sculpt} from './relief.js';
 import {vehicle,boarding,unload,aboardCount} from './transport.js';
@@ -379,6 +379,7 @@ export function jump(s,u){
  if(!u||u.climb||vehicle(u)||u.lift>0||u.vy>0||u.landing>0||u.vault>0||u.swing>0)return false;
  if(u.posture==='prone')return posture(u,'kneel');
  posture(u,'stand');
+ if(u.perch?.o.kind==='tree'){drop(s,u);return true}
  const ladder=ladderNear(s,u);
  if(ladder){
   const room=roomAt(s,u);
@@ -390,6 +391,8 @@ export function jump(s,u){
   return true
  }
  if(u===s.controlled||u.pilot){
+  const opening=windowExit(s,u);
+  if(opening){throughWindow(s,u,opening);return true}
   const hold=handhold(s,u);
   if(hold){mantle(s,u,hold);return true}
  }
@@ -420,7 +423,7 @@ function bodyTick(s,u,dt){
  if(u.posture==='prone'&&terrainAt(s,u)==='ford')posture(u,'kneel');
  let h=u.posture==='prone'?.49:u.posture==='kneel'?1.06:1.61;
  u.height+=clamp(h-u.height,-dt*3.5,dt*3.9);
- if(u.lift>0||u.vy>0){
+ if((u.lift>0||u.vy>0)&&!(u.vault&&u.jump?.window)){
   u.lift+=dt*(u.vy-7.7*dt);u.vy-=15.4*dt;
   if(u.lift<=0){u.lift=u.vy=0;u.landing=.24;s.events.push({type:'land',from:u})}
  }

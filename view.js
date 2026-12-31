@@ -396,7 +396,7 @@ export class View {
   }else if(fp){
    let bob=f.bob,[yaw,pitch]=aimAngles(f,u);
    let f0=u.vault>0?u.vault/.4:0;
-   cam.position.set(u.x+((u.jump?.x??u.x)-u.x)*f0,this.ground(u.x,u.z)+(u.deck||0)+eye(u)+bob+((u.jump?.y??this.ground(u.x,u.z))-this.ground(u.x,u.z)-(u.deck||0))*f0+Math.sin(f0*PI)*1.08,u.z+((u.jump?.z??u.z)-u.z)*f0);
+   cam.position.set(u.x+((u.jump?.x??u.x)-u.x)*f0,this.ground(u.x,u.z)+(u.deck||0)+eye(u)+bob+((u.jump?.y??this.ground(u.x,u.z))-this.ground(u.x,u.z)-(u.deck||0)-(u.lift||0))*f0+Math.sin(f0*PI)*(u.jump?.window ? .55 : 1.08),u.z+((u.jump?.z??u.z)-u.z)*f0);
    cam.position.x+=f.sideStep*Math.cos(yaw);cam.position.z+=f.sideStep*Math.sin(yaw);
    cam.rotation.set(pitch+f.shake*Math.sin(91*t)*.5,-yaw+f.shake*Math.sin(73*t)*.47,f.tilt+f.roll+f.shake*Math.cos(61*t)*.63,'YXZ');
    cam.fov=(u.kind==='tank'?66:74)-f.ads*(u.kind==='tank'?40:24)+f.sprint*5+f.shock*4-1.4*f.focus;
