@@ -5,21 +5,22 @@ import {fieldScale} from './maporders.js';
 // The field and command maps use the same world coordinates and cached terrain.
 import {ridgeRoads,trenchBays,houses} from './ridge.js';
 import {roads,bridges,RIVER,CAP} from './front.js';
-import {clamp,dist,heading,sight} from './sim.js';
+import {clamp,dist,heading,sight,spec,REACH} from './sim.js';
 const tau=2*Math.PI, navy='#121c1e',gold='#ffce72',aqua='#80ffd1',ivory='#fff7df';
 const side=k=>k<0?'#f4e4b8':team[k];
 export const ranges=[35,60,100];
+const sniperRanges=[60,spec.sniper.range,REACH];
 export function relative(p,at,angle,scale=1){
  const x=p.x-at.x,z=p.z-at.z,c=Math.cos(angle),d=Math.sin(angle);
  return {x:(c*x+d*z)*scale,y:(c*z-d*x)*scale}
 }
 export function bearing(angle){return String((Math.round(angle*360/tau)%360+360)%360).padStart(3,'0')+'°'}
-export function contacts(s,u,known,yaw,halfFov){
+export function contacts(s,u,known,yaw,halfFov,scoped=false){
  const observers=s.men.filter(a=>a!==u&&!a.side&&a.hp>0&&a.aim?.side>0);
  for(let a of s.men){
   if(!a.side)continue;
   if(a.hp<=0){known.delete(a.id);continue}
-  let seen=dist(u,a)<=(u.kind==='tank'?90:u.kind==='sniper'?100:65)&&Math.cos(heading(u,a)-yaw)>=Math.cos(halfFov)&&sight(s,u,a);
+  let seen=dist(u,a)<=(u.kind==='tank'?90:u.kind==='sniper'?(scoped?REACH:spec.sniper.range):65)&&Math.cos(heading(u,a)-yaw)>=Math.cos(halfFov)&&sight(s,u,a);
   if(seen||observers.some(b=>b.aim===a&&sight(s,b,a)))
    known.set(a.id,{x:a.x,z:a.z,kind:a.kind,side:a.side,id:a.id,time:s.t})
  }
@@ -168,9 +169,9 @@ export class FieldMap{
  toggle(){this.overview=!this.overview;this.resize()}
  paint(s,u,f,yaw,halfFov){
   const {X,Z}=s;
-  const wide=this.overview,range=ranges[this.level],c=this.c;
+  const wide=this.overview,range=(u.kind==='sniper'?sniperRanges:ranges)[this.level],c=this.c;
   if(this.who!==u){this.next=0;this.last=-1;this.who=u}
-  if(s.t>=this.next){contacts(s,u,this.known,yaw,halfFov);this.next=s.t+.19}
+  if(s.t>=this.next){contacts(s,u,this.known,yaw,halfFov,f.ads>.9);this.next=s.t+.19}
   if(!this.overview&&s.t-this.last<.032&&Math.abs(yaw-this.yaw)<.009&&this.cmd===s.lead.last&&Math.abs(f.ads-this.ads)<.07)return;
   this.last=s.t;this.yaw=yaw;this.cmd=s.lead.last;this.ads=f.ads;
   const w=wide?300:240,h=wide?350:240,scale=wide?fieldScale(s):104/range,angle=wide?0:yaw,center=wide?{x:0,z:0}:u;

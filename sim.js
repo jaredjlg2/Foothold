@@ -20,7 +20,7 @@ export const clamp=(v,a,b)=>Math.max(a,Math.min(v,b)), dist=(a,b)=>Math.hypot(a.
 export const heading=(a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
 export function rng(seed=42){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 export const spec={
- sniper:{name:'Sniper',gun:'M43 · 4–12×',price:98,fuel:8,hp:78,speed:4.05,r:.39,range:110,damage:82,delay:1.58,clip:5,reload:3.65,time:12,from:'barracks',tip:'320 m reach in first person. Scroll while scoped to zoom. V marks a target. Two per team. Use grenades against nearby tanks.'},
+ sniper:{name:'Sniper',gun:'M43 · 4–12×',price:98,fuel:8,hp:78,speed:4.05,r:.39,range:155,damage:82,delay:1.58,clip:5,reload:3.65,time:12,from:'barracks',tip:'155 m standard AI range. 320 m scoped reach. Scroll while scoped to zoom. V marks a target. Two per team. Use grenades against nearby tanks.'},
  rifle:{name:'Rifleman',gun:'M1 Garand',price:46,fuel:0,hp:100,speed:4.7,r:.39,range:51,damage:47,delay:.23,clip:8,reload:1.95,time:5,from:'hq',tip:'Long-range infantry. Fight from cover and screen your anti-tank team.'},
  assault:{name:'Assault',gun:'M1A1 Thompson',price:65,fuel:0,hp:118,speed:5.1,r:.4,range:26,damage:24,delay:.094,clip:30,reload:2.2,time:6,from:'barracks',tip:'Close-range specialist. Cross open ground under smoke, then rush rifles.'},
  rocket:{name:'Anti-tank',gun:'M1 Bazooka',price:82,fuel:9,hp:100,speed:4.15,r:.42,range:57,damage:205,delay:.6,clip:1,reload:3.45,time:9,from:'barracks',tip:'Ambush vehicles from cover. Aim for the rear. Reloads slowly.'},
@@ -698,7 +698,7 @@ const counterRange=u=>u.kind==='rifle'?65:u.kind==='assault'?41:0;
 const grenadeRange=u=>u.kit==='atKit'?20:14;
 const needsGrenade=(u,v)=>v.kind==='tank'&&!u.building&&u.kind!=='rocket'&&u.kind!=='tank';
 // Keep the opening lanes in the teaching scenarios safe from longer AI shots.
-export const engagementRange=(s,u)=>u.kind==='sniper'&&s.level<0?86:spec[u.kind].range;
+export const engagementRange=(s,u)=>u.kind==='sniper'&&s.level<0?110:spec[u.kind].range;
 function acquire(s,u){
  const support=u.task?.role==='support',mark=support?u.task.mark:null;
  const range=engagementRange(s,u);let best=Infinity,v=null;

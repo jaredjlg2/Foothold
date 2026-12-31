@@ -1,3 +1,4 @@
+import {contacts} from '../fieldmap.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {useBlood} from '../engine.js';
@@ -163,10 +164,31 @@ for(const blood of [false,true])test('300 m shots require lead and drop compensa
  }
 });
 
-test('AI snipers engage at 110 m on regular difficulty and keep training range',()=>{
- for(const [level,d,expected] of [[1,109,true],[1,111,false],[-2,90,false],[-1,85,true]]){
+test('AI snipers engage at 155 m on regular difficulty and 110 m in training',()=>{
+ for(const [level,d,expected] of [[1,155,true],[1,156,false],[-2,111,false],[-1,110,true]]){
   const {s,u,v,advance}=lane('rifle',d);
   s.level=level;s.controlled=v;advance(2);
   assert.equal(u.aim===v,expected)
  }
+});
+
+test('snipers fire before rifles can return fire on a clear 140 m lane',()=>{
+ const {s,u,v,advance}=lane('rifle',140);
+ s.controlled=null;v.cd=0;advance(150);
+ assert.ok(u.ammo<sim.spec.sniper.clip);
+ assert.equal(v.ammo,sim.spec.rifle.clip);
+ assert.equal(u.hp,u.max)
+});
+test('sniper contacts extend to scope reach only in the sight picture',()=>{
+ const {s,u,v}=lane('rifle',140),known=new Map();
+ u.x=v.x=30;u.z=160; // Keep both headquarters out of the sight line.
+ const sees=(d,scoped,yaw=0)=>{
+  known.clear();v.z=u.z-d;contacts(s,u,known,yaw,.12,scoped);
+  return known.has(v.id)
+ };
+ assert.ok(sees(140,false));
+ assert.ok(!sees(200,false));
+ assert.ok(sees(320,true));
+ assert.ok(!sees(321,true));
+ assert.ok(!sees(200,true,Math.PI))
 });
