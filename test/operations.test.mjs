@@ -30,7 +30,7 @@ for(const map of ['saire','ridge','canal','pass','six']){
  for(const tanks of [true,false]){
  const m=new Match(1,true,[{id:1,side:0},{id:2,side:1}],[],map,false,tanks);
  const s=m.s;
- assert.equal(s.men.filter(u=>u.kind==='tank').length,tanks?2:0);
+ assert.equal(s.men.filter(u=>u.kind==='tank').length,0);
  if(!tanks){
  for(const k of ['tank','ap','skirts','motor'])assert.equal(M.reason(s,0,k),'Tanks disabled');
  s.t=200;s.sides[1].sup=s.sides[1].fuel=5000;
@@ -54,7 +54,8 @@ for(const map of ['pass','canal','six'])test(map+' has clear starts, reachable s
  assert.ok(s.X>=240&&s.Z>=280);assert.equal(s.points.length,map==='six'?15:13);
  const scale=fieldScale(s);
  assert.ok(M.dist(worldPoint({x:s.X*scale,y:-s.Z*scale},s),{x:s.X,z:-s.Z})<1e-6);
- for(const u of s.men){
+ const armor=s.sides.map((_,k)=>({...M.army(s,k)[s.ffa?5:4],kind:'tank',r:M.spec.tank.r}));
+ for(const u of [...s.men,...armor]){
   assert.ok(!s.blocks.some(o=>M.inside(u.x,u.z,o,u.r)));
   if(u.kind==='tank'||u.kind==='sniper')for(const p of s.points)
    assert.ok(M.dist(route(s,u,p).at(-1),p)<5,map+' '+u.side+' '+u.kind+' '+p.name);
@@ -84,7 +85,7 @@ test('Multiplayer accepts orders outside the original map, limits the queue, hid
  m.action(1,{op:'order',ids:[u.id],halt:true});assert.equal(u.order,null)
 });
 test('Kits charge once for eligible troops and cannot replace gear, equip enemies or overspend',()=>{
- const m=duel(),s=m.s,a=s.sides[0],[u,b]=M.army(s,0),enemy=M.army(s,1)[0],tank=M.army(s,0).find(a=>a.kind==='tank');
+ const m=duel(),s=m.s,a=s.sides[0],[u,b]=M.army(s,0),enemy=M.army(s,1)[0],tank=M.spawn(s,0,'tank',0,120);
  const buy=(kind,...list)=>m.action(1,{op:'equip',kind,ids:list.map(a=>a.id)});
  buy('atKit',u,u,enemy,tank);buy('medic',u);buy('piercer',b);
  assert.ok(!enemy.kit&&!tank.kit&&!b.kit);assert.equal(u.kit,'atKit');
@@ -319,6 +320,7 @@ test('New troops use their own building’s latest rally point at completion',()
  const s=quiet(),hq=M.hq(s,0);
  s.sides[0].sup=s.sides[0].fuel=2000;
  assert.ok(M.build(s,0,'barracks',-17,157));
+ s.t=M.ARMOR_UNLOCK;
  assert.ok(M.build(s,0,'motor',18,157));
  advance(s,25);
  const sites=s.bases.filter(b=>b.side===0&&M.canRally(b));
@@ -335,7 +337,7 @@ test('New troops use their own building’s latest rally point at completion',()
  M.setRallyPoint(s,0,[hq.id],hq.x,hq.z);
  assert.equal(rifle.order.z,130);
  assert.ok(M.train(s,0,'rifle'));
- advance(s,11);
+ advance(s,17);
  assert.ok(M.dist(rifle,{x:0,z:130})<3);
  assert.ok(!s.men.find(u=>u.kind==='rifle'&&u!==rifle).order);
  for(const u of s.men.filter(u=>u.kind!=='rifle')){

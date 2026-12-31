@@ -101,7 +101,7 @@ test('Recruit grace period follows the human team in co-op and stays out of vers
   const enemy=()=>army(m.s,1-side);
   run(m,23);assert.ok(enemy().every(u=>!u.order));assert.ok(!m.s.advanceStarted);
   run(m,2);assert.ok(m.s.advanceStarted);assert.ok(enemy().some(u=>u.order));
-  assert.ok(!enemy().find(u=>u.kind==='tank').order);
+  assert.ok(!enemy().some(u=>u.kind==='tank'));
  }
  const match=duel(1,false,[{id:9,side:0},{id:10,side:1}],0);
  assert.ok(match.s.versus);

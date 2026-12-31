@@ -23,11 +23,11 @@ export const spec={
  rifle:{name:'Rifleman',gun:'M1 Garand',price:46,fuel:0,hp:100,speed:4.7,r:.39,range:51,damage:47,delay:.23,clip:8,reload:1.95,time:5,from:'hq',tip:'Long-range infantry. Fight from cover and screen your anti-tank team.'},
  assault:{name:'Assault',gun:'M1A1 Thompson',price:65,fuel:0,hp:118,speed:5.1,r:.4,range:26,damage:24,delay:.094,clip:30,reload:2.2,time:6,from:'barracks',tip:'Close-range specialist. Cross open ground under smoke, then rush rifles.'},
  rocket:{name:'Anti-tank',gun:'M1 Bazooka',price:82,fuel:9,hp:100,speed:4.15,r:.42,range:57,damage:205,delay:.6,clip:1,reload:3.45,time:9,from:'barracks',tip:'Ambush vehicles from cover. Aim for the rear. Reloads slowly.'},
- tank:{name:'Medium tank',gun:'M4 Sherman · 75 mm',price:150,fuel:55,hp:490,speed:6.7,r:1.73,range:77,damage:171,delay:.6,clip:1,reload:3.95,time:16,from:'motor',tip:'Strong front armor. Use infantry to guard its flanks. Repair near HQ.'},
+ tank:{name:'Medium tank',gun:'M4 Sherman · 75 mm',price:200,fuel:75,hp:490,speed:6.7,r:1.73,range:77,damage:171,delay:.6,clip:1,reload:3.95,time:22,from:'motor',tip:'Strong front armor. Use infantry to guard its flanks. Repair near HQ.'},
  hq:{name:'Headquarters',hp:1650,w:10,d:8,h:5,building:true},
  supply:{name:'Supply depot',hp:445,w:6,d:5,h:3.1,price:90,fuel:0,building:true,time:8,tip:'+2 supplies and +0.3 fuel per second. Two per side.'},
  barracks:{name:'Barracks',hp:580,w:9,d:5.8,h:4,price:110,fuel:0,building:true,time:9,tip:'Trains assault troops, snipers and anti-tank infantry.'},
- motor:{name:'Tank works',hp:750,w:9,d:8,h:5.2,price:140,fuel:24,building:true,time:14,tip:'Builds replacement medium tanks.'},
+ motor:{name:'Tank works',hp:750,w:9,d:8,h:5.2,price:170,fuel:35,building:true,time:18,tip:'Builds medium tanks. Each tank takes 22 seconds to train.'},
  tower:{name:'Watchtower',hp:340,w:5,d:5,h:5.99,price:90,fuel:5,building:true,time:9,tip:'Select infantry and right-click the tower to send up to three soldiers. In first person, press Space at the ladder.'},
  bunker:{name:'MG nest',hp:400,w:4.8,d:4,h:2.35,price:80,fuel:5,building:true,time:8,range:47,tip:'Keep a friendly soldier within 10 m during construction. R rotates the firing arc.'},
  smoke:{name:'Smoke kit',tech:'smoke',price:85,fuel:6,time:10,from:'barracks',tip:'Infantry lay smoke to break sight and escape suppression. Press E in either view.'},
@@ -85,7 +85,7 @@ export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occ
    const home=s.starts[side];
    s.sides[side].facing=facingIn(side);
    makeBase(s,side,'hq',home.x,home.z,true);
-   for(const [kind,r,x] of [['rifle',130,0],['rifle',132,-3],['assault',128,3],['rocket',134,5],['sniper',134,-6],[tanks&&(side===assistSide||level!==-2)?'tank':'rifle',125,-2]]){
+   for(const [kind,r,x] of [['rifle',130,0],['rifle',132,-3],['assault',128,3],['rocket',134,5],['sniper',134,-6],['rifle',125,-2]]){
     const p=spoke(side,r+s.radius-145,x);spawn(s,side,kind,p.x,p.z)
    }
    continue
@@ -93,7 +93,7 @@ export function create(level=1,seed=79,assistSide=0,versus=false,map="saire",occ
   if(side===assistSide&&level<0){s.sides[side].sup=rules.supplies;s.sides[side].fuel=rules.fuel}
   makeBase(s,side,'hq',0,s.HQ*d,true);
   let assisted=side!==assistSide&&level<0;
-  for(let [kind,x,z] of [['rifle',-3.5,43],['rifle',-.8,41],['assault',-5.6,40],[versus||side===assistSide||level===2?'sniper':'rifle',4.6,44],[tanks?'tank':'rifle',2.4,38.5]].slice(0,assisted?rules.center:5))spawn(s,side,kind,x*d,(z+s.HQ-59)*d);
+  for(let [kind,x,z] of [['rifle',-3.5,43],['rifle',-.8,41],['assault',-5.6,40],[versus||side===assistSide||level===2?'sniper':'rifle',4.6,44],['rifle',2.4,38.5]].slice(0,assisted?rules.center:5))spawn(s,side,kind,x*d,(z+s.HQ-59)*d);
   for(let lane of [-1,1])for(let i=0;i<(assisted?rules.wings:3);i++)spawn(s,side,['rifle','assault','rocket'][i],lane*s.lane+i*2-2,(s.HQ-24+i*2)*d);
  }
  return s
@@ -123,10 +123,12 @@ export function income(s,k){
  return {sup,fuel}
 }
 function pay(s,k,type){let a=spec[type];s.sides[k].sup-=a.price;s.sides[k].fuel-=a.fuel}
+export const ARMOR_UNLOCK=150;
 export const armorOnly=type=>['motor','tank','ap','skirts'].includes(type);
 export function reason(s,k,type){
  if(!s.tanks&&armorOnly(type))return 'Tanks disabled';
  if(s.sides[k].out)return 'HQ destroyed · Spectating';
+ if(armorOnly(type)&&s.t<ARMOR_UNLOCK)return 'Tank works unlock in '+Math.ceil(ARMOR_UNLOCK-s.t)+'s';
  if(!ARTILLERY&&(type==='research'||type==='barrage'))return 'Artillery disabled';
  let a=spec[type],side=s.sides[k],bs=bases(s,k);
  if(a.tech){
@@ -1008,7 +1010,6 @@ function sixPlan(s,k,force,level){
  const flags=s.major.filter(p=>p.owner!==k||p.contested).sort(nearest);
  const depot=s.points[3+k],attack=s.t>185-30*level&&enemy;
  for(const [i,u] of force.entries()){
-  if(!s.versus&&u.kind==='tank'&&s.t<difficulty[level].armorAt)continue;
   let target=danger&&(i<3||dist(u,home)<55)?danger:null;
   if(!target&&u.kind==='rocket')target=foes.find(a=>a.kind==='tank'&&dist(u,a)<67);
   if(!target&&attack&&(u.kind==='tank'||u.kind==='rocket'||i%4===0))target=enemy;
@@ -1026,8 +1027,7 @@ function sixPlan(s,k,force,level){
 // Reassign small teams by objective, keeping their routes until the situation changes.
 function fieldPlan(s,k,force,level){
  const home=hq(s,k),enemy=hq(s,1-k),team=army(s,k);
- const available=force.filter(u=>!u.pilot&&!u.task&&!u.humanOrder&&u!==s.controlled&&
-  (u.kind!=='tank'||s.versus||k===s.assistSide||s.t>=difficulty[level].armorAt));
+ const available=force.filter(u=>!u.pilot&&!u.task&&!u.humanOrder&&u!==s.controlled);
  if(!available.length||!s.major.length)return;
  const contacts=army(s,1-k).filter(v=>team.some(a=>dist(a,v)<Math.max(55,engagementRange(s,a))&&sight(s,a,v))||
   dist(home,v)<36&&sight(s,home,v));
@@ -1122,7 +1122,6 @@ export function plan(s,k=1,force=army(s,k),level=s.level){
  for(let i=0;i<force.length;i++){
   let u=force[i];
   if(threat&&(i<4||force.length<6)){if(u.order?.target!==threat)order(s,u,threat.x,threat.z,threat);continue}
-  if(!s.versus&&k!==s.assistSide&&u.kind==='tank'&&s.t<difficulty[level].armorAt)continue;
   if(u.order&&dist(u,u.order)>6&&u.order.target?.hp!==0&&s.t<135)continue;
   if(allIn&&i%3!==2&&u.kind!=='assault'&&u.kind!=='sniper'){if(u.order?.target!==other)order(s,u,other.x,other.z,other);continue}
   let lane=u.x<-54?0:u.x>54?2:1;
@@ -1172,30 +1171,30 @@ export function purchase(s,k=1,level=s.level,commander){
  if(count('supply')<1&&place('supply'))return;
  if(level<0){
   let force=army(s,k),pending=bases(s,k).flatMap(b=>b.queue);
-  if(s.tanks&&rules.armor&&s.t>=130&&!count('motor')&&place('motor'))return;
+  if(s.tanks&&rules.armor&&s.t>=ARMOR_UNLOCK&&!count('motor')&&place('motor'))return;
   if(force.length+pending.length>=rules.limit)return;
-  if(s.tanks&&rules.armor&&s.t>=160&&![...force,...pending].some(a=>a.kind==='tank')&&enlist('tank'))return;
+  if(s.tanks&&rules.armor&&s.t>=ARMOR_UNLOCK&&![...force,...pending].some(a=>a.kind==='tank')&&enlist('tank'))return;
   let next=level===-1&&!force.some(a=>a.kind==='rocket')?'rocket':s.sides[k].trained%3===2?'assault':'rifle';
   enlist(next);return
  }
- if(s.tanks&&!count('motor')&&s.t>13){if(place('motor')||reason(s,k,'motor'))return}
+ if(s.tanks&&s.t>=ARMOR_UNLOCK&&!count('motor')){if(place('motor')||army(s,k).length>=4&&reason(s,k,'motor'))return}
  let force=army(s,k);
  if(s.t>49&&!count('bunker')&&place('bunker'))return;
  if(count('supply')<2&&s.t>58&&place('supply'))return;
  if(s.t>73&&enlist('smoke'))return;
  if(ARTILLERY&&s.t>106&&enlist('research'))return;
  const enemyArmor=s.men.filter(o=>o.side!==k&&o.hp>0&&o.kind==='tank'&&(!s.ffa||dist(o,hq(s,k))<145)).length;
- if(s.tanks&&s.t>134&&enlist(enemyArmor>1?'ap':'skirts'))return;
+ if(s.tanks&&force.some(a=>a.kind==='tank')&&enlist(enemyArmor>1?'ap':'skirts'))return;
  // Include units already paid for. Upgrades do not occupy a soldier slot.
  const reserved=force.concat(bases(s,k).flatMap(b=>b.queue.filter(q=>!spec[q.kind].tech)));
  if(reserved.length>=Math.min(s.limit,rules.limit))return;
  const armor=reserved.filter(a=>a.kind==='tank').length;
- const canBuyArmor=s.tanks&&armor<rules.maxTanks&&s.t>=rules.replaceAt&&
-   (armor<2||s.t>=180)&&s.t>=(s.sides[k].armorReady||0);
+ const canBuyArmor=s.tanks&&armor<rules.maxTanks&&s.t>=ARMOR_UNLOCK&&
+   (armor<2||s.t>=300)&&s.t>=(s.sides[k].armorReady||0);
  if(canBuyArmor&&enlist('tank')){
   s.sides[k].armorReady=s.t+[90,66,46][level];return
  }
- if(canBuyArmor&&count('motor')&&s.sides[k].fuel>=42&&force.length>=3)return;
+ if(canBuyArmor&&count('motor')&&force.length>=4)return;
  if(level>=1&&s.t>85&&!reserved.some(a=>a.kind==='sniper')&&enlist('sniper'))return;
  let choices=force.filter(u=>u.kind==='rocket').length<enemyArmor||s.random()<.31?['rocket','assault','rifle']:['assault','rifle','rocket'];
  if(!force.some(u=>u.kind==='rocket'))choices.unshift('rocket');

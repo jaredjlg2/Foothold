@@ -20,7 +20,7 @@ import {markAt,issue,rally,handoff,releaseSquad,orders,ranks,squad} from './squa
 import {steer,active,radial,selectOrder,pointOrder,description,waypoints} from './wheel.js';
 import {View} from './view.js';
 import {readyAssets} from './library.js';
-import {takeControl,atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
+import {ARMOR_UNLOCK,takeControl,atBase,armorOnly,majority,kits,equip,kitOffer,MG_COS,mgAngle,spot,create,tick,army,hq,bases,income,NEST_RADIUS,hasBuilder,canPlace,build,garrison,canRally,setRallyPoint,reason,train,ARTILLERY,artillery,shoot,reload,grenade,grenadePath,grenadePoint,trace,eye,cover,ground,travel,vault,dist,clamp,units,buildings,spec,BUILD,CAP,support,smoke,obscured,jump,posture,melee,closeTarget,reloadPhase,spreadFor} from './sim.js';
 import {FieldMap,chart} from './fieldmap.js';
 import {changeZoom,readyHands,releaseUnit,look,drive,fire,aimAngles,forwardStart} from './combat.js';
 import {Sound,flyby} from './sound.js';
@@ -1240,6 +1240,10 @@ function updateUI(){
    const d=kits[k],cost='<i class="supply"></i>'+d.price*n+(d.fuel?' &nbsp; <i class="fuel"></i>'+d.fuel*n:'')+(n>1?' · '+n+' troops':'');
    const small=b.querySelector('small');if(small._cost!==cost){small.innerHTML=cost;small._cost=cost}
    continue
+  }
+  if(k==='motor'||k==='tank'){
+   const name=spec[k].name+(s.t<ARMOR_UNLOCK?' · '+fmt(Math.ceil(ARMOR_UNLOCK-s.t)):'');
+   const span=b.querySelector('span');if(span.textContent!==name)span.textContent=name
   }
   b.classList.toggle('locked',!!reason(s,0,k));b.classList.toggle('active',f.place===k||!!(spec[k].tech&&a[spec[k].tech]))
  }

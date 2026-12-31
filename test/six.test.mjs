@@ -35,7 +35,7 @@ test('All six starting forces have clear spawns, a route to their depot and iden
    assert.ok(!s.blocks.some(o=>M.inside(u.x,u.z,o,u.r)));
    assert.ok(!s.men.some(v=>v!==u&&M.dist(u,v)<u.r+v.r))
   }
-  const tank=units.find(u=>u.kind==='tank'),p=s.points[k+3];
+  const tank={...units.at(-1),kind:'tank',r:M.spec.tank.r},p=s.points[k+3];
   assert.ok(M.dist(route(s,tank,p).at(-1),p)<3);
   for(const flag of s.major)assert.ok(M.dist(route(s,tank,flag).at(-1),flag)<5)
  }
@@ -165,7 +165,9 @@ for(const map of ['fort','delta','crown','estuary']){
   }
   for(const kind of ['rifle','tank']){
    const open=s.sides.map((side,k)=>{
-    const u=M.army(s,k).find(a=>a.kind===kind);
+    const troops=M.army(s,k);
+    assert.ok(!troops.some(a=>a.kind==='tank'));
+    const u=kind==='tank'?{...troops[ffa?5:4],kind,r:M.spec.tank.r}:troops[0];
     assert.deepEqual([side.sup,side.fuel,side.tickets],[290,52,720]);
     const lengths=s.points.map(p=>{
      let len=0,last=u;
