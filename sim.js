@@ -1,3 +1,4 @@
+import {handhold,mantle,roofStep,ride,dismount} from './mantle.js';
 import {defendInside} from './room-defense.js';
 import {sculpt} from './relief.js';
 import {vehicle,boarding,unload,aboardCount} from './transport.js';
@@ -326,7 +327,7 @@ export function command(s,group,x,z,target=null,move=false,append=false){
 }
 export function travel(s,u,dx,dz){
  if(u.kind==='plane'){u.x=clamp(u.x+dx,-s.X,s.X);u.z=clamp(u.z+dz,-s.Z,s.Z);return Math.hypot(dx,dz)}
- if(u.climb)return 0;
+ if(u.climb||u.onRoof)return 0;
  let pace=paceAt(s,u);
  // Climbing exposed slopes costs time. Keep trenches, ladders and fords
  // on their own movement rules and leave a usable route even for armor.
@@ -341,8 +342,14 @@ export function travel(s,u,dx,dz){
  const free=(x,z)=>room?inside(x,z,room,-.3-u.r):
   (!vehicle(u)||!s.rooms.some(r=>inside(x,z,r,u.r)))&&canStep(s,u,x,z)&&!near(s,x,z).some(o=>!(u.deck>=DECK-.01&&o.kind==='partition')&&inside(x,z,o,u.r));
  let x=clamp(ox+dx,-s.X,s.X),z=clamp(oz+dz,-s.Z,s.Z);
- if(free(x,oz))u.x=x;if(free(u.x,z))u.z=z;
- if(s.ridge&&!room)u.deck=levelAt(u.x,u.z,u.deck);
+ if(u.perch){
+  if(!roofStep(s,u,x,z)){
+   if(x===ox||!roofStep(s,u,x,oz))roofStep(s,u,ox,z)
+  }
+ }else{
+  if(free(x,oz))u.x=x;if(free(u.x,z))u.z=z;
+  if(s.ridge&&!room)u.deck=levelAt(u.x,u.z,u.deck)
+ }
  let d=dist({x:ox,z:oz},u);if(d>.00001){u.walk+=d;u.moving=true;if(u.kind==='hunter')u.settle=.45;u.hull=Math.atan2(dx,-dz)}
  return d
 }
@@ -381,6 +388,10 @@ export function jump(s,u){
   const {x,z,top}=ladder;
   u.climb={x,z,startX:u.x,startZ:u.z,start:u.deck||0,end:u.deck?0:top,time:0,duration:top/2.4};
   return true
+ }
+ if(u===s.controlled||u.pilot){
+  const hold=handhold(s,u);
+  if(hold){mantle(s,u,hold);return true}
  }
  if(vault(s,u)){s.events.push({type:'vault',from:u});return true}
  u.vy=4.72;s.events.push({type:'jump',from:u});return true
@@ -1536,6 +1547,7 @@ export function tick(s,dt,control){
   if(u.vault>0)u.vault=Math.max(0,u.vault-dt);
   if(u.kind==='hunter')u.settle=Math.max(0,u.settle-dt);
   u.suppressed-=dt;u.smoke-=dt;u.cd-=dt;u.coax-=dt;u.hit=Math.max(0,u.hit-dt);u.grenade-=dt;u.quiet+=dt;u.moving=false;
+  if(u.perch&&!u.pilot&&u!==s.controlled&&!dismount(s,u))continue;
   bodyTick(s,u,dt);
   if(u.reload>0&&!u.swing){
    let before=reloadPhase(u);
@@ -1557,6 +1569,7 @@ export function tick(s,dt,control){
    a.hull=ah;b.hull=bh
   }
  }
+ for(const u of s.men)if(u.perch&&u.hp>0)ride(s,u);
  for(const t of s.men)if(t.kind==='transport'&&t.hp<=0&&!s.sides[t.side].out)unload(s,t,true);
  s.men=s.men.filter(u=>u.hp>0&&!u.aboard);s.bases=s.bases.filter(b=>b.hp>0||!s.ffa&&b.kind==='hq')
 }
