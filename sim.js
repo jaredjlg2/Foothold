@@ -136,6 +136,7 @@ export function income(s,k){
 }
 function pay(s,k,type){let a=spec[type];s.sides[k].sup-=a.price;s.sides[k].fuel-=a.fuel}
 export const armorOnly=type=>['motor','tank','ap','skirts','hunter'].includes(type);
+export const QUEUE_LIMIT=10;
 export const produces=(b,type)=>b.kind===spec[type].from||type==='rifle'&&b.kind==='barracks';
 function productionPool(s,k,type,site){
  return site==null?ready(s,k,spec[type].from):bases(s,k).filter(b=>b.id===site&&produces(b,type))
@@ -162,7 +163,7 @@ export function reason(s,k,type,site){
   if(site!=null&&!pool.length)return 'Training building unavailable';
   if(pool[0]?.progress<1)return 'Training building under construction';
   if(!pool.length)return 'Requires '+spec[a.from].name;
-  if(pool.every(b=>b.queue.length>=4))return 'Production queue full';
+  if(pool.every(b=>b.queue.length>=QUEUE_LIMIT))return 'Production queue full';
   if(!a.tech&&army(s,k).length+aboardCount(s,k)+bs.reduce((n,b)=>n+b.queue.reduce((m,q)=>m+slots(q.kind),0),0)+slots(type)>s.limit)return 'Company at capacity'
  }
  if(side.sup<a.price)return 'Need '+Math.ceil(a.price-side.sup)+' supplies';
