@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {create,army,order,shoot,trace,travel,grenadePath,cover,vault,inside,sight,dist,tick,canPlace,eye} from '../sim.js';
+import {create,spawn,army,order,shoot,trace,travel,grenadePath,cover,vault,inside,sight,dist,tick,canPlace,eye} from '../sim.js';
 import {DECK,DEPTH,bay,emplaced,ridgeGround,houses} from '../ridge.js';
 import {feet} from '../ridge-physics.js';
 import {forwardStart,drive,readyHands} from '../combat.js';
@@ -47,7 +47,7 @@ test('a trench stops bullets across the lip but the step and ramps let infantry 
  assert.notEqual(trace(s,u,Math.PI,0,4).target?.kind,'revet');
  Object.assign(u,{x:0,z:41});move(s,u,0,7);assert.ok(u.z>47.99);
  assert.ok(ridgeGround(0,43)<ridgeGround(0,45));
- const tank=s.men[4];Object.assign(tank,{x:0,z:49});move(s,tank,0,-14);
+ const tank=spawn(s,0,'tank',0,49);move(s,tank,0,-14);
  assert.ok(tank.z>=46);order(s,tank,0,0);assert.equal(bay(tank.order.x,tank.order.z),undefined)
 });
 test('all eight houses can be entered and climbed in both directions',()=>{
@@ -84,8 +84,8 @@ test('ground orders bring upstairs soldiers back down on either side',()=>{
  }
 });
 test('infantry can route to all three sectors from both approaches, armor can reach the two side flags',()=>{
- const s=fresh();
- for(const k of [-1,1])for(const f of s.major)for(const who of [s.men[0],s.men[4]]){
+ const s=fresh(),tank=spawn(s,0,'tank',0,131);
+ for(const k of [-1,1])for(const f of s.major)for(const who of [s.men[0],tank]){
   if(f.code==='B'&&who.kind==='tank')continue;
   const u={...who,z:k*131},path=route(s,u,f);assert.ok(dist(path.at(-1),f)<1)
  }
@@ -100,7 +100,7 @@ test('a casemate mount fires automatically through the slit and releases on duck
  u.crouch=true;assert.equal(emplaced(s,u),false);u.crouch=false;u.angle=0;assert.equal(emplaced(s,u),false)
 });
 test('a tank opens a walkable breach on both clients while preserving the upper wall',()=>{
- const m=new Match(1,true,seats,[],'ridge',true),s=m.s,tank=s.men[4];
+ const m=new Match(1,true,seats,[],'ridge',true),s=m.s,tank=spawn(s,0,'tank',0,49);
  const lower=s.props.find(o=>o.kind==='facade'&&o.x===-122&&o.z===18);
  Object.assign(tank,{x:-122,z:22,cd:0});
  assert.equal(trace(s,tank,0,-.4).target,lower);

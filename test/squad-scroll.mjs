@@ -17,6 +17,8 @@ await p.check('#autoSwitch')
 await p.click('[data-level="0"]')
 await p.click('#deploy')
 const k=p.keyboard
+assert.equal(await p.locator('#cards button[title^="Medium tank"]').count(),0)
+assert.match(await p.locator('[data-buy=tank] span').innerText(),/02:[0-3][0-9]/)
 
 // Recruit starts at HQ. Box the left assault soldier, then issue a move.
 const drag=async(x,y,toX,toY)=>{
@@ -49,9 +51,9 @@ await p.waitForFunction(()=>document.querySelector('#feed').innerText.includes('
 await k.down('Control');await p.mouse.click(638,300);await k.up('Control');await p.waitForTimeout(180)
 assert(await p.locator('#cards .picked').count()>1)
 await p.mouse.click(714,269);await p.waitForSelector('#vitals:visible')
-assert.match(await p.locator('#weapon').innerText(),/Sherman|75 mm/i)
+assert.match(await p.locator('#weapon').innerText(),/Garand/i)
 await k.press('Tab');await p.waitForSelector('#dock:visible')
-// Direct control cancels the selected tank's mission, even after leaving.
+// Direct control cancels the selected rifleman's mission, even after leaving.
 await k.press('y')
 await p.waitForFunction(()=>document.querySelector('#queue').innerText.includes('Defending'))
 await k.press('Tab');await p.waitForSelector('#vitals:visible')
@@ -61,7 +63,7 @@ const troops=p.locator('#cards button:not(.site)')
 await troops.nth(0).click();await p.waitForSelector('#vitals')
 await k.press('Tab');await p.waitForSelector('#dock')
 await troops.nth(1).click({modifiers:['Shift']})
-await p.locator('#cards button[title^="Medium tank"]').first().click({modifiers:['Shift']})
+await troops.nth(4).click({modifiers:['Shift']})
 await k.press('Control+8')
 await p.waitForTimeout(250)
 assert.match(await p.locator('#groups button').nth(7).innerText(),/3U/)
@@ -97,7 +99,7 @@ for(let i=0;i<3;i++){
 }
 const feed=await p.locator('#feed').innerText()
 console.log(feed)
-assert.match(feed,/Medium tank/)
+assert.match(feed,/Rifleman/)
 assert.equal(new Set(feed.match(/#\d+/g)).size,3)
 await k.press('Tab');await p.waitForSelector('#dock')
 // A one-person squad has no eligible transfer even with other troops at HQ.

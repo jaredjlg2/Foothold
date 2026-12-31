@@ -21,10 +21,10 @@ test('AI pays for a base, trains armor, and can defeat an idle player from Recru
    M.tick(s,.025);s.events=[];
    assert.ok(s.sides[1].sup>=0&&s.sides[1].fuel>=0);
    for(let b of M.bases(s,1))kinds.add(b.kind);
-   for(let u of M.army(s,1))if(u.kind==='tank')armor.add(u.id)
+   for(let u of M.army(s,1))if(u.kind==='tank'){assert.ok(s.t>=M.ARMOR_UNLOCK+M.spec.motor.time+M.spec.tank.time-.05);armor.add(u.id)}
   }
   for(let kind of ['supply','barracks','motor'])assert.ok(kinds.has(kind),kind);
-  assert.ok(armor.size>1||s.sides[1].trained>0);
+  assert.ok(armor.size>=1);assert.ok(s.sides[1].trained>0);
   assert.equal(s.over.winner,1)
  }
 });
@@ -38,7 +38,7 @@ test('Capture sectors, collect income, win by draining enemy points',()=>{
  assert.equal(s.over.winner,0)
 });
 test('Controlled tank can destroy the opposing headquarters with a clear shot',()=>{
- let s=quiet(M.create());let u=s.men.find(o=>o.kind==='tank');s.men=[u];s.controlled=u;
+ let s=quiet(M.create());let u=M.spawn(s,0,'tank',0,130);s.men=[u];s.controlled=u;
  u.x=0;u.z=-138;u.angle=0;s.points[1].owner=0;s.points[1].value=1;
  let b=M.hq(s,1);assert.equal(M.trace(s,u,0,0).target,b);
  advance(s,64,u=>M.shoot(s,u,0,0,true));assert.equal(s.over.winner,0);assert.equal(b.hp,0)
@@ -90,7 +90,7 @@ test('Armor angle, AP and side skirts make distinct matchups',()=>{
 });
 test('Only one armor upgrade can be queued or researched',()=>{
  let s=quiet(M.create());s.sides[0].fuel=200;
- assert.ok(M.build(s,0,'motor',15,154));advance(s,15);
+ s.t=M.ARMOR_UNLOCK;assert.ok(M.build(s,0,'motor',15,154));advance(s,19);
  assert.ok(M.train(s,0,'ap'));assert.equal(M.reason(s,0,'skirts'),'Armor choice locked');
  advance(s,19);assert.equal(s.sides[0].ap,true);assert.equal(M.train(s,0,'skirts'),false)
 });

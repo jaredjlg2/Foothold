@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {create,army,tick,dist,spec,order,hq,bases,purchase,plan} from '../sim.js';
+import {ARMOR_UNLOCK,reason,build,train,create,army,tick,dist,spec,order,hq,bases,purchase,plan} from '../sim.js';
 import {forwardStart} from '../combat.js';
 import {issue} from '../squad.js';
 import {selectable,sendTeam,mergeSelection,boardScale,worldPoint,groupAt,mapSymbols,laneOf} from '../maporders.js';
@@ -58,13 +58,25 @@ test('Only Training and Easy give a resource head start and each difficulty has 
   assert.equal(planningSpeed(level),level<0?0:.2)
  }
 });
-test('Recruit infantry advance before their tank, and versus has no tank delay',()=>{
- let s=create(0);s.t=24;plan(s);
- let force=army(s,1),tank=force.find(u=>u.kind==='tank');
- assert.ok(force.some(u=>u.order));assert.ok(!tank.order);
- s.t=65;plan(s);assert.ok(tank.order);
- let pvp=create(0,79,0,true);pvp.t=4;plan(pvp);
- assert.ok(army(pvp,1).find(u=>u.kind==='tank').order)
+test('Even with unlimited resources both sides start with rifles and must wait for armor',()=>{
+ for(const versus of [true,false]){
+  const s=create(0,79,0,versus);
+  for(const k of [0,1]){
+   s.sides[k].sup=s.sides[k].fuel=5000;
+   assert.ok(army(s,k).filter(a=>a.kind==='rifle').length>=3);
+   assert.ok(!army(s,k).some(a=>a.kind==='tank'));
+   assert.ok(train(s,k,'rifle'))
+  }
+  s.t=ARMOR_UNLOCK-.01;
+  for(const k of [0,1]){
+   assert.match(reason(s,k,'motor'),/unlock/);
+   assert.ok(!build(s,k,'motor',15,k?-154:154));
+   assert.ok(!train(s,k,'tank'))
+  }
+  s.t=ARMOR_UNLOCK;
+  assert.ok(build(s,0,'motor',15,154));
+  assert.ok(!train(s,0,'tank'))
+ }
 });
 test('Rich opponents cannot exceed the force and armor limits by queuing purchases',()=>{
  for(let [level,limit,tanks] of [[0,12,1],[1,14,2],[2,16,3]]){
