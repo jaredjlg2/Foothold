@@ -562,7 +562,8 @@ export class View {
   // camera switch or map jump, and draw the actual camera on every frame.
   this.shadowAge+=dt;
   const subject=fp?u:title?'title':rts;
-  if(subject!==this.shadowSubject||this.shadowAge>=(lighter?.106:this.budget.level?.059:fp?.031:.045)||
+  const continuous=subject===this.shadowSubject;
+  if(!continuous||this.shadowAge>=(lighter?.106:this.budget.level?.059:fp?.031:.045)||
     Math.abs(a.x-this.shadowX)>4||Math.abs(a.z-this.shadowZ)>4){
    const focusX=a.x+(fp?Math.sin(u.angle)*8:0),focusZ=a.z-(fp?Math.cos(u.angle)*8:0);
    this.sun.target.position.set(Math.round(focusX),Math.round(this.ground(a.x,a.z)),Math.round(focusZ));
@@ -580,7 +581,7 @@ export class View {
   this.scene.environment=this.cinema?this.probe.texture:null;
   this.scene.environmentIntensity=.32;
   this.world.userData.updateWater?.(cam,skySun,!!this.cinema&&this.preset==='ultra'&&!lighter&&fp&&!scoped,t);
-  if(this.cinema)this.cinema.render(this.sky.visible,!fp&&!title,t,s.map,fp&&!f.ads&&!lighter?dt:0);
+  if(this.cinema)this.cinema.render(this.sky.visible,!fp&&!title,t,s.map,continuous&&fp&&!f.ads&&!lighter?dt:0);
   else{renderer.clear();renderer.render(this.scene,cam)}
   this.cockpit.visible=fp&&u.kind==='plane';
   const gunner=fp&&u.kind==='hunter';
